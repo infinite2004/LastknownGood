@@ -4,6 +4,7 @@ Snapshots are the plain-dict ``snapshot_json`` payloads stored on checkpoints:
 { board, power_source, serial: {port, baud_rate}, pins: [...], components: [...],
   firmware_hashes: {path: sha256}, git: {...}, dependencies: {...}, evidence_ids: [...] }
 """
+
 from __future__ import annotations
 
 from typing import Any

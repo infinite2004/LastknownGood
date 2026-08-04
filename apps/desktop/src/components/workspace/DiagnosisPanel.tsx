@@ -1,7 +1,10 @@
-import { useState } from "react";
-import type { Experiment, Hypothesis, ProjectState } from "@shared/api";
-import { useRequestDiagnosis } from "../../api/hooks";
-import { EmptyState, RiskBadge, describeError } from "../common";
+import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import type { DiagnosisContextPreview, Experiment, Hypothesis, ProjectState } from "@shared/api";
+import { useCancelJob, useDiagnosisPreview, useJob, useRequestDiagnosis, useRetryJob } from "../../api/hooks";
+import { request } from "../../api/client";
+import { EmptyState, RiskBadge } from "../common";
+import { describeError } from "../format";
 import { useUiStore } from "../../stores/ui";
 import { CompleteTestDialog, StartTestDialog } from "./TestDialogs";
 
@@ -95,17 +98,192 @@ function NextTestCard({ experiment, projectId }: { experiment: Experiment; proje
   );
 }
 
+function ContextPreviewDialog({
+  initial,
+  projectId,
+  onClose,
+}: {
+  initial: DiagnosisContextPreview;
+  projectId: number;
+  onClose: () => void;
+}) {
+  const [preview, setPreview] = useState(initial);
+  const [approved, setApproved] = useState(false);
+  const previewRequest = useDiagnosisPreview(projectId);
+  const diagnosisRequest = useRequestDiagnosis(projectId);
+  const [jobId, setJobId] = useState<number | null>(null);
+  const jobQuery = useJob(jobId);
+  const cancelJob = useCancelJob();
+  const retryJob = useRetryJob();
+  const queryClient = useQueryClient();
+  const pushToast = useUiStore((s) => s.pushToast);
+  const job = jobQuery.data;
+
+  useEffect(() => {
+    if (job?.status !== "completed") return;
+    void queryClient.invalidateQueries({ queryKey: ["projects", projectId] });
+    pushToast(
+      "success",
+      preview.transmission_required
+        ? "Approved context sent. Diagnosis complete."
+        : "Simulated offline diagnosis complete. No context left this Mac.",
+    );
+    onClose();
+  }, [job?.status, onClose, preview.transmission_required, projectId, pushToast, queryClient]);
+
+  const selectedIds = preview.included_evidence.map((item) => item.id);
+  const allEvidence = [...preview.included_evidence, ...preview.excluded_evidence].sort((a, b) => a.id - b.id);
+
+  const refresh = async (includedEvidenceIds: number[], includeSerial: boolean) => {
+    try {
+      const next = await previewRequest.mutateAsync({ included_evidence_ids: includedEvidenceIds, include_serial: includeSerial });
+      setPreview(next);
+      setApproved(false);
+    } catch (error) {
+      pushToast("error", describeError(error));
+    }
+  };
+
+  const run = async () => {
+    try {
+      const queued = await diagnosisRequest.mutateAsync({
+        included_evidence_ids: selectedIds,
+        include_serial: preview.include_serial,
+        preview_digest: preview.preview_digest,
+        approved_for_cloud: preview.transmission_required ? approved : false,
+      });
+      setJobId(queued.id);
+      pushToast("info", "Diagnosis queued locally. You can cancel while it runs.");
+    } catch (error) {
+      pushToast("error", describeError(error));
+    }
+  };
+
+  const switchOfflineAndRetry = async () => {
+    if (!job) return;
+    try {
+      await request<void>("/settings/ai/mode", { method: "PUT", body: JSON.stringify({ mode: "offline_demo" }) });
+      await retryJob.mutateAsync(job.id);
+      pushToast("info", "Switched to Offline Demo Mode and queued a simulated retry.");
+    } catch (error) {
+      pushToast("error", describeError(error));
+    }
+  };
+
+  return (
+    <div className="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="context-preview-title">
+      <div className="dialog context-preview-dialog">
+        <h2 id="context-preview-title">Review exact diagnosis context</h2>
+        <div className={`callout ${preview.transmission_required ? "" : "info"}`}>
+          <strong>{preview.transmission_required ? "Anthropic Cloud Mode" : "Offline Demo Mode — simulated"}</strong>
+          <p className="small">
+            {preview.transmission_required
+              ? "Only the exact JSON shown below will be sent after you approve it."
+              : "This deterministic mock diagnosis runs locally. Nothing is transmitted."}
+          </p>
+        </div>
+
+        <h3>Included evidence</h3>
+        {allEvidence.length === 0 ? (
+          <p className="small dim">No uploaded evidence is available.</p>
+        ) : (
+          allEvidence.map((item) => (
+            <label key={item.id} className="check small">
+              <input
+                type="checkbox"
+                checked={item.included}
+                onChange={(event) => {
+                  const nextIds = event.target.checked
+                    ? [...selectedIds, item.id]
+                    : selectedIds.filter((id) => id !== item.id);
+                  void refresh(nextIds, preview.include_serial);
+                }}
+                disabled={previewRequest.isPending || (!item.included && item.reason === "Excluded in the evidence settings.")}
+              />
+              <span>
+                {item.title} · {item.extraction_status.replaceAll("_", " ")}
+                {item.truncated ? " · truncated" : ""}
+                {item.reason ? ` — ${item.reason}` : ""}
+              </span>
+            </label>
+          ))
+        )}
+        <label className="check small">
+          <input
+            type="checkbox"
+            checked={preview.include_serial}
+          disabled={previewRequest.isPending}
+            onChange={(event) => void refresh(selectedIds, event.target.checked)}
+          />
+          Include {preview.serial_line_count} recent serial line(s)
+        </label>
+
+        <p className="small dim">
+          {preview.redactions_applied} secret redaction(s) · approximately {preview.estimated_characters.toLocaleString()} characters / {preview.estimated_tokens.toLocaleString()} tokens
+          {preview.transmission_required
+            ? ` · budget ${preview.context_limit_characters.toLocaleString()} characters${preview.within_context_budget ? "" : " · OVER BUDGET"}`
+            : ""}
+        </p>
+        <details>
+          <summary>Exact structured context</summary>
+          <pre className="context-json">{JSON.stringify(preview.context, null, 2)}</pre>
+        </details>
+
+        {preview.transmission_required && (
+          <label className="check callout">
+            <input type="checkbox" checked={approved} onChange={(event) => setApproved(event.target.checked)} />
+            I approve sending exactly the context shown above to {preview.provider}/{preview.model}.
+          </label>
+        )}
+        {job && (
+          <div className={`callout ${job.status === "failed" ? "error" : "info"}`} role="status">
+            <strong>Diagnosis job: {job.status}</strong>
+            <p className="small">Progress {job.progress}% · attempt {job.attempts} of {job.max_attempts}</p>
+            {job.error_message && <p className="small">{job.error_message}</p>}
+            {(job.status === "failed" || job.status === "cancelled") && job.attempts < job.max_attempts && (
+              <div className="row">
+                <button onClick={() => retryJob.mutate(job.id)} disabled={retryJob.isPending}>Retry</button>
+                <button onClick={() => void switchOfflineAndRetry()} disabled={retryJob.isPending}>Switch to Offline Demo & retry</button>
+              </div>
+            )}
+          </div>
+        )}
+        <div className="dialog-actions">
+          {job?.status === "queued" || job?.status === "running" ? (
+            <button className="danger" onClick={() => cancelJob.mutate(job.id)} disabled={cancelJob.isPending}>Cancel job</button>
+          ) : (
+            <button className="ghost" onClick={onClose}>{job ? "Close" : "Cancel"}</button>
+          )}
+          {!job && (
+            <button
+              className="primary"
+              onClick={() => void run()}
+              disabled={diagnosisRequest.isPending || previewRequest.isPending || !preview.within_context_budget || (preview.transmission_required && !approved)}
+            >
+              {diagnosisRequest.isPending
+                ? "Queueing…"
+                : preview.transmission_required
+                  ? "Approve and send"
+                  : "Run simulated diagnosis locally"}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function DiagnosisPanel({ state }: { state: ProjectState }) {
   const projectId = state.project.id;
   const diagnosis = state.latest_diagnosis;
   const experiment = state.active_experiment;
-  const requestDiagnosis = useRequestDiagnosis(projectId);
+  const previewRequest = useDiagnosisPreview(projectId);
+  const [preview, setPreview] = useState<DiagnosisContextPreview | null>(null);
   const pushToast = useUiStore((s) => s.pushToast);
 
-  const runDiagnosis = async () => {
+  const reviewDiagnosis = async () => {
     try {
-      await requestDiagnosis.mutateAsync();
-      pushToast("success", "Diagnosis complete. Review the ranked hypotheses.");
+      setPreview(await previewRequest.mutateAsync({}));
     } catch (error) {
       pushToast("error", describeError(error));
     }
@@ -118,8 +296,8 @@ export function DiagnosisPanel({ state }: { state: ProjectState }) {
       <div className="row-between">
         <h2>Diagnosis</h2>
         <button
-          onClick={runDiagnosis}
-          disabled={requestDiagnosis.isPending || !state.latest_symptom || Boolean(testIsActive)}
+          onClick={() => void reviewDiagnosis()}
+          disabled={previewRequest.isPending || !state.latest_symptom || Boolean(testIsActive)}
           title={
             !state.latest_symptom
               ? "Report a symptom first so there's something to diagnose."
@@ -128,7 +306,7 @@ export function DiagnosisPanel({ state }: { state: ProjectState }) {
                 : undefined
           }
         >
-          {requestDiagnosis.isPending ? "Analyzing…" : diagnosis ? "Re-run diagnosis" : "Run diagnosis"}
+          {previewRequest.isPending ? "Preparing preview…" : diagnosis ? "Review & re-run" : "Review context & diagnose"}
         </button>
       </div>
 
@@ -146,6 +324,9 @@ export function DiagnosisPanel({ state }: { state: ProjectState }) {
             <p className="kv-inline">
               {diagnosis.model_provider} · {diagnosis.model_name} · prompt {diagnosis.prompt_version}
             </p>
+            {diagnosis.model_provider === "mock" && (
+              <div className="callout info"><strong>Simulated offline diagnosis.</strong> No context was sent to a cloud model.</div>
+            )}
           </div>
 
           <div className="panel-section">
@@ -179,6 +360,7 @@ export function DiagnosisPanel({ state }: { state: ProjectState }) {
           ))}
         </>
       )}
+      {preview && <ContextPreviewDialog initial={preview} projectId={projectId} onClose={() => setPreview(null)} />}
     </section>
   );
 }

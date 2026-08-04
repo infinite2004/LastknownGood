@@ -1,25 +1,52 @@
-import { useRef, useState } from "react";
-import { useEvidence, useToggleEvidenceAi, useUploadEvidence } from "../../api/hooks";
-import { EmptyState, describeError, formatTime } from "../common";
+import { useEffect, useRef, useState } from "react";
+import { useCancelJob, useEvidence, useProjectJobs, useRetryJob, useToggleEvidenceAi, useUploadEvidence } from "../../api/hooks";
+import { fetchObjectUrl } from "../../api/client";
+import type { Evidence } from "@shared/api";
+import { EmptyState } from "../common";
+import { describeError, formatTime } from "../format";
 import { useUiStore } from "../../stores/ui";
 
 const EVIDENCE_TYPES = [
-  { value: "photo", label: "Photo" },
-  { value: "log", label: "Log file" },
-  { value: "schematic", label: "Schematic" },
-  { value: "code", label: "Code snippet" },
-  { value: "document", label: "Document" },
+  { value: "wiring_photo", label: "Wiring photo" },
+  { value: "component_photo", label: "Component photo" },
+  { value: "serial_log", label: "Serial or compiler log" },
+  { value: "firmware_diff", label: "Firmware diff" },
+  { value: "screenshot", label: "Screenshot" },
+  { value: "notes", label: "Notes or document" },
 ] as const;
+
+function EvidenceThumbnail({ item }: { item: Evidence }) {
+  const [source, setSource] = useState<string>();
+  const isImage = item.mime_type?.startsWith("image/") === true;
+  useEffect(() => {
+    if (!isImage) return;
+    let active = true;
+    let objectUrl: string | undefined;
+    void fetchObjectUrl(`/evidence/${item.id}/content`).then((url) => {
+      objectUrl = url;
+      if (active) setSource(url);
+      else URL.revokeObjectURL(url);
+    });
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [isImage, item.id]);
+  return source ? <img className="evidence-thumbnail" src={source} alt={`Local preview of ${item.title}`} /> : null;
+}
 
 export function EvidenceTab({ projectId }: { projectId: number }) {
   const { data: evidence } = useEvidence(projectId);
   const upload = useUploadEvidence(projectId);
+  const { data: jobs } = useProjectJobs(projectId);
+  const cancelJob = useCancelJob();
+  const retryJob = useRetryJob();
   const toggleAi = useToggleEvidenceAi(projectId);
   const pushToast = useUiStore((s) => s.pushToast);
 
   const fileRef = useRef<HTMLInputElement>(null);
   const [title, setTitle] = useState("");
-  const [type, setType] = useState<string>("photo");
+  const [type, setType] = useState<string>("wiring_photo");
 
   const doUpload = async () => {
     const file = fileRef.current?.files?.[0];
@@ -31,6 +58,7 @@ export function EvidenceTab({ projectId }: { projectId: number }) {
     form.append("file", file);
     form.append("type", type);
     form.append("title", title.trim() || file.name);
+    form.append("background", "true");
     try {
       await upload.mutateAsync(form);
       pushToast("success", `Evidence "${title.trim() || file.name}" added.`);
@@ -58,10 +86,28 @@ export function EvidenceTab({ projectId }: { projectId: number }) {
           value={title}
           onChange={(e) => setTitle(e.target.value)}
         />
-        <button className="primary" onClick={doUpload} disabled={upload.isPending}>
+        <button className="primary" onClick={() => void doUpload()} disabled={upload.isPending}>
           {upload.isPending ? "Uploading…" : "Add evidence"}
         </button>
       </div>
+
+      {jobs?.some((job) => job.status !== "completed") && (
+        <div className="section-gap">
+          {jobs.filter((job) => job.status !== "completed").slice(0, 5).map((job) => (
+            <div key={job.id} className={`callout ${job.status === "failed" ? "error" : "info"}`} role="status">
+              <strong>{job.kind.replaceAll("_", " ")}: {job.status}</strong>
+              <span className="small"> · {job.progress}% · attempt {job.attempts}/{job.max_attempts}</span>
+              {job.error_message && <p className="small">{job.error_message}</p>}
+              {(job.status === "queued" || job.status === "running") && (
+                <button onClick={() => cancelJob.mutate(job.id)} disabled={cancelJob.isPending}>Cancel</button>
+              )}
+              {(job.status === "failed" || job.status === "cancelled") && job.attempts < job.max_attempts && (
+                <button onClick={() => retryJob.mutate(job.id)} disabled={retryJob.isPending}>Retry</button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
 
       {!evidence || evidence.length === 0 ? (
         <EmptyState
@@ -72,11 +118,16 @@ export function EvidenceTab({ projectId }: { projectId: number }) {
         <div className="evidence-grid">
           {evidence.map((item) => (
             <div key={item.id} className="evidence-card">
+              <EvidenceThumbnail item={item} />
               <div className="row-between">
                 <strong className="small">{item.title}</strong>
                 <span className="kv-inline">{item.type}</span>
               </div>
               <p className="small dim mono">{formatTime(item.created_at)}</p>
+              <p className="small dim">
+                {item.mime_type ?? "No file"} · {item.extraction_status.replaceAll("_", " ")}
+                {item.extraction_metadata.truncated === true ? " · truncated to safe limits" : ""}
+              </p>
               <label className="check small" title="When off, this file is excluded from the AI diagnosis context.">
                 <input
                   type="checkbox"

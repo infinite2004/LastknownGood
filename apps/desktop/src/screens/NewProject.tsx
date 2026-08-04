@@ -3,7 +3,8 @@ import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
 import { z } from "zod";
 import { useBoards, useCreateProject } from "../api/hooks";
-import { describeError } from "../components/common";
+import { selectDirectory } from "../api/native";
+import { describeError } from "../components/format";
 import { useUiStore } from "../stores/ui";
 
 const schema = z.object({
@@ -25,9 +26,19 @@ export function NewProject() {
 
   const {
     register,
+    setValue,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({ resolver: zodResolver(schema) });
+
+  const pickDirectory = async (field: "firmware_path" | "git_repository_path", kind: "firmware" | "git") => {
+    try {
+      const selected = await selectDirectory(kind);
+      if (selected) setValue(field, selected, { shouldDirty: true, shouldValidate: true });
+    } catch (error) {
+      pushToast("error", describeError(error));
+    }
+  };
 
   const onSubmit = handleSubmit(async (values) => {
     try {
@@ -51,7 +62,7 @@ export function NewProject() {
       <div className="page-head">
         <h1>New project</h1>
       </div>
-      <form className="form-grid" onSubmit={onSubmit} noValidate>
+      <form className="form-grid" onSubmit={(event) => void onSubmit(event)} noValidate>
         <div className="field">
           <label htmlFor="np-name">Name</label>
           <input id="np-name" {...register("name")} placeholder="Greenhouse controller" autoFocus />
@@ -77,13 +88,19 @@ export function NewProject() {
 
         <div className="field">
           <label htmlFor="np-fw">Firmware folder (optional)</label>
-          <input id="np-fw" {...register("firmware_path")} placeholder="/path/to/sketch" className="mono" />
+          <div className="row">
+            <input id="np-fw" {...register("firmware_path")} placeholder="Choose a folder…" className="mono" />
+            <button type="button" onClick={() => void pickDirectory("firmware_path", "firmware")}>Choose…</button>
+          </div>
           <p className="small dim">LastKnownGood watches this folder for changes. It never edits or flashes anything.</p>
         </div>
 
         <div className="field">
           <label htmlFor="np-git">Git repository (optional)</label>
-          <input id="np-git" {...register("git_repository_path")} placeholder="/path/to/repo" className="mono" />
+          <div className="row">
+            <input id="np-git" {...register("git_repository_path")} placeholder="Choose a folder…" className="mono" />
+            <button type="button" onClick={() => void pickDirectory("git_repository_path", "git")}>Choose…</button>
+          </div>
         </div>
 
         <div className="field">

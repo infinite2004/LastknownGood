@@ -1,9 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactElement } from "react";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Diagnosis, Experiment, ProjectState } from "@shared/api";
 import { DiagnosisPanel } from "../DiagnosisPanel";
+
+const { previewMock, diagnosisMock } = vi.hoisted(() => ({ previewMock: vi.fn(), diagnosisMock: vi.fn() }));
 
 function wrap(ui: ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -101,11 +104,19 @@ vi.mock("../../../api/hooks", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../../api/hooks")>();
   return {
     ...actual,
-    useRequestDiagnosis: () => ({ mutateAsync: vi.fn(), isPending: false }),
+    useDiagnosisPreview: () => ({ mutateAsync: previewMock, isPending: false }),
+    useRequestDiagnosis: () => ({ mutateAsync: diagnosisMock, isPending: false }),
+    useJob: () => ({ data: undefined }),
+    useCancelJob: () => ({ mutate: vi.fn(), isPending: false }),
+    useRetryJob: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false }),
   };
 });
 
 describe("DiagnosisPanel", () => {
+  beforeEach(() => {
+    previewMock.mockReset();
+    diagnosisMock.mockReset();
+  });
   it("shows an empty state before any diagnosis exists", () => {
     wrap(<DiagnosisPanel state={makeState()} />);
     expect(screen.getByText(/No diagnosis yet/i)).toBeInTheDocument();
@@ -146,5 +157,47 @@ describe("DiagnosisPanel", () => {
   it("lists missing information the AI asked for", () => {
     wrap(<DiagnosisPanel state={makeState({ latest_diagnosis: diagnosis })} />);
     expect(screen.getByText(/Photo of the BUSY wire/i)).toBeInTheDocument();
+  });
+
+  it("requires explicit approval after showing exact cloud context", async () => {
+    const user = userEvent.setup();
+    previewMock.mockResolvedValue({
+      mode: "anthropic_cloud",
+      provider: "anthropic",
+      model: "claude-sonnet-4-6",
+      transmission_required: true,
+      context: { symptom: "Display freezes", serial_excerpt: ["BUSY = HIGH"] },
+      included_evidence: [],
+      excluded_evidence: [],
+      include_serial: true,
+      serial_line_count: 1,
+      redactions_applied: 0,
+      estimated_characters: 72,
+      estimated_tokens: 18,
+      context_limit_characters: 60_000,
+      within_context_budget: true,
+      preview_digest: "a".repeat(64),
+    });
+    diagnosisMock.mockResolvedValue({ id: 99, status: "queued" });
+    wrap(<DiagnosisPanel state={makeState()} />);
+
+    await user.click(screen.getByRole("button", { name: /Review context & diagnose/i }));
+
+    expect(await screen.findByText("Anthropic Cloud Mode")).toBeInTheDocument();
+    expect(screen.getByText(/Display freezes/)).toBeInTheDocument();
+    const send = screen.getByRole("button", { name: "Approve and send" });
+    expect(send).toBeDisabled();
+    await user.click(screen.getByRole("checkbox", { name: /I approve sending exactly/i }));
+    expect(send).toBeEnabled();
+    await user.click(send);
+    expect(diagnosisMock).toHaveBeenCalledWith(
+      expect.objectContaining({ approved_for_cloud: true, preview_digest: "a".repeat(64) }),
+    );
+  });
+
+  it("labels persisted mock results as simulated offline diagnosis", () => {
+    wrap(<DiagnosisPanel state={makeState({ latest_diagnosis: diagnosis })} />);
+    expect(screen.getByText(/Simulated offline diagnosis/i)).toBeInTheDocument();
+    expect(screen.getByText(/No context was sent/i)).toBeInTheDocument();
   });
 });

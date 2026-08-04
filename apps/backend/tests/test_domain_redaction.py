@@ -1,4 +1,5 @@
 """Secret redaction, filename sanitization, path traversal guards."""
+
 from app.domain.redaction import REDACTED, is_within_directory, redact_lines, redact_secrets, sanitize_filename
 
 
@@ -42,7 +43,9 @@ def test_filename_never_empty():
 
 
 def test_path_traversal_guard(tmp_path=None):
-    import tempfile, os
+    import os
+    import tempfile
+
     base = tempfile.mkdtemp()
     inside = os.path.join(base, "evidence", "photo.jpg")
     outside = os.path.join(base, "..", "escape.txt")

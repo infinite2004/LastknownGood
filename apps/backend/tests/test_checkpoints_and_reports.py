@@ -1,4 +1,7 @@
 """Checkpoints (gating, immutability, comparison) and report export."""
+
+import json
+import zipfile
 from pathlib import Path
 
 
@@ -24,7 +27,28 @@ def test_checkpoint_capture_and_comparison(client, project, tmp_path):
     assert first.status_code == 201, first.text
     cp1 = first.json()
     assert cp1["immutable"] and cp1["firmware_hash"]
+    assert cp1["verification_status"] == "passed"
+    assert cp1["manifest"]["manifest_version"] == 1
+    assert cp1["manifest"]["completeness"] == "complete"
+    assert cp1["manifest"]["firmware_files"][0]["relative_path"] == "firmware/main.ino"
+    archive_response = client.get(f"/api/v1/checkpoints/{cp1['id']}/download")
+    assert archive_response.status_code == 200
+    archive_path = tmp_path / "downloaded.zip"
+    archive_path.write_bytes(archive_response.content)
+    with zipfile.ZipFile(archive_path) as archive:
+        embedded = json.loads(archive.read("manifest.json"))
+        assert embedded["archive_sha256"] == cp1["manifest"]["archive_sha256"]
     assert cp1["snapshot"]["pins"][0]["board_pin"] == "25"
+
+    destination = tmp_path / "restored"
+    restore = client.post(f"/api/v1/checkpoints/{cp1['id']}/restore-dry-run", json={"destination": str(destination)})
+    assert restore.status_code == 200, restore.text
+    assert restore.json()["verification"] == "passed"
+    assert (destination / "main.ino").read_text() == "#define EPD_BUSY 25\n"
+    (destination / "do-not-overwrite.txt").write_text("mine")
+    refused = client.post(f"/api/v1/checkpoints/{cp1['id']}/restore-dry-run", json={"destination": str(destination)})
+    assert refused.status_code == 409
+    assert (destination / "do-not-overwrite.txt").read_text() == "mine"
 
     # Change one pin and the firmware, save another checkpoint, then compare.
     pins = client.get(f"/api/v1/projects/{pid}/pins").json()

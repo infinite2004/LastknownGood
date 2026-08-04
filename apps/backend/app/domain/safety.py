@@ -4,6 +4,7 @@ This module is intentionally free of third-party dependencies and free of any
 AI involvement. It is the final authority on whether a proposed test may be
 shown to the user, regardless of what a diagnosis provider returns.
 """
+
 from __future__ import annotations
 
 import re
@@ -72,7 +73,24 @@ _AUTOMATION_PATTERNS: list[tuple[str, str]] = [
 
 # Category classification for "one variable at a time" enforcement.
 _CHANGE_CATEGORIES: dict[str, list[str]] = {
-    "wiring": ["wire", "pin", "jumper", "connection", "gpio", "cable", "breadboard", "busy", "reset", "dc", "cs", "sda", "scl", "mosi", "miso", "sck"],
+    "wiring": [
+        "wire",
+        "pin",
+        "jumper",
+        "connection",
+        "gpio",
+        "cable",
+        "breadboard",
+        "busy",
+        "reset",
+        "dc",
+        "cs",
+        "sda",
+        "scl",
+        "mosi",
+        "miso",
+        "sck",
+    ],
     "firmware": ["firmware", "sketch", "code", "constant", "define", "variable", "upload", "flash", "library", "dependency"],
     "power": ["power", "voltage", "battery", "supply", "usb power", "regulator", "current"],
     "serial": ["baud", "serial port", "serial monitor", "uart"],
@@ -105,7 +123,10 @@ def _gather_text(test: dict[str, Any]) -> str:
 
 
 def _has_power_off_step(test: dict[str, Any]) -> bool:
-    pattern = r"(disconnect|remove|turn\s+off|switch\s+off|power\s+off|unplug|de-?energi[sz]e)\w*\s+.{0,30}(power|usb|supply|battery|board)|power\s+off"
+    pattern = (
+        r"(disconnect|remove|turn\s+off|switch\s+off|power\s+off|unplug|de-?energi[sz]e)"
+        r"\w*\s+.{0,30}(power|usb|supply|battery|board)|power\s+off"
+    )
     return any(re.search(pattern, str(step), re.IGNORECASE) for step in test.get("instructions", []) or [])
 
 
@@ -114,12 +135,12 @@ def _voltage_conflicts(text: str, board_voltage: float | None) -> list[str]:
     if board_voltage is None:
         return []
     reasons: list[str] = []
-    for match in re.finditer(r"(apply|connect|feed|drive|put)\w*\s+(a\s+)?(\d+(?:\.\d+)?)\s*v\w*\s+.{0,40}\b(pin|gpio|input|logic)", text, re.IGNORECASE):
+    for match in re.finditer(
+        r"(apply|connect|feed|drive|put)\w*\s+(a\s+)?(\d+(?:\.\d+)?)\s*v\w*\s+.{0,40}\b(pin|gpio|input|logic)", text, re.IGNORECASE
+    ):
         volts = float(match.group(3))
         if volts > board_voltage + 0.3:
-            reasons.append(
-                f"Test applies {volts:g}V to a pin on a {board_voltage:g}V board, exceeding the board's logic-level limit."
-            )
+            reasons.append(f"Test applies {volts:g}V to a pin on a {board_voltage:g}V board, exceeding the board's logic-level limit.")
     return reasons
 
 
@@ -153,9 +174,7 @@ def validate_test(test: dict[str, Any], *, board_voltage: float | None = None) -
     categories.discard("other")
     if len(categories) > 1:
         reasons.append(
-            "Test changes multiple unrelated variables at once ("
-            + ", ".join(sorted(categories))
-            + "). Change one variable at a time."
+            "Test changes multiple unrelated variables at once (" + ", ".join(sorted(categories)) + "). Change one variable at a time."
         )
     if declared_risk not in {RiskLevel.LOW, RiskLevel.CAUTION}:
         reasons.append(f"Declared risk '{declared_risk or 'missing'}' is not an acceptable level.")
@@ -170,7 +189,7 @@ def validate_test(test: dict[str, Any], *, board_voltage: float | None = None) -
             allowed=False,
             risk=RiskLevel.BLOCKED,
             requires_confirmation=False,
-            reasons=caution_reasons + ["Caution-level test lacks an explicit power-off/disconnect step before physical work."],
+            reasons=[*caution_reasons, "Caution-level test lacks an explicit power-off/disconnect step before physical work."],
         )
 
     return SafetyVerdict(

@@ -1,0 +1,2 @@
+participant_code,profile_category,loop_completed_without_developer_help,total_minutes,help_requests,experiment_completed,checkpoint_created,checkpoint_compared,comparison_correct,offline_mode_identified_as_simulated,cloud_context_understood,believed_checkpoint_rewrites_firmware,major_error_count,final_confidence_1_to_5
+P__,category,,,,,,,,,,,,,

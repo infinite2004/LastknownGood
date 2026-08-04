@@ -1,4 +1,5 @@
 """Checkpoint snapshot comparison tests."""
+
 from app.domain.comparison import compare_snapshots, has_differences
 
 

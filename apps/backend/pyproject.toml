@@ -1,8 +1,14 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "last-known-good-backend"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 description = "Local FastAPI backend for the LastKnownGood desktop app"
-requires-python = ">=3.12"
+# Development is locked to 3.12 (see ../../.python-version). The upper bound is
+# deliberate: 3.14 support is not claimed until the full suite passes on it.
+requires-python = ">=3.12,<3.14"
 dependencies = [
     "fastapi>=0.115",
     "uvicorn[standard]>=0.30",
@@ -15,19 +21,112 @@ dependencies = [
     "httpx>=0.27",
     "python-multipart>=0.0.9",
     "keyring>=25.0",
+    "pypdf>=5.0",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0", "pytest-asyncio>=0.23", "ruff>=0.5", "mypy>=1.10"]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.23",
+    "ruff>=0.5",
+    "mypy>=1.10",
+    "types-pyserial>=3.5",
+]
+
+# --- Packaging -------------------------------------------------------------
+#
+# Only `app` and its subpackages are importable. `tests` must never ship, and
+# the Alembic environment must not be discovered as a top-level `alembic`
+# package that would shadow the real Alembic distribution — which is why the
+# migration tree lives at `app/migrations/` and is shipped as package data.
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["app*"]
+exclude = ["alembic*", "tests*"]
+
+[tool.setuptools.package-data]
+app = [
+    "prompts/*.txt",
+    "prompts/*.md",
+    "prompts/*.json",
+    "migrations/*.py",
+    "migrations/*.mako",
+    "migrations/*.ini",
+    "migrations/versions/*.py",
+]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+filterwarnings = [
+    # A background thread that outlives its test must fail the suite, not warn.
+    "error::pytest.PytestUnhandledThreadExceptionWarning",
+]
 
 [tool.ruff]
 line-length = 140
 target-version = "py312"
 
+# The rule set is pinned explicitly rather than inherited from ruff's defaults,
+# which change between releases — a lint gate that drifts is not a gate.
+[tool.ruff.lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "I",        # import sorting
+    "UP",       # pyupgrade
+    "B",        # bugbear
+    "C4",       # comprehensions
+    "SIM",      # simplify
+    "ASYNC",    # blocking calls inside async functions
+    "S",        # bandit security rules
+    "DTZ",      # timezone-aware datetimes
+    "LOG", "G", # logging correctness
+    "T20",      # no stray print() in the backend
+    "RUF",
+]
+ignore = [
+    "S101",     # bare asserts are fine as internal invariants
+    "SIM108",   # ternaries are not always clearer than if/else
+]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI's dependency-injection markers are function calls in defaults by
+# design; B008 is a false positive for every one of them.
+extend-immutable-calls = [
+    "fastapi.Body", "fastapi.Depends", "fastapi.File", "fastapi.Form",
+    "fastapi.Header", "fastapi.Path", "fastapi.Query", "fastapi.Security",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = [
+    "S105", "S106",  # test fixtures may contain literal fake credentials
+    "S108",          # temp paths in fixtures
+    "S603", "S607",  # fixtures shell out to `git` to build throwaway repositories
+    "SLF001",        # tests may reach into private members deliberately
+]
+# Alembic revisions are generated; their shape is not ours to restyle.
+"app/migrations/versions/*" = ["E501", "I001", "UP", "DTZ"]
+"app/migrations/env.py" = ["I001"]
+
 [tool.mypy]
 python_version = "3.12"
 strict = true
+# Alembic revision scripts are generated and executed by Alembic, never
+# imported by the application.
+exclude = ["^app/migrations/versions/"]
+
+[[tool.mypy.overrides]]
+module = ["keyring.*", "serial.*", "watchdog.*", "alembic.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# Production code is checked under full strict mode. Tests keep every real type
+# check (assignments, arguments, returns, unreachable code) but are not required
+# to annotate each fixture and test function: the annotation would restate the
+# fixture's type with no added safety, and the tests are verified by running.
+module = ["tests.*"]
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+disallow_untyped_calls = false

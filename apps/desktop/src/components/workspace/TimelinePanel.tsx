@@ -1,5 +1,6 @@
 import { useTimeline } from "../../api/hooks";
-import { EmptyState, formatTime } from "../common";
+import { EmptyState } from "../common";
+import { formatTime } from "../format";
 
 const EVENT_LABELS: Record<string, string> = {
   project_created: "project",

@@ -46,6 +46,25 @@ export interface SerialSession {
   started_at: string; ended_at: string | null; status: string;
 }
 
+export type SerialConnectionStateName =
+  | "disconnected" | "connecting" | "connected" | "reconnecting"
+  | "permission_denied" | "port_busy" | "device_removed" | "error";
+
+export interface SerialConnectionState {
+  state: SerialConnectionStateName;
+  selected_port: string | null;
+  device_identity: Record<string, unknown> | null;
+  baud_rate: number | null;
+  active_session_id: number | null;
+  last_successful_connection: string | null;
+  last_error_code: string | null;
+  last_error: string | null;
+  recovery_action: string | null;
+  reconnect_attempt: number;
+  reconnect_attempts_max: number;
+  available_actions: string[];
+}
+
 export interface SerialEntry {
   id: number; session_id: number; timestamp: string; direction: string; content: string;
 }
@@ -59,6 +78,22 @@ export interface Evidence {
   id: number; project_id: number; type: string; title: string;
   file_path: string | null; mime_type: string | null; checksum: string | null;
   source: string; include_in_ai_context: boolean; created_at: string;
+  extracted_text: string | null; extraction_status: string;
+  extraction_metadata: Record<string, unknown>;
+}
+
+export interface EvidencePreviewItem {
+  id: number; title: string; mime_type: string | null; extraction_status: string;
+  included: boolean; reason: string | null; truncated: boolean;
+}
+
+export interface DiagnosisContextPreview {
+  mode: "offline_demo" | "anthropic_cloud"; provider: string; model: string;
+  transmission_required: boolean; context: Record<string, unknown>;
+  included_evidence: EvidencePreviewItem[]; excluded_evidence: EvidencePreviewItem[];
+  include_serial: boolean; serial_line_count: number; redactions_applied: number;
+  estimated_characters: number; estimated_tokens: number;
+  context_limit_characters: number; within_context_budget: boolean; preview_digest: string;
 }
 
 export interface ExpectedOutcome { outcome: string; meaning: string }
@@ -75,6 +110,15 @@ export interface Diagnosis {
   input_context: Record<string, unknown> | null; proposed_experiment_id: number | null;
 }
 
+export interface Job {
+  id: number; kind: string; project_id: number | null;
+  status: "queued" | "running" | "completed" | "failed" | "cancelled";
+  progress: number; result: Record<string, unknown> | null;
+  error_code: string | null; error_message: string | null;
+  attempts: number; max_attempts: number; cancel_requested: boolean;
+  created_at: string; started_at: string | null; completed_at: string | null; updated_at: string;
+}
+
 export interface Experiment {
   id: number; project_id: number; diagnosis_id: number | null; hypothesis_id: number | null;
   title: string; rationale: string | null; instructions: string[]; allowed_changes: string[];
@@ -87,6 +131,9 @@ export interface Checkpoint {
   id: number; project_id: number; name: string; description: string | null;
   status: string; firmware_hash: string | null; git_commit: string | null;
   created_at: string; immutable: boolean; snapshot: Record<string, unknown> | null;
+  manifest: Record<string, unknown> | null;
+  archive_file_sha256: string | null;
+  verification_status: "passed" | "not_verified";
 }
 
 export interface TimelineEvent {
@@ -112,5 +159,6 @@ export interface Report { id: number; project_id: number; format: string; file_p
 
 export type SerialWsMessage =
   | { type: "serial_line"; session_id: number; timestamp: string; content: string }
-  | { type: "serial_status"; connected: boolean; port?: string; baud_rate?: number; reason?: string }
+  | ({ type: "serial_status"; connected: boolean } & SerialConnectionState)
+  | { type: "serial_retention"; removed_session_ids: number[]; max_sessions: number; max_bytes: number }
   | { type: "firmware_changed"; path: string; kind: string; sha256: string };

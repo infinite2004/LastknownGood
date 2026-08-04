@@ -1,0 +1,24 @@
+name: Hardware compatibility
+description: Share safe serial compatibility results
+title: "[Hardware]: "
+labels: [hardware]
+body:
+  - type: markdown
+    attributes:
+      value: Never include credentials or private firmware. Do not perform unsafe mains/high-voltage tests.
+  - type: dropdown
+    id: board
+    attributes: {label: Board, options: [ESP32, ESP32-S3, Arduino Uno, Arduino Nano]}
+    validations: {required: true}
+  - type: input
+    id: environment
+    attributes: {label: macOS, Mac model, cable or USB adapter}
+    validations: {required: true}
+  - type: textarea
+    id: metadata
+    attributes: {label: Privacy-safe port metadata and baud rate}
+    validations: {required: true}
+  - type: textarea
+    id: outcomes
+    attributes: {label: Connect, disconnect, reconnect, sleep/wake, high-volume, and shutdown outcomes}
+    validations: {required: true}

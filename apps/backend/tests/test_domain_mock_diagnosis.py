@@ -1,4 +1,5 @@
 """Mock provider produces the spec's Frozen E-Ink diagnosis and always passes safety."""
+
 from app.domain.mock_diagnosis import generate_mock_diagnosis
 from app.domain.safety import validate_diagnosis_payload
 

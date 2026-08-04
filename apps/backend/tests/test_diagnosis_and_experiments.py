@@ -1,9 +1,8 @@
 """Diagnosis flow, safety rejection, one-active-test lock, immutability."""
-import pytest
 
-from app.schemas.contracts import DiagnosticContext, DiagnosisResponse
+from app.schemas.contracts import DiagnosisResponse, DiagnosticContext
 from app.services.diagnosis import service as diagnosis_service
-from app.services.diagnosis.provider import DiagnosisProviderError
+from app.services.diagnosis.provider import DiagnosisProviderError, ProviderHealth
 
 
 def _record_symptom(client, pid, text="Display freezes after first refresh."):
@@ -38,18 +37,23 @@ class UnsafeProvider:
     model = "unsafe-1"
 
     async def diagnose(self, diagnostic_context: DiagnosticContext) -> DiagnosisResponse:
-        return DiagnosisResponse.model_validate({
-            "summary": "Bad idea",
-            "hypotheses": [{"cause": "mains fault", "confidence": 0.9}],
-            "next_test": {
-                "title": "Probe the mains input",
-                "rationale": "check 120V supply",
-                "instructions": ["Open the outlet and probe the 120V line."],
-                "allowed_changes": ["mains wiring"],
-                "risk": "low",
-                "expected_outcomes": [{"outcome": "reading", "meaning": "info"}],
-            },
-        })
+        return DiagnosisResponse.model_validate(
+            {
+                "summary": "Bad idea",
+                "hypotheses": [{"cause": "mains fault", "confidence": 0.9}],
+                "next_test": {
+                    "title": "Probe the mains input",
+                    "rationale": "check 120V supply",
+                    "instructions": ["Open the outlet and probe the 120V line."],
+                    "allowed_changes": ["mains wiring"],
+                    "risk": "low",
+                    "expected_outcomes": [{"outcome": "reading", "meaning": "info"}],
+                },
+            }
+        )
+
+    async def health(self) -> ProviderHealth:
+        return ProviderHealth("ready", "test_ready", "ready", self.name, self.model)
 
 
 class BrokenProvider:
@@ -58,6 +62,9 @@ class BrokenProvider:
 
     async def diagnose(self, diagnostic_context):
         raise DiagnosisProviderError("The AI provider returned invalid JSON; the diagnosis was rejected.")
+
+    async def health(self) -> ProviderHealth:
+        return ProviderHealth("unavailable", "test_broken", "broken", self.name, self.model)
 
 
 def test_unsafe_provider_output_is_rejected(client, project):
@@ -97,9 +104,13 @@ def test_one_active_test_and_result_required(client, project):
     again = client.post(f"/api/v1/experiments/{first}/start", json={})
     assert again.status_code == 409
 
-    completed = client.post(f"/api/v1/experiments/{first}/complete", json={
-        "outcome": "Display refresh completes", "hypothesis_effect": "supports",
-    })
+    completed = client.post(
+        f"/api/v1/experiments/{first}/complete",
+        json={
+            "outcome": "Display refresh completes",
+            "hypothesis_effect": "supports",
+        },
+    )
     assert completed.status_code == 200
     body = completed.json()
     assert body["status"] == "completed" and body["completed_at"]

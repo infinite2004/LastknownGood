@@ -1,6 +1,7 @@
 """Pydantic API contracts. Strict models; the diagnosis contract mirrors the
 spec's structured-output example exactly and is validated before persistence.
 """
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -19,6 +20,7 @@ class ORMModel(BaseModel):
 
 
 # --- Projects -----------------------------------------------------------------
+
 
 class ProjectCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
@@ -71,6 +73,7 @@ class ProjectOut(ORMModel):
 
 
 # --- Hardware -----------------------------------------------------------------
+
 
 class ComponentCreate(BaseModel):
     type: str = Field(min_length=1, max_length=60)
@@ -135,6 +138,7 @@ class PinOut(ORMModel):
 
 # --- Serial -------------------------------------------------------------------
 
+
 class SerialPortInfo(BaseModel):
     device: str
     description: str | None = None
@@ -161,6 +165,33 @@ class SerialSessionOut(ORMModel):
     status: str
 
 
+SerialStateLiteral = Literal[
+    "disconnected",
+    "connecting",
+    "connected",
+    "reconnecting",
+    "permission_denied",
+    "port_busy",
+    "device_removed",
+    "error",
+]
+
+
+class SerialConnectionStateOut(BaseModel):
+    state: SerialStateLiteral
+    selected_port: str | None = None
+    device_identity: dict[str, Any] | None = None
+    baud_rate: int | None = None
+    active_session_id: int | None = None
+    last_successful_connection: datetime | None = None
+    last_error_code: str | None = None
+    last_error: str | None = None
+    recovery_action: str | None = None
+    reconnect_attempt: int = 0
+    reconnect_attempts_max: int = 4
+    available_actions: list[str] = Field(default_factory=list)
+
+
 class SerialEntryOut(ORMModel):
     id: int
     session_id: int
@@ -170,6 +201,7 @@ class SerialEntryOut(ORMModel):
 
 
 # --- Observations & evidence ----------------------------------------------------
+
 
 class ObservationCreate(BaseModel):
     type: Literal["symptom", "note", "result", "correction", "success", "failure"]
@@ -196,6 +228,9 @@ class EvidenceOut(ORMModel):
     checksum: str | None
     source: str
     include_in_ai_context: bool
+    extracted_text: str | None
+    extraction_status: str
+    extraction_metadata: dict[str, Any] = Field(default_factory=dict)
     created_at: datetime
 
 
@@ -205,6 +240,7 @@ class EvidenceUpdate(BaseModel):
 
 
 # --- Diagnosis contract (mirrors spec section 12) --------------------------------
+
 
 class ExpectedOutcome(BaseModel):
     outcome: str = Field(min_length=1)
@@ -260,6 +296,52 @@ class DiagnosticContext(BaseModel):
 
 class DiagnosisRequest(BaseModel):
     symptom_observation_id: int | None = None
+    included_evidence_ids: list[int] | None = None
+    include_serial: bool = True
+    preview_digest: str | None = Field(default=None, min_length=64, max_length=64)
+    approved_for_cloud: bool = False
+
+
+class DiagnosisContextPreviewRequest(BaseModel):
+    symptom_observation_id: int | None = None
+    included_evidence_ids: list[int] | None = None
+    include_serial: bool = True
+
+
+class EvidencePreviewItem(BaseModel):
+    id: int
+    title: str
+    mime_type: str | None
+    extraction_status: str
+    included: bool
+    reason: str | None = None
+    truncated: bool = False
+
+
+class DiagnosisContextPreview(BaseModel):
+    mode: Literal["offline_demo", "anthropic_cloud"]
+    provider: str
+    model: str
+    transmission_required: bool
+    context: DiagnosticContext
+    included_evidence: list[EvidencePreviewItem]
+    excluded_evidence: list[EvidencePreviewItem]
+    include_serial: bool
+    serial_line_count: int
+    redactions_applied: int
+    estimated_characters: int
+    estimated_tokens: int
+    context_limit_characters: int
+    within_context_budget: bool
+    preview_digest: str
+
+
+class ProviderHealthOut(BaseModel):
+    status: Literal["ready", "unavailable"]
+    code: str
+    message: str
+    provider: str
+    model: str
 
 
 class HypothesisOut(ORMModel):
@@ -289,6 +371,7 @@ class DiagnosisOut(ORMModel):
 
 
 # --- Experiments -----------------------------------------------------------------
+
 
 class ExperimentOut(ORMModel):
     id: int
@@ -331,6 +414,7 @@ class ExperimentResultOut(ORMModel):
 
 # --- Checkpoints & reports --------------------------------------------------------
 
+
 class CheckpointCreate(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     description: str | None = None
@@ -347,11 +431,18 @@ class CheckpointOut(ORMModel):
     created_at: datetime
     immutable: bool
     snapshot: dict[str, Any] | None = None
+    manifest: dict[str, Any] | None = None
+    archive_file_sha256: str | None = None
+    verification_status: Literal["passed", "not_verified"] = "not_verified"
 
 
 class CheckpointCompareRequest(BaseModel):
     left_checkpoint_id: int
     right_checkpoint_id: int
+
+
+class CheckpointRestoreDryRunRequest(BaseModel):
+    destination: str = Field(min_length=1)
 
 
 class ReportCreateRequest(BaseModel):
@@ -366,7 +457,30 @@ class ReportOut(ORMModel):
     created_at: datetime
 
 
+class DiagnosisModeUpdate(BaseModel):
+    mode: Literal["offline_demo", "anthropic_cloud"]
+
+
+class JobOut(ORMModel):
+    id: int
+    kind: str
+    project_id: int | None
+    status: Literal["queued", "running", "completed", "failed", "cancelled"]
+    progress: int
+    result: dict[str, Any] | None = None
+    error_code: str | None
+    error_message: str | None
+    attempts: int
+    max_attempts: int
+    cancel_requested: bool
+    created_at: datetime
+    started_at: datetime | None
+    completed_at: datetime | None
+    updated_at: datetime
+
+
 # --- Timeline / misc ---------------------------------------------------------------
+
 
 class TimelineEventOut(ORMModel):
     id: int

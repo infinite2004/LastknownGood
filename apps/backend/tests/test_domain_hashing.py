@@ -1,5 +1,8 @@
 """Firmware hashing and file filtering tests."""
-import os, tempfile
+
+import os
+import tempfile
+
 from app.domain.hashing import combined_hash, hash_firmware_tree, is_tracked_firmware_file, sha256_file
 
 

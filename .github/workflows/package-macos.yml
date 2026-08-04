@@ -1,0 +1,42 @@
+name: Package macOS smoke build
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unsigned-arm64:
+    runs-on: macos-14
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+      - run: python -m venv .venv
+      - run: .venv/bin/pip install -e "apps/backend[dev]"
+      - run: npm ci --prefix apps/desktop
+      - run: ./scripts/test.sh
+      - run: ./scripts/package-macos.sh
+      - name: Authenticated sidecar readiness and shutdown smoke test
+        run: ./scripts/smoke-sidecar.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-macos-arm64-smoke
+          path: |
+            apps/desktop/src-tauri/target/release/bundle/macos/LastKnownGood.app
+            apps/desktop/src-tauri/target/release/bundle/dmg/*.dmg
+          retention-days: 7

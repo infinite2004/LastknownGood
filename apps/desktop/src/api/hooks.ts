@@ -1,8 +1,8 @@
 /** TanStack Query hooks — all server state lives here. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
-  BoardProfile, Checkpoint, Component, Diagnosis, Evidence, Experiment,
-  Observation, PinAssignment, Project, ProjectState, Report, SerialPortInfo, SerialSession, TimelineEvent,
+  BoardProfile, Checkpoint, Component, Diagnosis, DiagnosisContextPreview, Evidence, Experiment, Job,
+  Observation, PinAssignment, Project, ProjectState, SerialConnectionState, SerialPortInfo, SerialSession, TimelineEvent,
 } from "@shared/api";
 import { del, get, patch, post, postForm } from "./client";
 
@@ -43,11 +43,25 @@ export function useSerialPorts() {
 export function useSerialSessions(projectId: number) {
   return useQuery({ queryKey: keys.sessions(projectId), queryFn: () => get<SerialSession[]>(`/projects/${projectId}/serial/sessions`) });
 }
+export function useSerialStatus(projectId: number) {
+  return useQuery({ queryKey: ["projects", projectId, "serial-status"], queryFn: () => get<SerialConnectionState>(`/projects/${projectId}/serial/status`), refetchInterval: 1000 });
+}
 export function useObservations(projectId: number) {
   return useQuery({ queryKey: keys.observations(projectId), queryFn: () => get<Observation[]>(`/projects/${projectId}/observations`) });
 }
 export function useEvidence(projectId: number) {
-  return useQuery({ queryKey: keys.evidence(projectId), queryFn: () => get<Evidence[]>(`/projects/${projectId}/evidence`) });
+  return useQuery({
+    queryKey: keys.evidence(projectId),
+    queryFn: () => get<Evidence[]>(`/projects/${projectId}/evidence`),
+    refetchInterval: (query) => query.state.data?.some((item) => item.extraction_status === "pending") ? 500 : false,
+  });
+}
+export function useProjectJobs(projectId: number) {
+  return useQuery({
+    queryKey: ["projects", projectId, "jobs"],
+    queryFn: () => get<Job[]>(`/projects/${projectId}/jobs`),
+    refetchInterval: (query) => query.state.data?.some((job) => job.status === "queued" || job.status === "running") ? 500 : false,
+  });
 }
 export function useDiagnoses(projectId: number) {
   return useQuery({ queryKey: keys.diagnoses(projectId), queryFn: () => get<Diagnosis[]>(`/projects/${projectId}/diagnoses`) });
@@ -120,6 +134,10 @@ export function useSerialDisconnect(projectId: number) {
   const invalidate = useInvalidator(projectId);
   return useMutation({ mutationFn: () => post(`/projects/${projectId}/serial/disconnect`), onSuccess: invalidate });
 }
+export function useSerialReconnect(projectId: number) {
+  const invalidate = useInvalidator(projectId);
+  return useMutation({ mutationFn: () => post<SerialConnectionState>(`/projects/${projectId}/serial/reconnect`), onSuccess: invalidate });
+}
 export function useAddObservation(projectId: number) {
   const invalidate = useInvalidator(projectId);
   return useMutation({
@@ -143,8 +161,45 @@ export function useToggleEvidenceAi(projectId: number) {
   });
 }
 export function useRequestDiagnosis(projectId: number) {
-  const invalidate = useInvalidator(projectId);
-  return useMutation({ mutationFn: () => post<Diagnosis>(`/projects/${projectId}/diagnoses`, {}), onSuccess: invalidate });
+  return useMutation({
+    mutationFn: (body: {
+      included_evidence_ids: number[];
+      include_serial: boolean;
+      preview_digest: string;
+      approved_for_cloud: boolean;
+    }) => post<Job>(`/projects/${projectId}/diagnosis-jobs`, body),
+  });
+}
+export function useJob(jobId: number | null) {
+  return useQuery({
+    queryKey: ["jobs", jobId],
+    queryFn: () => get<Job>(`/jobs/${jobId}`),
+    enabled: jobId !== null,
+    refetchInterval: (query) => {
+      const status = query.state.data?.status;
+      return status === "queued" || status === "running" ? 300 : false;
+    },
+  });
+}
+export function useCancelJob() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (jobId: number) => post<Job>(`/jobs/${jobId}/cancel`),
+    onSuccess: (job) => queryClient.setQueryData(["jobs", job.id], job),
+  });
+}
+export function useRetryJob() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (jobId: number) => post<Job>(`/jobs/${jobId}/retry`),
+    onSuccess: (job) => queryClient.setQueryData(["jobs", job.id], job),
+  });
+}
+export function useDiagnosisPreview(projectId: number) {
+  return useMutation({
+    mutationFn: (body: { included_evidence_ids?: number[]; include_serial?: boolean }) =>
+      post<DiagnosisContextPreview>(`/projects/${projectId}/diagnosis-context-preview`, body),
+  });
 }
 export function useStartExperiment(projectId: number) {
   const invalidate = useInvalidator(projectId);
@@ -167,10 +222,8 @@ export function useCancelExperiment(projectId: number) {
   return useMutation({ mutationFn: (id: number) => post<Experiment>(`/experiments/${id}/cancel`), onSuccess: invalidate });
 }
 export function useCreateCheckpoint(projectId: number) {
-  const invalidate = useInvalidator(projectId);
   return useMutation({
-    mutationFn: (body: { name: string; description?: string }) => post<Checkpoint>(`/projects/${projectId}/checkpoints`, body),
-    onSuccess: invalidate,
+    mutationFn: (body: { name: string; description?: string }) => post<Job>(`/projects/${projectId}/checkpoint-jobs`, body),
   });
 }
 export function useCompareCheckpoints() {
@@ -180,9 +233,7 @@ export function useCompareCheckpoints() {
   });
 }
 export function useExportReport(projectId: number) {
-  const invalidate = useInvalidator(projectId);
   return useMutation({
-    mutationFn: (format: "markdown" | "json" | "both") => post<Report[]>(`/projects/${projectId}/reports`, { format }),
-    onSuccess: invalidate,
+    mutationFn: (format: "markdown" | "json" | "both") => post<Job>(`/projects/${projectId}/report-jobs`, { format }),
   });
 }

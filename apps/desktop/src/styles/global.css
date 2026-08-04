@@ -199,6 +199,9 @@ table.pins .pin-number { color: var(--accent); }
 
 .dialog-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; z-index: 40; }
 .dialog { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 20px; width: min(560px, 92vw); max-height: 86vh; overflow-y: auto; }
+.context-preview-dialog { width: min(800px, 94vw); }
+.context-json { max-height: 300px; overflow: auto; padding: 12px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 11px; }
+.evidence-thumbnail { width: 100%; max-height: 140px; object-fit: contain; border-radius: 4px; background: var(--bg); }
 .dialog h2 { margin-top: 0; font-size: 16px; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 

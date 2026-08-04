@@ -3,6 +3,7 @@
 Applied to every excerpt (serial logs, firmware snippets, notes) before it is
 included in AI diagnostic context, and to every uploaded evidence filename.
 """
+
 from __future__ import annotations
 
 import re
@@ -12,13 +13,13 @@ from pathlib import PurePosixPath, PureWindowsPath
 REDACTED = "[REDACTED]"
 
 _SECRET_PATTERNS: list[re.Pattern[str]] = [
-    re.compile(r"sk-[A-Za-z0-9_-]{16,}"),                      # OpenAI/Anthropic-style keys
+    re.compile(r"sk-[A-Za-z0-9_-]{16,}"),  # OpenAI/Anthropic-style keys
     re.compile(r"sk-ant-[A-Za-z0-9_-]{16,}"),
-    re.compile(r"AKIA[0-9A-Z]{16}"),                           # AWS access key
-    re.compile(r"ghp_[A-Za-z0-9]{20,}"),                       # GitHub token
+    re.compile(r"AKIA[0-9A-Z]{16}"),  # AWS access key
+    re.compile(r"ghp_[A-Za-z0-9]{20,}"),  # GitHub token
     re.compile(r"gho_[A-Za-z0-9]{20,}"),
-    re.compile(r"xox[baprs]-[A-Za-z0-9-]{10,}"),               # Slack token
-    re.compile(r"AIza[0-9A-Za-z_-]{30,}"),                     # Google API key
+    re.compile(r"xox[baprs]-[A-Za-z0-9-]{10,}"),  # Slack token
+    re.compile(r"AIza[0-9A-Za-z_-]{30,}"),  # Google API key
     re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----"),
     re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{16,}"),
     re.compile(r"(?i)\b(password|passwd|pwd|secret|api[_-]?key|token|psk|wifi[_-]?pass\w*)\b\s*[:=]\s*[\"']?[^\s\"']{4,}[\"']?"),

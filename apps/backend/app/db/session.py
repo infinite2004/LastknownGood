@@ -1,31 +1,46 @@
 """Engine and session factory."""
+
 from __future__ import annotations
 
+import threading
 from collections.abc import Iterator
 
 from sqlalchemy import create_engine
+from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 from app.db.base import Base
 
-_engine = None
+_engine: Engine | None = None
 _session_factory: sessionmaker[Session] | None = None
+_lock = threading.Lock()
 
 
-def get_engine():
+def get_engine(settings: Settings | None = None) -> Engine:
     global _engine, _session_factory
-    if _engine is None:
-        settings = get_settings()
-        _engine = create_engine(settings.resolved_database_url, connect_args={"check_same_thread": False})
-        _session_factory = sessionmaker(bind=_engine, expire_on_commit=False)
-    return _engine
+    with _lock:
+        if _engine is None:
+            resolved = settings or get_settings()
+            _engine = create_engine(resolved.resolved_database_url, connect_args={"check_same_thread": False})
+            _session_factory = sessionmaker(bind=_engine, expire_on_commit=False)
+        elif settings is not None and str(_engine.url) != settings.resolved_database_url:
+            raise RuntimeError("The database engine is already configured for a different application data directory.")
+        return _engine
 
 
-def get_session_factory() -> sessionmaker[Session]:
-    get_engine()
-    assert _session_factory is not None
-    return _session_factory
+def get_session_factory(settings: Settings | None = None) -> sessionmaker[Session]:
+    get_engine(settings)
+    factory = _session_factory
+    if factory is None:  # pragma: no cover - get_engine always sets it
+        raise RuntimeError("Database session factory is not initialised.")
+    return factory
+
+
+def configure_engine(settings: Settings) -> sessionmaker[Session]:
+    """Install the bootstrap-selected database as the process-wide engine."""
+    dispose_engine()
+    return get_session_factory(settings)
 
 
 def init_db() -> None:
@@ -51,9 +66,19 @@ def get_db() -> Iterator[Session]:
         session.close()
 
 
-def reset_engine_for_tests() -> None:
+def dispose_engine() -> None:
+    """Close every pooled connection and drop the engine. Idempotent.
+
+    Callers must stop background threads first — see
+    ``app.main.shutdown_resources`` for the required ordering.
+    """
     global _engine, _session_factory
-    if _engine is not None:
-        _engine.dispose()
-    _engine = None
-    _session_factory = None
+    with _lock:
+        engine, _engine = _engine, None
+        _session_factory = None
+    if engine is not None:
+        engine.dispose()
+
+
+# Test teardown uses the same code path as application shutdown.
+reset_engine_for_tests = dispose_engine

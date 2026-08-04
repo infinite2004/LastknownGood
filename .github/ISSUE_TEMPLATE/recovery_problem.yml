@@ -1,0 +1,20 @@
+name: Recovery problem
+description: Report checkpoint, export, import, or startup recovery failure
+title: "[Recovery]: "
+labels: [recovery]
+body:
+  - type: markdown
+    attributes:
+      value: Preserve the original archive. Never attach full exports, private firmware, serial logs, or API keys publicly.
+  - type: dropdown
+    id: operation
+    attributes: {label: Operation, options: [Checkpoint creation, Restore dry run, Full export, Full import, Startup backup restore, Upgrade]}
+    validations: {required: true}
+  - type: textarea
+    id: result
+    attributes: {label: Stable error, expected result, and safe reproduction steps}
+    validations: {required: true}
+  - type: dropdown
+    id: original_preserved
+    attributes: {label: Is the original data/archive preserved?, options: [Yes, No, Unsure]}
+    validations: {required: true}
