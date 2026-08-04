@@ -126,11 +126,11 @@ Measured after implementation on the development Apple-silicon Mac:
 | Contracts/version/diff | generator `--check`, version checker, `git diff --check` | passed; `0.1.0-alpha.1` consistent |
 | Frozen sidecar | build plus `scripts/smoke-sidecar.sh` | Apple-silicon sidecar built; authenticated readiness and clean shutdown passed |
 | Unsigned/ad-hoc app and DMG | headless Tauri app/DMG build | passed after fixing Finder automation race |
-| App signature integrity | `codesign --verify --deep --strict --verbose=2` | passed with ad-hoc hardened-runtime identity; not Developer ID |
+| App signature integrity | `codesign --verify --deep --strict --verbose=2` | passed with a local ad-hoc identity; hardened runtime is reserved for Developer ID builds |
 | DMG integrity | `hdiutil verify` | valid |
 
 Smoke DMG: `apps/desktop/src-tauri/target/release/bundle/dmg/LastKnownGood_0.1.0-alpha.1_aarch64.dmg`
 Size: approximately 24 MB
-SHA-256: `be4b198ea3a244b2f6085cce76d67241cc0a534b0da7705798254704a930ce39`
+SHA-256: `06a07b01d33061b40c75860ab25fb8ce2396d3c7a9144d11abcabc2daa92f995`
 
 This local artifact is intentionally not uploaded as an official release. It is ad-hoc signed, not Developer ID signed, notarized, stapled, Gatekeeper-approved, or clean-machine tested.

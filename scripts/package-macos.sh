@@ -18,8 +18,14 @@ export LANG=C
 # an otherwise valid package fail during final compression. Release CI uses
 # this same mode; signing/notarization and bundle contents are unaffected.
 export CI=true
+tauri_args=(--bundles app,dmg)
 if [ -z "${APPLE_SIGNING_IDENTITY:-}" ]; then
   export APPLE_SIGNING_IDENTITY="-"
+  # PyInstaller's one-file sidecar extracts its Python framework at runtime.
+  # An ad-hoc hardened app cannot load that extracted framework because neither
+  # artifact has a stable Developer ID team identity. Keep hardened runtime on
+  # for real signed releases, but disable it for local ad-hoc smoke packages.
+  tauri_args+=(--config '{"bundle":{"macOS":{"hardenedRuntime":false}}}')
 fi
 
 for icon in 32x32.png 128x128.png icon.icns icon.ico; do
@@ -28,5 +34,5 @@ done
 
 "$LKG_ROOT/scripts/build-sidecar.sh"
 step "Building the macOS app and DMG"
-(cd "$LKG_DESKTOP" && npm run tauri -- build --bundles app,dmg)
+(cd "$LKG_DESKTOP" && npm run tauri -- build "${tauri_args[@]}")
 ok "macOS bundles are under $LKG_TAURI/target/release/bundle."
