@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-: "${CERTIFICATE_BASE64:?APPLE_CERTIFICATE_BASE64 is required}"
-: "${CERTIFICATE_PASSWORD:?APPLE_CERTIFICATE_PASSWORD is required}"
+: "${CERTIFICATE_BASE64:?CERTIFICATE_BASE64 is required}"
+: "${CERTIFICATE_PASSWORD:?CERTIFICATE_PASSWORD is required}"
 keychain="$RUNNER_TEMP/lkg-signing.keychain-db"
 certificate="$RUNNER_TEMP/lkg-signing.p12"
 keychain_password="$(openssl rand -hex 24)"

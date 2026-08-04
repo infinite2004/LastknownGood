@@ -60,13 +60,10 @@ class StartupStatusStore:
             self._snapshot = snapshot
             status_file = self._status_file
         if status_file is not None:
-            try:
-                staging = status_file.with_suffix(".tmp")
-                staging.write_text(json.dumps(snapshot.as_dict(), sort_keys=True) + "\n", encoding="utf-8")
-                staging.chmod(0o600)
-                staging.replace(status_file)
-            except OSError:
-                pass
+            staging = status_file.with_suffix(".tmp")
+            staging.write_text(json.dumps(snapshot.as_dict(), sort_keys=True) + "\n", encoding="utf-8")
+            staging.chmod(0o600)
+            staging.replace(status_file)
         return snapshot
 
     def configure_status_file(self, path: Path) -> None:

@@ -16,7 +16,8 @@ from app.core.bootstrap import bootstrap_application, shutdown_application
 from app.core.config import Settings
 from app.core.instance_lock import InstanceAlreadyRunningError, InstanceLock
 from app.core.paths import ensure_data_dirs
-from app.core.startup import StartupPhase, startup_status
+from app.core.startup import StartupPhase, StartupStatusStore, startup_status
+from app.db import base as db_base
 from app.db.base import Base
 from app.db.migrations import (
     DatabaseStartupError,
@@ -203,6 +204,24 @@ def test_sqlite_connections_receive_required_pragmas(tmp_path: Path) -> None:
             assert connection.exec_driver_sql("PRAGMA busy_timeout").scalar_one() == 5000
     finally:
         engine.dispose()
+
+
+def test_sqlite_pragma_failure_aborts_connection(monkeypatch: pytest.MonkeyPatch) -> None:
+    connection = sqlite3.connect(":memory:")
+    monkeypatch.setattr(db_base, "_SQLITE_PRAGMAS", ("INVALID SQL",))
+    try:
+        with pytest.raises(sqlite3.Error):
+            db_base._apply_sqlite_pragmas(connection, None)
+    finally:
+        connection.close()
+
+
+def test_startup_status_write_failure_is_not_silenced(tmp_path: Path) -> None:
+    store = StartupStatusStore()
+    store.configure_status_file(tmp_path / "missing" / "startup-status.json")
+
+    with pytest.raises(OSError):
+        store.update(StartupPhase.CHECKING_DATABASE, "Checking the database.")
 
 
 def test_bootstrap_restores_persisted_watcher_and_shutdown_is_repeatable(tmp_path: Path) -> None:

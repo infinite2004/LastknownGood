@@ -43,5 +43,6 @@ def _apply_sqlite_pragmas(dbapi_connection: Any, connection_record: Any) -> None
         # Never swallow this silently: without foreign_keys the database will
         # happily accept orphaned rows, and the failure must be diagnosable.
         logger.exception("Could not apply SQLite pragmas; database integrity is not guaranteed.")
+        raise
     finally:
         cursor.close()
