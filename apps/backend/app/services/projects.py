@@ -1,0 +1,78 @@
+"""Project CRUD and workflow-state management."""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+from fastapi import HTTPException
+from sqlalchemy.orm import Session
+
+from app.db.models.entities import Experiment, Project
+from app.domain.workflow import WorkflowError, WorkflowEvent, WorkflowState, allowed_events, transition
+from app.schemas.contracts import ProjectCreate, ProjectUpdate
+from app.services.timeline import record_event
+
+
+def get_project_or_404(db: Session, project_id: int) -> Project:
+    project = db.get(Project, project_id)
+    if project is None or project.archived_at is not None:
+        raise HTTPException(status_code=404, detail=f"Project {project_id} not found.")
+    return project
+
+
+def apply_workflow_event(db: Session, project: Project, event: WorkflowEvent) -> None:
+    """Advance the persisted workflow state or raise 409 with the reason."""
+    try:
+        project.workflow_state = transition(WorkflowState(project.workflow_state), event).value
+    except WorkflowError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    db.add(project)
+
+
+def create_project(db: Session, payload: ProjectCreate) -> Project:
+    project = Project(**payload.model_dump(), status="setup", workflow_state=WorkflowState.PROJECT_READY.value)
+    db.add(project)
+    db.flush()
+    record_event(db, project.id, "project_created", f"Project '{project.name}' created")
+    return project
+
+
+def update_project(db: Session, project: Project, payload: ProjectUpdate) -> Project:
+    data = payload.model_dump(exclude_unset=True)
+    new_status = data.pop("status", None)
+    for field, value in data.items():
+        setattr(project, field, value)
+    if new_status is not None and new_status != project.status:
+        _apply_status_change(db, project, new_status)
+    db.add(project)
+    db.flush()
+    return project
+
+
+def _apply_status_change(db: Session, project: Project, new_status: str) -> None:
+    if new_status == "working":
+        active = (
+            db.query(Experiment)
+            .filter(Experiment.project_id == project.id, Experiment.status.in_(["running", "result_required"]))
+            .first()
+        )
+        if active is not None:
+            raise HTTPException(
+                status_code=409,
+                detail="Finish or cancel the active test before marking the project working.",
+            )
+        apply_workflow_event(db, project, WorkflowEvent.MARKED_WORKING)
+        record_event(db, project.id, "project_marked_working", "Project marked Working")
+    elif new_status == "broken":
+        apply_workflow_event(db, project, WorkflowEvent.MARKED_BROKEN)
+        record_event(db, project.id, "project_marked_broken", "Project marked Broken")
+    project.status = new_status
+
+
+def archive_project(db: Session, project: Project) -> None:
+    project.archived_at = datetime.now(timezone.utc)
+    project.status = "archived"
+    db.add(project)
+
+
+def allowed_events_for(project: Project) -> list[str]:
+    return [event.value for event in allowed_events(WorkflowState(project.workflow_state))]

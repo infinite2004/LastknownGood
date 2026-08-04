@@ -1,0 +1,5 @@
+Boot OK
+init display
+refresh start
+BUSY = HIGH
+BUSY = HIGH

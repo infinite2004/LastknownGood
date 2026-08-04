@@ -1,0 +1,139 @@
+"""Diagnosis flow, safety rejection, one-active-test lock, immutability."""
+import pytest
+
+from app.schemas.contracts import DiagnosticContext, DiagnosisResponse
+from app.services.diagnosis import service as diagnosis_service
+from app.services.diagnosis.provider import DiagnosisProviderError
+
+
+def _record_symptom(client, pid, text="Display freezes after first refresh."):
+    return client.post(f"/api/v1/projects/{pid}/observations", json={"type": "symptom", "content": text}).json()
+
+
+def _diagnose(client, pid):
+    response = client.post(f"/api/v1/projects/{pid}/diagnoses", json={})
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def test_diagnosis_requires_symptom(client, project):
+    response = client.post(f"/api/v1/projects/{project['id']}/diagnoses", json={})
+    assert response.status_code == 409
+
+
+def test_diagnosis_returns_ranked_hypotheses_and_one_test(client, project):
+    pid = project["id"]
+    _record_symptom(client, pid)
+    diagnosis = _diagnose(client, pid)
+    assert 1 <= len(diagnosis["hypotheses"]) <= 5
+    ranks = [h["rank"] for h in diagnosis["hypotheses"]]
+    assert ranks == sorted(ranks)
+    assert diagnosis["proposed_experiment_id"] is not None
+    experiments = client.get(f"/api/v1/projects/{pid}/experiments").json()
+    assert len([x for x in experiments if x["status"] == "proposed"]) == 1
+
+
+class UnsafeProvider:
+    name = "unsafe"
+    model = "unsafe-1"
+
+    async def diagnose(self, diagnostic_context: DiagnosticContext) -> DiagnosisResponse:
+        return DiagnosisResponse.model_validate({
+            "summary": "Bad idea",
+            "hypotheses": [{"cause": "mains fault", "confidence": 0.9}],
+            "next_test": {
+                "title": "Probe the mains input",
+                "rationale": "check 120V supply",
+                "instructions": ["Open the outlet and probe the 120V line."],
+                "allowed_changes": ["mains wiring"],
+                "risk": "low",
+                "expected_outcomes": [{"outcome": "reading", "meaning": "info"}],
+            },
+        })
+
+
+class BrokenProvider:
+    name = "broken"
+    model = "broken-1"
+
+    async def diagnose(self, diagnostic_context):
+        raise DiagnosisProviderError("The AI provider returned invalid JSON; the diagnosis was rejected.")
+
+
+def test_unsafe_provider_output_is_rejected(client, project):
+    pid = project["id"]
+    _record_symptom(client, pid)
+    diagnosis_service.set_provider_for_tests(UnsafeProvider())
+    try:
+        response = client.post(f"/api/v1/projects/{pid}/diagnoses", json={})
+        assert response.status_code == 422
+        assert "safety validator" in response.json()["detail"]
+    finally:
+        diagnosis_service.set_provider_for_tests(None)
+
+
+def test_invalid_provider_json_is_502(client, project):
+    pid = project["id"]
+    _record_symptom(client, pid)
+    diagnosis_service.set_provider_for_tests(BrokenProvider())
+    try:
+        response = client.post(f"/api/v1/projects/{pid}/diagnoses", json={})
+        assert response.status_code == 502
+    finally:
+        diagnosis_service.set_provider_for_tests(None)
+
+
+def test_one_active_test_and_result_required(client, project):
+    pid = project["id"]
+    _record_symptom(client, pid)
+    first = _diagnose(client, pid)["proposed_experiment_id"]
+    started = client.post(f"/api/v1/experiments/{first}/start", json={})
+    assert started.status_code == 200
+    assert started.json()["status"] == "running"
+
+    # A second diagnosis (and therefore a second test) is impossible mid-test.
+    blocked = client.post(f"/api/v1/projects/{pid}/diagnoses", json={})
+    assert blocked.status_code == 409
+    again = client.post(f"/api/v1/experiments/{first}/start", json={})
+    assert again.status_code == 409
+
+    completed = client.post(f"/api/v1/experiments/{first}/complete", json={
+        "outcome": "Display refresh completes", "hypothesis_effect": "supports",
+    })
+    assert completed.status_code == 200
+    body = completed.json()
+    assert body["status"] == "completed" and body["completed_at"]
+
+
+def test_completed_experiment_is_immutable(client, project):
+    pid = project["id"]
+    _record_symptom(client, pid)
+    experiment_id = _diagnose(client, pid)["proposed_experiment_id"]
+    client.post(f"/api/v1/experiments/{experiment_id}/start", json={})
+    client.post(f"/api/v1/experiments/{experiment_id}/complete", json={"outcome": "done", "hypothesis_effect": "inconclusive"})
+    for action in ("start", "cancel"):
+        response = client.post(f"/api/v1/experiments/{experiment_id}/{action}", json={})
+        assert response.status_code == 409
+        assert "immutable" in response.json()["detail"]
+
+
+def test_complete_requires_running_state(client, project):
+    pid = project["id"]
+    _record_symptom(client, pid)
+    experiment_id = _diagnose(client, pid)["proposed_experiment_id"]
+    response = client.post(f"/api/v1/experiments/{experiment_id}/complete", json={"outcome": "x", "hypothesis_effect": "supports"})
+    assert response.status_code == 409
+
+
+def test_hypothesis_updated_by_result(client, project):
+    pid = project["id"]
+    _record_symptom(client, pid)
+    diagnosis = _diagnose(client, pid)
+    experiment_id = diagnosis["proposed_experiment_id"]
+    top_before = diagnosis["hypotheses"][0]
+    client.post(f"/api/v1/experiments/{experiment_id}/start", json={})
+    client.post(f"/api/v1/experiments/{experiment_id}/complete", json={"outcome": "fixed", "hypothesis_effect": "supports"})
+    latest = client.get(f"/api/v1/projects/{pid}/diagnoses").json()[0]
+    top_after = latest["hypotheses"][0]
+    assert top_after["status"] == "confirmed"
+    assert top_after["confidence"] > top_before["confidence"]

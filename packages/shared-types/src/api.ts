@@ -1,0 +1,116 @@
+/** Shared API types — mirrors apps/backend/app/schemas/contracts.py exactly. */
+
+export type ProjectStatus = "setup" | "working" | "broken" | "testing" | "unknown" | "archived";
+export type RiskLevel = "low" | "caution" | "blocked";
+export type HypothesisStatus = "unconfirmed" | "testing" | "confirmed" | "rejected";
+export type HypothesisEffect = "supports" | "contradicts" | "inconclusive";
+export type WorkflowState =
+  | "no_project" | "project_ready" | "observing" | "diagnosing"
+  | "test_proposed" | "test_running" | "result_required" | "working" | "checkpoint_saved";
+
+export interface BoardProfile {
+  id: number; key: string; name: string;
+  manufacturer: string | null; architecture: string | null;
+  default_baud_rate: number; voltage_level: number | null; supported: boolean;
+}
+
+export interface Project {
+  id: number; name: string; description: string | null;
+  status: ProjectStatus; workflow_state: WorkflowState;
+  board_profile_id: number | null; board_profile: BoardProfile | null;
+  firmware_path: string | null; git_repository_path: string | null;
+  active_serial_port: string | null; baud_rate: number | null;
+  power_source: string | null; created_at: string; updated_at: string;
+}
+
+export interface Component {
+  id: number; project_id: number; type: string;
+  manufacturer: string | null; model: string | null;
+  quantity: number; voltage: number | null; notes: string | null;
+}
+
+export interface PinAssignment {
+  id: number; project_id: number; component_id: number | null;
+  signal_name: string; board_pin: string; direction: string | null;
+  voltage: number | null; notes: string | null; verified: boolean;
+}
+
+export interface SerialPortInfo {
+  device: string; description: string | null; manufacturer: string | null;
+  product: string | null; serial_number: string | null;
+  vid: number | null; pid: number | null; is_fake: boolean;
+}
+
+export interface SerialSession {
+  id: number; project_id: number; port: string; baud_rate: number;
+  started_at: string; ended_at: string | null; status: string;
+}
+
+export interface SerialEntry {
+  id: number; session_id: number; timestamp: string; direction: string; content: string;
+}
+
+export interface Observation {
+  id: number; project_id: number; type: string; content: string;
+  author_type: string; related_experiment_id: number | null; created_at: string;
+}
+
+export interface Evidence {
+  id: number; project_id: number; type: string; title: string;
+  file_path: string | null; mime_type: string | null; checksum: string | null;
+  source: string; include_in_ai_context: boolean; created_at: string;
+}
+
+export interface ExpectedOutcome { outcome: string; meaning: string }
+
+export interface Hypothesis {
+  id: number; rank: number; cause: string; confidence: number;
+  status: HypothesisStatus; supporting_evidence: string[]; contradicting_evidence: string[];
+}
+
+export interface Diagnosis {
+  id: number; project_id: number; model_provider: string; model_name: string;
+  prompt_version: string; summary: string; status: string; created_at: string;
+  hypotheses: Hypothesis[]; missing_information: string[]; warnings: string[];
+  input_context: Record<string, unknown> | null; proposed_experiment_id: number | null;
+}
+
+export interface Experiment {
+  id: number; project_id: number; diagnosis_id: number | null; hypothesis_id: number | null;
+  title: string; rationale: string | null; instructions: string[]; allowed_changes: string[];
+  risk_level: RiskLevel; requires_confirmation: boolean;
+  expected_outcomes: ExpectedOutcome[]; status: "proposed" | "running" | "result_required" | "completed" | "cancelled";
+  started_at: string | null; completed_at: string | null; cancelled_at: string | null; created_at: string;
+}
+
+export interface Checkpoint {
+  id: number; project_id: number; name: string; description: string | null;
+  status: string; firmware_hash: string | null; git_commit: string | null;
+  created_at: string; immutable: boolean; snapshot: Record<string, unknown> | null;
+}
+
+export interface TimelineEvent {
+  id: number; project_id: number; event_type: string; title: string;
+  description: string | null; related_entity_type: string | null;
+  related_entity_id: number | null; created_at: string;
+}
+
+export interface GitState {
+  is_repo: boolean; branch: string | null; commit: string | null; commit_short: string | null;
+  dirty: boolean; changed_files: string[]; diff_summary: string;
+}
+
+export interface ProjectState {
+  project: Project; components: Component[]; pins: PinAssignment[];
+  evidence_count: number; latest_symptom: Observation | null;
+  active_experiment: Experiment | null; latest_diagnosis: Diagnosis | null;
+  last_checkpoint: Checkpoint | null; git: GitState | null;
+  serial_connected: boolean; allowed_workflow_events: string[];
+}
+
+export interface Report { id: number; project_id: number; format: string; file_path: string; created_at: string }
+
+export type SerialWsMessage =
+  | { type: "serial_line"; session_id: number; timestamp: string; content: string }
+  | { type: "serial_status"; connected: boolean; port?: string; baud_rate?: number; reason?: string }
+  | { type: "firmware_changed"; path: string; kind: string; sha256: string };

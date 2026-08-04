@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.sidecar-venv/
+.sidecar-build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# Node
+node_modules/
+apps/desktop/dist/
+
+# Tauri / Rust
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/
+apps/desktop/src-tauri/binaries/lkg-backend-*
+
+# App data & logs
+LastKnownGood/
+.runtime-data/
+*.log
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

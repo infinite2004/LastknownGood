@@ -1,0 +1,113 @@
+# LastKnownGood
+
+A desktop, local-first debugging workspace for ESP32/Arduino hardware projects.
+It turns "I changed five things and now nothing works" into a disciplined loop:
+
+**collect evidence → get ranked hypotheses → run ONE reversible test → record
+the result → repeat → save a known-good checkpoint.**
+
+- **Structured state is the source of truth.** Boards, pins, components,
+  symptoms, serial logs, and firmware hashes live in SQLite — the AI reads
+  them, it doesn't own them.
+- **AI proposes, you dispose.** Diagnosis returns at most 5 ranked hypotheses
+  and exactly one next test. A deterministic safety validator (separate from
+  the AI) rejects anything dangerous — mains voltage work is always blocked.
+- **One test at a time.** Starting a test snapshots the current state; a
+  result must be recorded before the next test can begin. Completed tests and
+  checkpoints are immutable.
+- **Reads, never writes, your hardware.** No auto-flashing, no code edits,
+  no git commits. Serial is read/logged; firmware folders are watched and
+  hashed.
+
+## Repository layout
+
+```
+apps/backend/       FastAPI + SQLAlchemy backend (Python 3.12)
+  app/domain/       Pure stdlib core: safety, workflow, comparison, reporting…
+  app/services/     Serial, diagnosis, experiments, checkpoints, seeding
+  app/api/          REST + WebSocket routes (/api/v1)
+  tests/            pytest suite (API, e2e happy path, safety, serial)
+apps/desktop/       React + TypeScript + Vite frontend, Tauri 2 shell
+  src-tauri/        Rust shell: spawns the backend sidecar on a free port
+packages/shared-types/  TS mirror of the backend API contracts
+sample-data/        "Frozen E-Ink Display" demo firmware + serial log
+scripts/            setup.sh, dev.sh, test.sh, build_sidecar.sh, domain runner
+docs/               architecture notes and decisions
+```
+
+## Quick start (development)
+
+Requirements: Python 3.12+, Node 20+, and (for the packaged app only) Rust.
+
+```bash
+scripts/setup.sh   # backend venv + pip install -e "apps/backend[dev]", npm install
+scripts/dev.sh     # backend on http://127.0.0.1:8724, UI on http://localhost:1420
+```
+
+First launch seeds four board profiles and the **Frozen E-Ink Display** demo
+project. No hardware? Open the demo project's serial monitor and connect to
+the simulated `FAKE-ESP32` port, or just hit **Run diagnosis** — the offline
+mock provider reproduces the spec walkthrough (top hypothesis "BUSY pin
+mismatch", 0.78 confidence, one low-risk verification test).
+
+To use real AI diagnosis, set the provider to `anthropic`
+(`LKG_AI_PROVIDER=anthropic`) and add your API key in **Settings** — it's
+stored in the OS keychain and only ever used by the local backend.
+
+## Tests
+
+```bash
+scripts/test.sh
+```
+
+runs three suites:
+
+1. **Domain tests** — `scripts/run_domain_tests.py`, a stdlib-only runner over
+   the pure `app/domain` core (safety validator, workflow state machine,
+   secret redaction, checkpoint comparison, mock diagnosis, reporting,
+   firmware hashing). *These 49 tests, plus the git tracker tests, were
+   executed and pass in the environment this repo was authored in.*
+2. **Backend tests** — `pytest apps/backend`: API contracts, the full
+   spec happy path end-to-end, unsafe-test rejection (422), one-active-test
+   and result-required enforcement (409), immutability, serial via the fake
+   adapter, WebSocket streaming, checkpoints/compare/reports.
+3. **Frontend tests** — `npm test` in `apps/desktop`: diagnosis panel
+   rendering, caution-confirmation gating, checkpoint gating.
+
+> **Authoring-environment note:** this codebase was written in a sandbox
+> without network access, so third-party packages (FastAPI, SQLAlchemy,
+> pytest, Vite…) could not be installed there. Suites 2 and 3 are complete
+> and ready but need `scripts/setup.sh` on a networked machine first.
+
+## Packaging the desktop app
+
+```bash
+scripts/build_sidecar.sh          # PyInstaller → src-tauri/binaries/lkg-backend-<triple>
+cd apps/desktop && npm run tauri build
+```
+
+The Tauri shell picks a free localhost port, launches the sidecar with
+`LKG_PORT`, waits for `/api/v1/health`, injects the URL as
+`window.__LKG_BACKEND__`, and kills the sidecar on exit. The backend binds
+only `127.0.0.1`.
+
+## Safety model (short version)
+
+| Risk | Meaning | Behavior |
+|------|---------|----------|
+| low | e.g. inspect a wire, read a log | runs after you click Start |
+| caution | e.g. reflash firmware, swap a component | explicit confirmation required; first instruction must power the device off |
+| blocked | mains/high voltage, fuse or interlock bypass, battery abuse | never proposed, never runnable — validator rejects the whole diagnosis |
+
+The validator also rejects tests that change more than one category at once,
+lack expected outcomes, conflict with the board's voltage levels, are
+irreversible, or ask the app to perform hardware actions itself.
+
+## Configuration
+
+See `.env.example`. Data lives in `~/LastKnownGood/` (database, per-project
+evidence/serial/checkpoints/exports, logs).
+
+## License
+
+MIT — see `LICENSE`.

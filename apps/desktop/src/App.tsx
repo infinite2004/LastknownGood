@@ -1,0 +1,26 @@
+import { Route, Routes } from "react-router-dom";
+import { TopNav } from "./components/TopNav";
+import { Toasts } from "./components/Toasts";
+import { ProjectList } from "./screens/ProjectList";
+import { NewProject } from "./screens/NewProject";
+import { Workspace } from "./screens/Workspace";
+import { Checkpoints } from "./screens/Checkpoints";
+import { Settings } from "./screens/Settings";
+import { Help } from "./screens/Help";
+
+export default function App() {
+  return (
+    <div className="shell">
+      <TopNav />
+      <Routes>
+        <Route path="/" element={<ProjectList />} />
+        <Route path="/projects/new" element={<NewProject />} />
+        <Route path="/projects/:projectId" element={<Workspace />} />
+        <Route path="/projects/:projectId/checkpoints" element={<Checkpoints />} />
+        <Route path="/settings" element={<Settings />} />
+        <Route path="/help" element={<Help />} />
+      </Routes>
+      <Toasts />
+    </div>
+  );
+}

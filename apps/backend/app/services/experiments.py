@@ -1,0 +1,172 @@
+"""Controlled experiment workflow.
+
+Enforces: one active test per project; a result is required before completion;
+caution tests need explicit acknowledgement; completed/cancelled experiments
+are immutable; before/after state snapshots bracket every run.
+"""
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+from typing import Any
+
+from fastapi import HTTPException
+from sqlalchemy.orm import Session
+
+from app.db.models.entities import Component, Experiment, ExperimentResult, Hypothesis, Observation, PinAssignment, Project
+from app.domain.hashing import hash_firmware_tree
+from app.domain.workflow import WorkflowEvent
+from app.schemas.contracts import ExperimentCompleteRequest
+from app.services.firmware.git_tracker import get_git_state
+from app.services.projects import apply_workflow_event
+from app.services.timeline import record_event
+
+ACTIVE_STATUSES = ("running", "result_required")
+
+
+def _state_snapshot(db: Session, project: Project) -> dict[str, Any]:
+    pins = db.query(PinAssignment).filter(PinAssignment.project_id == project.id).all()
+    components = db.query(Component).filter(Component.project_id == project.id).all()
+    git = get_git_state(project.git_repository_path or project.firmware_path)
+    return {
+        "captured_at": datetime.now(timezone.utc).isoformat(),
+        "status": project.status,
+        "power_source": project.power_source,
+        "serial": {"port": project.active_serial_port, "baud_rate": project.baud_rate},
+        "pins": [
+            {"signal_name": p.signal_name, "board_pin": p.board_pin, "direction": p.direction, "voltage": p.voltage, "verified": p.verified}
+            for p in pins
+        ],
+        "components": [{"model": c.model, "type": c.type, "quantity": c.quantity, "voltage": c.voltage} for c in components],
+        "firmware_hashes": hash_firmware_tree(project.firmware_path) if project.firmware_path else {},
+        "git": {"commit": git["commit"], "branch": git["branch"], "dirty": git["dirty"]} if git else None,
+    }
+
+
+def get_active_experiment(db: Session, project_id: int) -> Experiment | None:
+    return (
+        db.query(Experiment)
+        .filter(Experiment.project_id == project_id, Experiment.status.in_(ACTIVE_STATUSES))
+        .first()
+    )
+
+
+def _get_experiment_or_404(db: Session, experiment_id: int) -> Experiment:
+    experiment = db.get(Experiment, experiment_id)
+    if experiment is None:
+        raise HTTPException(status_code=404, detail=f"Experiment {experiment_id} not found.")
+    return experiment
+
+
+def _guard_mutable(experiment: Experiment) -> None:
+    if experiment.status in ("completed", "cancelled"):
+        raise HTTPException(status_code=409, detail="This test is finished and immutable. Corrections should be recorded as new observations.")
+
+
+def start_experiment(db: Session, experiment_id: int, *, confirm_caution: bool) -> Experiment:
+    experiment = _get_experiment_or_404(db, experiment_id)
+    _guard_mutable(experiment)
+    if experiment.status != "proposed":
+        raise HTTPException(status_code=409, detail=f"Test is '{experiment.status}', not 'proposed'.")
+    project = db.get(Project, experiment.project_id)
+    assert project is not None
+    active = get_active_experiment(db, project.id)
+    if active is not None:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Another test ('{active.title}') is already active. Record its result or cancel it before starting a new one.",
+        )
+    if experiment.requires_confirmation and not confirm_caution:
+        raise HTTPException(
+            status_code=428,
+            detail="This is a caution-level test. Confirm that you have read the power-off instructions before starting.",
+        )
+    apply_workflow_event(db, project, WorkflowEvent.TEST_STARTED)
+    project.status = "testing"
+    experiment.before_state_json = json.dumps(_state_snapshot(db, project))
+    experiment.started_at = datetime.now(timezone.utc)
+    experiment.status = "running"
+    if experiment.requires_confirmation:
+        experiment.confirmation_acknowledged_at = experiment.started_at
+    if experiment.hypothesis_id:
+        hypothesis = db.get(Hypothesis, experiment.hypothesis_id)
+        if hypothesis is not None and hypothesis.status == "unconfirmed":
+            hypothesis.status = "testing"
+    db.add(experiment)
+    record_event(db, project.id, "test_started", f"Test started: {experiment.title}",
+                 related_entity_type="experiment", related_entity_id=experiment.id,
+                 metadata={"risk": experiment.risk_level, "confirmed": confirm_caution})
+    return experiment
+
+
+def complete_experiment(db: Session, experiment_id: int, payload: ExperimentCompleteRequest) -> Experiment:
+    experiment = _get_experiment_or_404(db, experiment_id)
+    _guard_mutable(experiment)
+    if experiment.status != "running":
+        raise HTTPException(status_code=409, detail=f"Cannot record a result: test is '{experiment.status}', not 'running'.")
+    project = db.get(Project, experiment.project_id)
+    assert project is not None
+
+    apply_workflow_event(db, project, WorkflowEvent.RESULT_RECORDED)
+    result = ExperimentResult(
+        experiment_id=experiment.id,
+        outcome=payload.outcome,
+        notes=payload.notes,
+        evidence_ids_json=json.dumps(payload.evidence_ids),
+        after_state_json=json.dumps(_state_snapshot(db, project)),
+        hypothesis_effect=payload.hypothesis_effect,
+    )
+    db.add(result)
+    db.add(Observation(project_id=project.id, type="result", content=payload.outcome,
+                       author_type="user", related_experiment_id=experiment.id))
+    record_event(db, project.id, "result_recorded", f"Result recorded: {payload.outcome[:120]}",
+                 related_entity_type="experiment", related_entity_id=experiment.id)
+
+    if experiment.hypothesis_id:
+        hypothesis = db.get(Hypothesis, experiment.hypothesis_id)
+        if hypothesis is not None:
+            if payload.hypothesis_effect == "supports":
+                hypothesis.status = "confirmed"
+                hypothesis.confidence = min(1.0, round(hypothesis.confidence + 0.15, 2))
+                record_event(db, project.id, "hypothesis_confirmed", f"Hypothesis supported: {hypothesis.cause}",
+                             related_entity_type="hypothesis", related_entity_id=hypothesis.id)
+            elif payload.hypothesis_effect == "contradicts":
+                hypothesis.status = "rejected"
+                hypothesis.confidence = max(0.0, round(hypothesis.confidence - 0.25, 2))
+                record_event(db, project.id, "hypothesis_rejected", f"Hypothesis contradicted: {hypothesis.cause}",
+                             related_entity_type="hypothesis", related_entity_id=hypothesis.id)
+            else:
+                hypothesis.status = "unconfirmed"
+            db.add(hypothesis)
+
+    apply_workflow_event(db, project, WorkflowEvent.TEST_COMPLETED)
+    experiment.status = "completed"
+    experiment.completed_at = datetime.now(timezone.utc)
+    project.status = "broken" if payload.hypothesis_effect != "supports" else project.status
+    if project.status == "testing":
+        project.status = "broken"
+    db.add(experiment)
+    record_event(db, project.id, "test_completed", f"Test completed: {experiment.title}",
+                 related_entity_type="experiment", related_entity_id=experiment.id)
+    return experiment
+
+
+def cancel_experiment(db: Session, experiment_id: int, *, reason: str | None = None) -> Experiment:
+    experiment = _get_experiment_or_404(db, experiment_id)
+    _guard_mutable(experiment)
+    project = db.get(Project, experiment.project_id)
+    assert project is not None
+    if experiment.status in ("running", "result_required"):
+        apply_workflow_event(db, project, WorkflowEvent.TEST_CANCELLED)
+        if project.status == "testing":
+            project.status = "broken"
+    elif experiment.status == "proposed":
+        # Only transition the workflow if this is the currently proposed test.
+        if project.workflow_state == "test_proposed":
+            apply_workflow_event(db, project, WorkflowEvent.TEST_CANCELLED)
+    experiment.status = "cancelled"
+    experiment.cancelled_at = datetime.now(timezone.utc)
+    db.add(experiment)
+    record_event(db, project.id, "test_cancelled", f"Test cancelled: {experiment.title}",
+                 description=reason, related_entity_type="experiment", related_entity_id=experiment.id)
+    return experiment

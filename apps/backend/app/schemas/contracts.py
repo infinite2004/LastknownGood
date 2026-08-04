@@ -1,0 +1,398 @@
+"""Pydantic API contracts. Strict models; the diagnosis contract mirrors the
+spec's structured-output example exactly and is validated before persistence.
+"""
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+ProjectStatus = Literal["setup", "working", "broken", "testing", "unknown", "archived"]
+RiskLiteral = Literal["low", "caution", "blocked"]
+HypothesisStatus = Literal["unconfirmed", "testing", "confirmed", "rejected"]
+HypothesisEffect = Literal["supports", "contradicts", "inconclusive"]
+
+
+class ORMModel(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+
+# --- Projects -----------------------------------------------------------------
+
+class ProjectCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    description: str | None = None
+    board_profile_id: int | None = None
+    firmware_path: str | None = None
+    git_repository_path: str | None = None
+    baud_rate: int | None = Field(default=None, ge=300, le=4_000_000)
+    power_source: str | None = None
+
+
+class ProjectUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    description: str | None = None
+    status: ProjectStatus | None = None
+    board_profile_id: int | None = None
+    firmware_path: str | None = None
+    git_repository_path: str | None = None
+    active_serial_port: str | None = None
+    baud_rate: int | None = Field(default=None, ge=300, le=4_000_000)
+    power_source: str | None = None
+
+
+class BoardProfileOut(ORMModel):
+    id: int
+    key: str
+    name: str
+    manufacturer: str | None
+    architecture: str | None
+    default_baud_rate: int
+    voltage_level: float | None
+    supported: bool
+
+
+class ProjectOut(ORMModel):
+    id: int
+    name: str
+    description: str | None
+    status: ProjectStatus
+    workflow_state: str
+    board_profile_id: int | None
+    board_profile: BoardProfileOut | None = None
+    firmware_path: str | None
+    git_repository_path: str | None
+    active_serial_port: str | None
+    baud_rate: int | None
+    power_source: str | None
+    created_at: datetime
+    updated_at: datetime
+
+
+# --- Hardware -----------------------------------------------------------------
+
+class ComponentCreate(BaseModel):
+    type: str = Field(min_length=1, max_length=60)
+    manufacturer: str | None = None
+    model: str | None = None
+    quantity: int = Field(default=1, ge=1, le=1000)
+    voltage: float | None = None
+    notes: str | None = None
+
+
+class ComponentUpdate(BaseModel):
+    type: str | None = None
+    manufacturer: str | None = None
+    model: str | None = None
+    quantity: int | None = Field(default=None, ge=1, le=1000)
+    voltage: float | None = None
+    notes: str | None = None
+
+
+class ComponentOut(ORMModel):
+    id: int
+    project_id: int
+    type: str
+    manufacturer: str | None
+    model: str | None
+    quantity: int
+    voltage: float | None
+    notes: str | None
+
+
+class PinCreate(BaseModel):
+    signal_name: str = Field(min_length=1, max_length=60)
+    board_pin: str = Field(min_length=1, max_length=30)
+    component_id: int | None = None
+    direction: Literal["input", "output", "bidirectional"] | None = None
+    voltage: float | None = None
+    notes: str | None = None
+    verified: bool = False
+
+
+class PinUpdate(BaseModel):
+    signal_name: str | None = None
+    board_pin: str | None = None
+    component_id: int | None = None
+    direction: Literal["input", "output", "bidirectional"] | None = None
+    voltage: float | None = None
+    notes: str | None = None
+    verified: bool | None = None
+
+
+class PinOut(ORMModel):
+    id: int
+    project_id: int
+    component_id: int | None
+    signal_name: str
+    board_pin: str
+    direction: str | None
+    voltage: float | None
+    notes: str | None
+    verified: bool
+
+
+# --- Serial -------------------------------------------------------------------
+
+class SerialPortInfo(BaseModel):
+    device: str
+    description: str | None = None
+    manufacturer: str | None = None
+    product: str | None = None
+    serial_number: str | None = None
+    vid: int | None = None
+    pid: int | None = None
+    is_fake: bool = False
+
+
+class SerialConnectRequest(BaseModel):
+    port: str
+    baud_rate: int = Field(ge=300, le=4_000_000)
+
+
+class SerialSessionOut(ORMModel):
+    id: int
+    project_id: int
+    port: str
+    baud_rate: int
+    started_at: datetime
+    ended_at: datetime | None
+    status: str
+
+
+class SerialEntryOut(ORMModel):
+    id: int
+    session_id: int
+    timestamp: datetime
+    direction: str
+    content: str
+
+
+# --- Observations & evidence ----------------------------------------------------
+
+class ObservationCreate(BaseModel):
+    type: Literal["symptom", "note", "result", "correction", "success", "failure"]
+    content: str = Field(min_length=1)
+
+
+class ObservationOut(ORMModel):
+    id: int
+    project_id: int
+    type: str
+    content: str
+    author_type: str
+    related_experiment_id: int | None
+    created_at: datetime
+
+
+class EvidenceOut(ORMModel):
+    id: int
+    project_id: int
+    type: str
+    title: str
+    file_path: str | None
+    mime_type: str | None
+    checksum: str | None
+    source: str
+    include_in_ai_context: bool
+    created_at: datetime
+
+
+class EvidenceUpdate(BaseModel):
+    include_in_ai_context: bool | None = None
+    title: str | None = None
+
+
+# --- Diagnosis contract (mirrors spec section 12) --------------------------------
+
+class ExpectedOutcome(BaseModel):
+    outcome: str = Field(min_length=1)
+    meaning: str = Field(min_length=1)
+
+
+class ProposedTest(BaseModel):
+    title: str = Field(min_length=1, max_length=300)
+    rationale: str = Field(min_length=1)
+    instructions: list[str] = Field(min_length=1)
+    allowed_changes: list[str] = Field(min_length=1)
+    risk: RiskLiteral
+    expected_outcomes: list[ExpectedOutcome] = Field(min_length=1)
+    requires_confirmation: bool = False
+
+
+class HypothesisPayload(BaseModel):
+    cause: str = Field(min_length=1)
+    confidence: float = Field(ge=0.0, le=1.0)
+    supporting_evidence: list[str] = Field(default_factory=list)
+    contradicting_evidence: list[str] = Field(default_factory=list)
+    status: HypothesisStatus = "unconfirmed"
+
+
+class DiagnosisResponse(BaseModel):
+    """Strict structured output required from every diagnosis provider."""
+
+    summary: str = Field(min_length=1)
+    hypotheses: list[HypothesisPayload] = Field(min_length=1, max_length=5)
+    next_test: ProposedTest
+    missing_information: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+
+    @field_validator("hypotheses")
+    @classmethod
+    def _sorted_by_confidence(cls, value: list[HypothesisPayload]) -> list[HypothesisPayload]:
+        return sorted(value, key=lambda h: h.confidence, reverse=True)
+
+
+class DiagnosticContext(BaseModel):
+    """Structured state sent to the provider — never raw conversation."""
+
+    project: dict[str, Any]
+    symptom: str
+    pin_assignments: dict[str, Any]
+    recent_changes: list[dict[str, Any]]
+    serial_excerpt: list[str]
+    evidence_summary: list[dict[str, Any]]
+    previous_experiments: list[dict[str, Any]]
+    last_known_good: dict[str, Any] | None = None
+    redactions_applied: int = 0
+
+
+class DiagnosisRequest(BaseModel):
+    symptom_observation_id: int | None = None
+
+
+class HypothesisOut(ORMModel):
+    id: int
+    rank: int
+    cause: str
+    confidence: float
+    status: HypothesisStatus
+    supporting_evidence: list[str] = Field(default_factory=list)
+    contradicting_evidence: list[str] = Field(default_factory=list)
+
+
+class DiagnosisOut(ORMModel):
+    id: int
+    project_id: int
+    model_provider: str
+    model_name: str
+    prompt_version: str
+    summary: str
+    status: str
+    created_at: datetime
+    hypotheses: list[HypothesisOut] = Field(default_factory=list)
+    missing_information: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    input_context: dict[str, Any] | None = None
+    proposed_experiment_id: int | None = None
+
+
+# --- Experiments -----------------------------------------------------------------
+
+class ExperimentOut(ORMModel):
+    id: int
+    project_id: int
+    diagnosis_id: int | None
+    hypothesis_id: int | None
+    title: str
+    rationale: str | None
+    instructions: list[str] = Field(default_factory=list)
+    allowed_changes: list[str] = Field(default_factory=list)
+    risk_level: RiskLiteral
+    requires_confirmation: bool
+    expected_outcomes: list[ExpectedOutcome] = Field(default_factory=list)
+    status: str
+    started_at: datetime | None
+    completed_at: datetime | None
+    cancelled_at: datetime | None
+    created_at: datetime
+
+
+class ExperimentStartRequest(BaseModel):
+    confirm_caution: bool = False
+
+
+class ExperimentCompleteRequest(BaseModel):
+    outcome: str = Field(min_length=1)
+    notes: str | None = None
+    hypothesis_effect: HypothesisEffect
+    evidence_ids: list[int] = Field(default_factory=list)
+
+
+class ExperimentResultOut(ORMModel):
+    id: int
+    experiment_id: int
+    outcome: str
+    notes: str | None
+    hypothesis_effect: HypothesisEffect
+    created_at: datetime
+
+
+# --- Checkpoints & reports --------------------------------------------------------
+
+class CheckpointCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    description: str | None = None
+
+
+class CheckpointOut(ORMModel):
+    id: int
+    project_id: int
+    name: str
+    description: str | None
+    status: str
+    firmware_hash: str | None
+    git_commit: str | None
+    created_at: datetime
+    immutable: bool
+    snapshot: dict[str, Any] | None = None
+
+
+class CheckpointCompareRequest(BaseModel):
+    left_checkpoint_id: int
+    right_checkpoint_id: int
+
+
+class ReportCreateRequest(BaseModel):
+    format: Literal["markdown", "json", "both"] = "both"
+
+
+class ReportOut(ORMModel):
+    id: int
+    project_id: int
+    format: str
+    file_path: str
+    created_at: datetime
+
+
+# --- Timeline / misc ---------------------------------------------------------------
+
+class TimelineEventOut(ORMModel):
+    id: int
+    project_id: int
+    event_type: str
+    title: str
+    description: str | None
+    related_entity_type: str | None
+    related_entity_id: int | None
+    created_at: datetime
+
+
+class ProjectStateOut(BaseModel):
+    project: ProjectOut
+    components: list[ComponentOut]
+    pins: list[PinOut]
+    evidence_count: int
+    latest_symptom: ObservationOut | None
+    active_experiment: ExperimentOut | None
+    latest_diagnosis: DiagnosisOut | None
+    last_checkpoint: CheckpointOut | None
+    git: dict[str, Any] | None
+    serial_connected: bool
+    allowed_workflow_events: list[str]
+
+
+class ErrorEnvelope(BaseModel):
+    detail: str
+    suggestion: str | None = None

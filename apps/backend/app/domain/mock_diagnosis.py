@@ -1,0 +1,132 @@
+"""Deterministic mock diagnosis generation.
+
+Makes the app fully usable without an API key. The built-in Frozen E-Ink
+Display demo produces the exact contract shown in the specification.
+"""
+from __future__ import annotations
+
+from typing import Any
+
+
+def _busy_pin_scenario(context: dict[str, Any]) -> bool:
+    serial_lines = [str(line).upper() for line in context.get("serial_excerpt", [])]
+    busy_stuck = sum("BUSY" in line and "HIGH" in line for line in serial_lines) >= 2
+    recent = " ".join(str(change.get("description", "")) for change in context.get("recent_changes", [])).lower()
+    return busy_stuck and "busy" in recent
+
+
+def generate_mock_diagnosis(context: dict[str, Any]) -> dict[str, Any]:
+    """Return a strict diagnosis payload derived only from supplied context."""
+    if _busy_pin_scenario(context):
+        pins = context.get("pin_assignments", {}) or {}
+        busy_pin = pins.get("busy", pins.get("BUSY", "the assigned BUSY GPIO"))
+        return {
+            "summary": "The display initializes but never leaves its busy state after the first refresh, which points at the BUSY handshake rather than power or initialization.",
+            "hypotheses": [
+                {
+                    "cause": "BUSY pin mismatch between wiring and firmware",
+                    "confidence": 0.78,
+                    "supporting_evidence": [
+                        "The serial log repeatedly reports BUSY = HIGH after 'refresh start'.",
+                        "The BUSY pin assignment changed recently, so the firmware may read a floating pin.",
+                    ],
+                    "contradicting_evidence": [],
+                    "status": "unconfirmed",
+                },
+                {
+                    "cause": "E-ink refresh timing too aggressive for the panel",
+                    "confidence": 0.12,
+                    "supporting_evidence": ["The freeze occurs exactly at the first refresh."],
+                    "contradicting_evidence": ["Boot and init complete normally, which timing faults usually disturb."],
+                    "status": "unconfirmed",
+                },
+                {
+                    "cause": "Insufficient supply current during refresh",
+                    "confidence": 0.10,
+                    "supporting_evidence": ["E-ink refresh draws a current spike."],
+                    "contradicting_evidence": ["No brown-out or reset messages appear in the serial log."],
+                    "status": "unconfirmed",
+                },
+            ],
+            "next_test": {
+                "title": "Verify the BUSY connection",
+                "rationale": "This is the highest-ranked reversible test and changes only one variable: the BUSY wire.",
+                "instructions": [
+                    "Disconnect power from the board.",
+                    f"Verify the display BUSY wire is connected to GPIO {busy_pin}.",
+                    "Reconnect power.",
+                    "Run one display refresh and watch the serial output.",
+                ],
+                "allowed_changes": ["BUSY wire connection"],
+                "risk": "low",
+                "expected_outcomes": [
+                    {"outcome": "Display refresh completes", "meaning": "The BUSY pin mismatch was likely the root cause."},
+                    {"outcome": "Display remains frozen with BUSY = HIGH", "meaning": "The BUSY wiring hypothesis is weakened; re-diagnose with this result."},
+                ],
+                "requires_confirmation": False,
+            },
+            "missing_information": [],
+            "warnings": [],
+        }
+
+    symptom = str(context.get("symptom", "")).strip() or "an unspecified failure"
+    recent_changes = context.get("recent_changes", []) or []
+    has_serial = bool(context.get("serial_excerpt"))
+    hypotheses: list[dict[str, Any]] = []
+    if recent_changes:
+        first = recent_changes[0]
+        hypotheses.append(
+            {
+                "cause": f"Most recent change introduced the fault: {first.get('description', 'recent change')}",
+                "confidence": 0.55,
+                "supporting_evidence": [f"'{first.get('description','')}' is the last recorded change before the symptom."],
+                "contradicting_evidence": [],
+                "status": "unconfirmed",
+            }
+        )
+    hypotheses.append(
+        {
+            "cause": "Loose or intermittent wiring on a signal involved in the failing behavior",
+            "confidence": 0.30 if recent_changes else 0.45,
+            "supporting_evidence": ["Wiring faults are the most common cause on breadboarded prototypes."],
+            "contradicting_evidence": [],
+            "status": "unconfirmed",
+        }
+    )
+    hypotheses.append(
+        {
+            "cause": "Firmware state differs from the last known-good configuration",
+            "confidence": 0.15,
+            "supporting_evidence": [],
+            "contradicting_evidence": [],
+            "status": "unconfirmed",
+        }
+    )
+    missing = []
+    if not has_serial:
+        missing.append("A serial log captured while the symptom occurs.")
+    if not context.get("pin_assignments"):
+        missing.append("Pin assignments for the components involved.")
+    return {
+        "summary": f"The project reports: {symptom}. Evidence is limited, so start by re-verifying the most recently changed variable.",
+        "hypotheses": hypotheses[:5],
+        "next_test": {
+            "title": "Power-cycle and capture a fresh serial log",
+            "rationale": "A clean boot log is reversible, changes nothing physical, and either reproduces the symptom with evidence or rules out a transient fault.",
+            "instructions": [
+                "Disconnect USB power from the board.",
+                "Wait five seconds, then reconnect USB.",
+                "Connect the serial monitor at the project baud rate.",
+                "Reproduce the symptom once and stop.",
+            ],
+            "allowed_changes": ["USB power cycle"],
+            "risk": "low",
+            "expected_outcomes": [
+                {"outcome": "Symptom reproduces with serial output", "meaning": "The log becomes primary evidence for the next diagnosis."},
+                {"outcome": "Symptom does not reproduce", "meaning": "The fault may be intermittent wiring; inspect connections next."},
+            ],
+            "requires_confirmation": False,
+        },
+        "missing_information": missing,
+        "warnings": [],
+    }

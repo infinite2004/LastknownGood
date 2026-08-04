@@ -1,0 +1,93 @@
+import { describe, expect, it } from "vitest";
+import type { ReactElement } from "react";
+import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ProjectState } from "@shared/api";
+import { ProjectStatePanel } from "../ProjectStatePanel";
+
+function wrap(ui: ReactElement) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>{ui}</MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+function makeState(overrides: Partial<ProjectState["project"]> = {}, extra: Partial<ProjectState> = {}): ProjectState {
+  return {
+    project: {
+      id: 1,
+      name: "Frozen E-Ink Display",
+      description: null,
+      status: "broken",
+      workflow_state: "observing",
+      board_profile_id: 1,
+      board_profile: {
+        id: 1,
+        key: "esp32-s3",
+        name: "ESP32-S3",
+        manufacturer: "Espressif",
+        architecture: "xtensa",
+        default_baud_rate: 115200,
+        voltage_level: 3.3,
+        supported: true,
+      },
+      firmware_path: null,
+      git_repository_path: null,
+      active_serial_port: null,
+      baud_rate: null,
+      power_source: "USB 5V",
+      created_at: "2026-01-01T00:00:00",
+      updated_at: "2026-01-01T00:00:00",
+      ...overrides,
+    },
+    components: [],
+    pins: [
+      {
+        id: 1,
+        project_id: 1,
+        component_id: null,
+        signal_name: "BUSY",
+        board_pin: "GPIO 25",
+        direction: "input",
+        voltage: 3.3,
+        notes: null,
+        verified: false,
+      },
+    ],
+    evidence_count: 2,
+    latest_symptom: null,
+    active_experiment: null,
+    latest_diagnosis: null,
+    last_checkpoint: null,
+    git: null,
+    serial_connected: false,
+    allowed_workflow_events: [],
+    ...extra,
+  };
+}
+
+describe("ProjectStatePanel", () => {
+  it("shows the pin map with mono pin numbers", () => {
+    wrap(<ProjectStatePanel state={makeState()} />);
+    expect(screen.getByText("BUSY")).toBeInTheDocument();
+    expect(screen.getByText("GPIO 25")).toBeInTheDocument();
+  });
+
+  it("disables checkpoint saving unless the project is working", () => {
+    wrap(<ProjectStatePanel state={makeState({ status: "broken" })} />);
+    expect(screen.getByRole("button", { name: "Save checkpoint" })).toBeDisabled();
+  });
+
+  it("enables checkpoint saving when the project is working", () => {
+    wrap(<ProjectStatePanel state={makeState({ status: "working" })} />);
+    expect(screen.getByRole("button", { name: "Save checkpoint" })).toBeEnabled();
+  });
+
+  it("offers symptom reporting", () => {
+    wrap(<ProjectStatePanel state={makeState()} />);
+    expect(screen.getByRole("button", { name: /Report a symptom/i })).toBeInTheDocument();
+  });
+});
