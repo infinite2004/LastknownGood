@@ -13,6 +13,14 @@ lkg_require_cmd cargo
 # unless it receives a locale available on every supported Mac.
 export LC_ALL=C
 export LANG=C
+# Use create-dmg's deterministic headless path. Finder cosmetic automation can
+# launch the mounted app on developer Macs, keeping the image busy and making
+# an otherwise valid package fail during final compression. Release CI uses
+# this same mode; signing/notarization and bundle contents are unaffected.
+export CI=true
+if [ -z "${APPLE_SIGNING_IDENTITY:-}" ]; then
+  export APPLE_SIGNING_IDENTITY="-"
+fi
 
 for icon in 32x32.png 128x128.png icon.icns icon.ico; do
   [ -f "$LKG_TAURI/icons/$icon" ] || die "Missing Tauri icon: $LKG_TAURI/icons/$icon"

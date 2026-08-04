@@ -1,0 +1,21 @@
+name: Installation problem
+description: Report DMG, Gatekeeper, first-launch, or upgrade failure
+title: "[Install]: "
+labels: [installation]
+body:
+  - type: input
+    id: asset
+    attributes: {label: Release and exact downloaded asset}
+    validations: {required: true}
+  - type: input
+    id: system
+    attributes: {label: macOS version and Apple-silicon Mac model}
+    validations: {required: true}
+  - type: dropdown
+    id: checksum
+    attributes: {label: Did SHA-256 match?, options: [Yes, No, Not checked]}
+    validations: {required: true}
+  - type: textarea
+    id: result
+    attributes: {label: Failure and exact safe error text}
+    validations: {required: true}

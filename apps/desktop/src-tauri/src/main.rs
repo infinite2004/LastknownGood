@@ -275,17 +275,45 @@ fn select_directory(kind: String) -> Result<Option<String>, String> {
 }
 
 #[tauri::command]
+fn select_data_import() -> Result<Option<String>, String> {
+    let script = "POSIX path of (choose file with prompt \"Choose a LastKnownGood full-data export\" of type {\"public.zip-archive\"})";
+    let output = std::process::Command::new("/usr/bin/osascript")
+        .args(["-e", script])
+        .output()
+        .map_err(|error| format!("Could not open the macOS file chooser: {error}"))?;
+    if !output.status.success() {
+        let error = String::from_utf8_lossy(&output.stderr);
+        if error.contains("-128") {
+            return Ok(None);
+        }
+        return Err(format!("The macOS file chooser failed: {}", error.trim()));
+    }
+    let selected = String::from_utf8(output.stdout)
+        .map_err(|_| "The selected path was not valid UTF-8.".to_string())?
+        .trim()
+        .to_string();
+    Ok((!selected.is_empty()).then_some(selected))
+}
+
+#[tauri::command]
 async fn run_recovery_action(
     app: AppHandle,
     state: State<'_, BackendProcess>,
     action: String,
     confirmation: String,
+    archive: Option<String>,
 ) -> Result<String, String> {
-    if !matches!(action.as_str(), "restore-latest" | "export" | "safe-reset") {
+    if !matches!(
+        action.as_str(),
+        "restore-latest" | "export" | "import" | "safe-reset"
+    ) {
         return Err("Unsupported recovery action.".to_string());
     }
     if action == "safe-reset" && confirmation != "RESET" {
         return Err("Safe reset requires the exact confirmation RESET.".to_string());
+    }
+    if action == "import" && confirmation != "IMPORT" {
+        return Err("Full-data import requires the exact confirmation IMPORT.".to_string());
     }
     stop_backend(&state);
     let data_dir = state
@@ -304,6 +332,11 @@ async fn run_recovery_action(
         .args(["--recovery-action", action.as_str()]);
     if action == "safe-reset" {
         command = command.args(["--confirm", confirmation.as_str()]);
+    } else if action == "import" {
+        let selected = archive
+            .as_deref()
+            .ok_or_else(|| "Choose a full-data export before importing.".to_string())?;
+        command = command.args(["--confirm", confirmation.as_str(), "--archive", selected]);
     }
     let (mut events, child) = command.spawn().map_err(|error| error.to_string())?;
     state
@@ -334,7 +367,7 @@ async fn run_recovery_action(
             .unwrap_or("Recovery action failed.")
             .to_string());
     }
-    Ok(match action.as_str() {
+    let message = match action.as_str() {
         "export" => format!(
             "Recovery export created at {}",
             result["archive"].as_str().unwrap_or("the exports folder")
@@ -342,13 +375,22 @@ async fn run_recovery_action(
         "restore-latest" => {
             "Latest verified backup restored. Choose Retry startup to continue.".to_string()
         }
+        "import" => {
+            if let Some(main) = app.get_webview_window("main") {
+                let _ = main.close();
+            }
+            start_backend(&app, &state)?;
+            "Full-data import verified and activated. LastKnownGood restarted with the imported data."
+                .to_string()
+        }
         _ => format!(
             "Safe reset complete. Previous data preserved at {}",
             result["previous_data"]
                 .as_str()
                 .unwrap_or("a timestamped folder")
         ),
-    })
+    };
+    Ok(message)
 }
 
 fn main() {
@@ -359,6 +401,7 @@ fn main() {
             open_logs,
             open_data_folder,
             select_directory,
+            select_data_import,
             run_recovery_action
         ])
         .setup(|app| {

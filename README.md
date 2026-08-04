@@ -6,6 +6,24 @@ It turns "I changed five things and now nothing works" into a disciplined loop:
 **collect evidence → get ranked hypotheses → run ONE reversible test → record
 the result → repeat → save a known-good checkpoint.**
 
+> **Closed alpha:** LastKnownGood is prerelease software. Keep a separate copy of firmware and export application data before upgrades. Physical-device compatibility and the first signed release are still being validated.
+
+## Download LastKnownGood
+
+[Download the latest signed macOS alpha from GitHub Releases](https://github.com/infinite2004/LastknownGood/releases/latest).
+
+**Supported**
+
+- Apple-silicon Macs
+- Supported macOS versions listed in each release
+- Simulated devices; ESP32, ESP32-S3, Arduino Uno, and Arduino Nano are the target hardware matrix
+
+No Python, Node.js, Rust, Tauri, terminal commands, or repository clone is required for an official release build.
+
+Open the downloaded DMG, drag LastKnownGood to Applications, and launch it from Applications. On first run, open the included simulated project or create a project, describe the hardware state, record a symptom, review evidence, run one safe test, record its result, and save a verified checkpoint. See [installation](docs/installation.md) and [known limitations](docs/known-limitations.md).
+
+LastKnownGood stores project data locally. Cloud diagnosis is off by default, shows the exact outbound context, and requires approval each time. API keys stay in the macOS keychain. See [privacy and data](docs/privacy-and-data.md).
+
 - **Structured state is the source of truth.** Boards, pins, components,
   symptoms, serial logs, and firmware hashes live in SQLite — the AI reads
   them, it doesn't own them.
@@ -74,10 +92,8 @@ runs three suites:
 3. **Frontend tests** — `npm test` in `apps/desktop`: diagnosis panel
    rendering, caution-confirmation gating, checkpoint gating.
 
-> **Authoring-environment note:** this codebase was written in a sandbox
-> without network access, so third-party packages (FastAPI, SQLAlchemy,
-> pytest, Vite…) could not be installed there. Suites 2 and 3 are complete
-> and ready but need `scripts/setup.sh` on a networked machine first.
+The current measured results and remaining external validation are recorded in
+[`docs/github-alpha-completion-audit.md`](docs/github-alpha-completion-audit.md).
 
 ## Packaging the desktop app
 

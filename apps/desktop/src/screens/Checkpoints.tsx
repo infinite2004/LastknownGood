@@ -216,7 +216,9 @@ export function Checkpoints() {
                     />
                     <strong>{checkpoint.name}</strong>
                   </label>
-                  <span className="badge working">known good</span>
+                  <span className={`badge ${checkpoint.verification_status === "passed" ? "working" : "caution"}`}>
+                    {checkpoint.verification_status === "passed" ? "verified" : checkpoint.status}
+                  </span>
                 </div>
                 {checkpoint.description && <p className="small dim">{checkpoint.description}</p>}
                 <p className="small mono dim">
@@ -224,6 +226,13 @@ export function Checkpoints() {
                   {checkpoint.git_commit ? ` · ${checkpoint.git_commit.slice(0, 8)}` : ""}
                   {checkpoint.firmware_hash ? ` · fw ${checkpoint.firmware_hash.slice(0, 8)}` : ""}
                 </p>
+                {checkpoint.manifest && (
+                  <div className="small">
+                    <div>Manifest v{String(checkpoint.manifest.manifest_version)} · completeness {String(checkpoint.manifest.completeness)}</div>
+                    <div>Included {(checkpoint.manifest.firmware_files as unknown[] | undefined)?.length ?? 0} · excluded {(checkpoint.manifest.excluded_files as unknown[] | undefined)?.length ?? 0}</div>
+                    <div className="mono">Payload checksum {String(checkpoint.manifest.archive_sha256).slice(0, 16)}… · recovery verification passed</div>
+                  </div>
+                )}
                 <button
                   type="button"
                   onClick={() => void download(`/checkpoints/${checkpoint.id}/download`, `checkpoint-${checkpoint.id}.zip`)}

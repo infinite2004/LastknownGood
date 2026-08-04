@@ -22,7 +22,7 @@ The main debugging workflow is implemented and runs locally. The backend and fro
 
 An unsigned Apple Silicon application and DMG were also built and locally verified earlier. That does **not** prove clean-machine behavior, Developer ID signing, notarization, Gatekeeper acceptance, Intel support, or production readiness.
 
-Phases 1–7 of the alpha completion plan are implemented. Phase 8, serial reliability, has only begun: configuration limits have been introduced, but the required reconnect state machine, batching, rotation, retention, sleep/wake handling, and physical-device validation are not finished. Phases 9–12 are still open.
+Phases 1–7 plus repository implementation for serial resilience, verified checkpoints, full-data recovery, generated contracts, CI/security, and GitHub release automation are implemented. The current measured state and exact remaining external blockers are maintained in [`github-alpha-completion-audit.md`](github-alpha-completion-audit.md). Physical-device/sleep-wake validation, signed/notarized distribution, clean-machine install/upgrade, live-provider checks, and the five-user study remain open.
 
 ## What LastKnownGood does
 
@@ -162,65 +162,26 @@ Directories are owner-only (`0700`) and sensitive local files are created owner-
 
 ## What still needs improvement
 
-### 1. Serial reliability — Phase 8, in progress
+### 1. Serial reliability — implemented in code; physical validation pending
 
-The current implementation can discover ports, connect through real or fake adapters, stream authenticated WebSocket messages, persist sessions/entries, and disconnect cleanly. The UI already limits its visible buffer to 5,000 lines and the WebSocket subscriber queue to 1,000 messages.
+The backend now owns the explicit state machine, stable USB identity, changed-path reconnect, stable errors/actions, 100-line/250-ms batches, 25-MB rotation, session/byte retention, and bounded subscriber queues. The desktop has bounded visible/paused buffers, reconnect, pause/resume, search/filter, copy, export, timestamps, auto-scroll, and recovery messaging. Automated reconnect, error, high-volume, batching, rotation, retention, queue, and experiment-interruption checks pass. Physical sleep/wake and the four-board matrix remain unverified.
 
-It is not yet robust enough for unattended physical hardware use. Required work:
+### 2. Trustworthy checkpoints and restore — implemented and automated
 
-- implement explicit disconnected, connecting, connected, reconnecting, permission-denied, port-busy, device-removed, and error states;
-- classify pySerial errors into human-readable recovery actions;
-- reconnect after unplug/replug, including when the device appears at a new path;
-- handle sleep/wake and manual reconnect deterministically;
-- handle disconnect during an experiment without corrupting workflow state;
-- batch database writes instead of committing each received line;
-- rotate logs at 25 MB and enforce session/total-byte retention;
-- keep paused UI buffering bounded instead of allowing the pause buffer to grow indefinitely;
-- provide copy and session export controls and clearer session boundaries;
-- test malformed bytes, noisy devices, invalid baud, busy ports, shutdown during read, and failed reconnect;
-- execute the documented ESP32, ESP32-S3, Arduino Uno, and Arduino Nano hardware matrix on physical devices.
+Checkpoint ZIPs now contain manifest v1, payload inventory and exclusions, completeness, dependencies/toolchain, state/evidence/serial references, and a deterministic payload SHA-256. Staged creation reopens, safely extracts, and re-hashes every file before persistence. The integrity UI exposes those results. Restore dry run verifies space/permissions and extracts only into a new/empty directory, re-hashes files, compares state, and returns instructions without changing active firmware. Clean-machine use remains pending.
 
-Some serial limit configuration fields have been added, but these behaviors are not finished and are not claimed.
+### 3. Full backup and recovery — implemented; clean-machine drill pending
 
-### 2. Trustworthy checkpoints and restore — Phase 9
+Versioned full-data ZIP export covers a consistent SQLite backup, all project artifacts, and non-secret preferences with checksums/reference validation. It excludes keys, tokens, keychain data, logs, backups, caches, and temporary files. Packaged import stops the backend, rejects unsafe/corrupt/incompatible packages, verifies in staging, creates a retained pre-import package, activates transactionally with rollback, and restarts. Automated round trips pass; signed-package clean-machine recovery and upgrade remain pending.
 
-Checkpoint creation, firmware archives, snapshots, comparisons, and downloads work. A checkpoint is not yet a proven restoration unit. It still needs:
+### 4. Contracts, CI, and security — implemented; hosted workflow evidence pending
 
-- a versioned manifest;
-- archive SHA-256 and post-write verification;
-- included-file inventory and excluded-file reasons;
-- archive completeness state;
-- dependency and toolchain versions;
-- explicit partial/missing indicators;
-- integrity presentation in the desktop;
-- a restore plan that never mutates user files without confirmation;
-- dry-run conflict detection and space/permission checks;
-- restore into a new directory followed by automated hash comparison;
-- corruption, missing-file, and rollback tests.
+OpenAPI JSON, TypeScript models/client, drift checking, and version consistency are generated. GitHub workflows cover quality, security, Apple-silicon smoke packaging, and signed/notarized tagged prereleases. A bounded redacted diagnostics bundle and accessibility smoke test exist. Hosted Action results, dependency reports, and the exact release commit still require review before publication.
 
-Until those checks exist, “known good” means a recorded snapshot—not a fully verified one-click restore guarantee.
-
-### 3. Full backup and recovery — Phase 10
-
-Database lifecycle backups and recovery exports exist, but full application backup/import is incomplete. The system needs a versioned full-data manifest covering the database and every referenced artifact, checksums for all files, transactional import into staging, compatibility validation, duplicate/corrupt backup handling, retention across all backup classes, free-space checks, and an end-to-end restore drill.
-
-### 4. Contracts, CI, and security — Phase 11
-
-Required engineering controls still include:
-
-- generate OpenAPI and a TypeScript client/types in CI, then fail on contract drift;
-- add GitHub Actions for Python, frontend, Rust, sidecar, and macOS package gates;
-- run secret scanning, dependency auditing, license review, and static security checks;
-- add diagnostics-bundle export with mandatory redaction and explicit user review;
-- expand accessibility, keyboard navigation, error recovery, and destructive-action tests;
-- test malicious uploads, local-origin attacks, database corruption, interrupted jobs, and package upgrade paths;
-- decide how dependencies and security advisories will be monitored after release.
-
-### 5. Distribution and real-world validation — Phase 12
+### 5. Distribution and real-world validation — automation ready; external evidence pending
 
 The application is currently suitable for development and controlled local evaluation, not broad installation. Remaining release work:
 
-- rebuild the sidecar and DMG after Phases 8–11;
 - test Finder launch, restart, migration, recovery, and uninstall on a clean supported Mac/account;
 - test both fresh install and upgrade from an older database;
 - acquire an Apple Developer ID certificate;
@@ -261,15 +222,16 @@ Each phase should be considered complete only after implementation, focused fail
 | Offline diagnosis | Working | Deterministic simulated output, clearly labeled |
 | Anthropic diagnosis | Implemented, externally unverified | Mocked resilience tests pass; live account test remains |
 | Persisted jobs | Working | Required kinds/states, cancel/retry, and bounds tested |
-| Serial basic connect/read/disconnect | Working | Fake adapter tests pass; basic real adapter exists |
-| Serial interruption/reconnect/retention | Incomplete | Phase 8 is only partially started |
-| Checkpoint capture/comparison | Working with limitations | Restore completeness and verification are missing |
-| Full backup/import/restore | Incomplete | Database recovery is not full artifact recovery |
-| Unsigned Apple Silicon package | Builds locally | Not a distributable signed/notarized release |
+| Serial basic connect/read/disconnect | Working | Simulated adapter and backend state/API tests pass |
+| Serial interruption/reconnect/retention | Implemented, hardware-unverified | Automated changed-path, failure, batching, rotation, retention, bounds, and experiment-survival tests pass |
+| Checkpoint capture/comparison/restore | Working | Manifest and staged extraction verification pass; clean-machine use remains |
+| Full backup/import/restore | Working offline | Automated transactional round trip passes; packaged clean-machine drill remains |
+| Generated contracts and GitHub automation | Working locally | Drift/version checks pass; hosted workflow evidence remains |
+| Ad-hoc Apple Silicon package | Builds and verifies locally | Strict ad-hoc code signature and DMG integrity pass; not a distributable Developer ID/notarized release |
 | Clean-machine/Gatekeeper validation | Not performed | Must be executed manually |
 | Physical device matrix | Not performed | Cannot be claimed from simulated tests |
 | Five-user alpha validation | Not performed | Tooling exists; human evidence does not |
 
 ## Bottom line
 
-LastKnownGood is a substantial, functioning development alpha with a secure local boundary and a usable controlled-debugging workflow. It is **not finished end to end**. The critical remaining path is serial resilience, verified checkpoint restoration, full-data recovery, engineering/security automation, and signed clean-machine distribution. Those gaps affect reliability and release trust, so they should not be described as polish or treated as optional.
+LastKnownGood now has a substantial repository-complete closed-alpha candidate: the controlled workflow, serial resilience, verified checkpoints, full-data recovery, contracts, automation, and an integrity-checked ad-hoc Apple-silicon package are implemented. It is **not finished end to end** because Developer ID signing/notarization, GitHub Release publication, clean-machine installation/upgrade/recovery, physical hardware, live Anthropic, and five-user validation have not occurred. Those are release blockers, not polish.

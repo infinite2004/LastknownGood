@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ProjectState } from "@shared/api";
-import { useSerialConnect, useSerialDisconnect, useSerialPorts } from "../../api/hooks";
+import { useSerialConnect, useSerialDisconnect, useSerialPorts, useSerialReconnect, useSerialSessions, useSerialStatus } from "../../api/hooks";
+import { downloadFile } from "../../api/client";
 import { useSerialStream } from "../../api/serialStream";
 import { describeError } from "../format";
 import { useUiStore } from "../../stores/ui";
@@ -30,6 +31,9 @@ export function SerialMonitor({ state }: { state: ProjectState }) {
   const { data: ports } = useSerialPorts();
   const connect = useSerialConnect(projectId);
   const disconnect = useSerialDisconnect(projectId);
+  const reconnect = useSerialReconnect(projectId);
+  const { data: connectionState } = useSerialStatus(projectId);
+  const { data: sessions } = useSerialSessions(projectId);
   const pushToast = useUiStore((s) => s.pushToast);
 
   const paused = useUiStore((s) => s.serialPaused);
@@ -41,8 +45,9 @@ export function SerialMonitor({ state }: { state: ProjectState }) {
 
   const [port, setPort] = useState(state.project.active_serial_port ?? "");
   const [baud, setBaud] = useState(state.project.baud_rate ?? state.project.board_profile?.default_baud_rate ?? 115200);
+  const [showTimestamps, setShowTimestamps] = useState(true);
 
-  const { lines, setLines, connected } = useSerialStream(projectId, paused);
+  const { lines, setLines, connected, droppedPausedLines } = useSerialStream(projectId, paused);
   const outputRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -79,9 +84,29 @@ export function SerialMonitor({ state }: { state: ProjectState }) {
     }
   };
 
+  const doReconnect = async () => {
+    try {
+      await reconnect.mutateAsync();
+      pushToast("success", "Serial reconnect started.");
+    } catch (error) {
+      pushToast("error", describeError(error));
+    }
+  };
+
+  const copyVisible = async () => {
+    await navigator.clipboard.writeText(visibleLines.map((line) => `${line.timestamp} ${line.content}`).join("\n"));
+    pushToast("success", `Copied ${visibleLines.length} serial lines.`);
+  };
+
+  const latestSessionId = connectionState?.active_session_id ?? sessions?.[0]?.id;
+
   return (
     <div>
       <div className="serial-toolbar">
+        <span className={`serial-state serial-state-${connectionState?.state ?? "disconnected"}`} role="status">
+          {(connectionState?.state ?? "disconnected").replaceAll("_", " ")}
+          {connectionState?.state === "reconnecting" ? ` ${connectionState.reconnect_attempt}/${connectionState.reconnect_attempts_max}` : ""}
+        </span>
         <select aria-label="Serial port" value={port} onChange={(e) => setPort(e.target.value)} disabled={connected}>
           {(!ports || ports.length === 0) && <option value="">No ports found</option>}
           {ports?.map((p) => (
@@ -108,12 +133,19 @@ export function SerialMonitor({ state }: { state: ProjectState }) {
             Connect
           </button>
         )}
+        {connectionState && ["reconnecting", "device_removed", "permission_denied", "port_busy", "error"].includes(connectionState.state) && (
+          <button onClick={() => void doReconnect()} disabled={reconnect.isPending}>Reconnect now</button>
+        )}
         <button onClick={() => setPaused(!paused)} aria-pressed={paused}>
           {paused ? "Resume" : "Pause"}
         </button>
         <label className="check small">
           <input type="checkbox" checked={autoScroll} onChange={(e) => setAutoScroll(e.target.checked)} />
           Auto-scroll
+        </label>
+        <label className="check small">
+          <input type="checkbox" checked={showTimestamps} onChange={(e) => setShowTimestamps(e.target.checked)} />
+          Timestamps
         </label>
         <input
           aria-label="Filter serial output"
@@ -124,7 +156,17 @@ export function SerialMonitor({ state }: { state: ProjectState }) {
         <button className="ghost" onClick={() => setLines([])}>
           Clear
         </button>
+        <button className="ghost" onClick={() => void copyVisible()} disabled={visibleLines.length === 0}>Copy</button>
+        <button className="ghost" onClick={() => latestSessionId && void downloadFile(`/serial/sessions/${latestSessionId}/export`, `serial-session-${latestSessionId}.txt`)} disabled={!latestSessionId}>Export session</button>
       </div>
+
+      {connectionState?.last_error && (
+        <div className="callout error" role="alert">
+          <strong>{connectionState.last_error_code}</strong> — {connectionState.last_error} {connectionState.recovery_action}
+          <div className="small">You may continue the active experiment without serial; its state is preserved.</div>
+        </div>
+      )}
+      {paused && droppedPausedLines > 0 && <div className="callout warning">The paused buffer stayed at 5,000 lines; {droppedPausedLines} oldest line(s) were discarded from the display. The persisted session remains available.</div>}
 
       <div className="serial-output" ref={outputRef} aria-label="Serial output" tabIndex={0}>
         {visibleLines.length === 0 && (
@@ -138,7 +180,7 @@ export function SerialMonitor({ state }: { state: ProjectState }) {
         )}
         {visibleLines.map((line, i) => (
           <div key={i} className="serial-line">
-            <time>{line.timestamp.slice(11, 19)}</time> <ErrorishLine content={line.content} filter={filter} />
+            {showTimestamps && <time>{line.timestamp.slice(11, 19)}</time>} <ErrorishLine content={line.content} filter={filter} />
           </div>
         ))}
       </div>

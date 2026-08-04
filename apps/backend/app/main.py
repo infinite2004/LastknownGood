@@ -52,7 +52,7 @@ def create_app() -> FastAPI:
     if settings.launch_token is None:
         raise RuntimeError("A per-launch authentication token is required to create the application.")
     authenticator = LaunchAuthenticator(settings.launch_token.get_secret_value())
-    app = FastAPI(title="LastKnownGood", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="LastKnownGood", version=settings.app_version, lifespan=lifespan)
     app.state.launch_authenticator = authenticator
     app.add_middleware(LaunchAuthMiddleware, authenticator=authenticator, allowed_origins=ALLOWED_ORIGINS)
     app.add_middleware(

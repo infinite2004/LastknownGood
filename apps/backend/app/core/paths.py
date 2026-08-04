@@ -16,6 +16,7 @@ _DATA_SUBDIRECTORIES = (
     "backups/app-start",
     "backups/pre-migration",
     "backups/pre-restore",
+    "backups/pre-import",
     "exports",
 )
 

@@ -46,6 +46,25 @@ export interface SerialSession {
   started_at: string; ended_at: string | null; status: string;
 }
 
+export type SerialConnectionStateName =
+  | "disconnected" | "connecting" | "connected" | "reconnecting"
+  | "permission_denied" | "port_busy" | "device_removed" | "error";
+
+export interface SerialConnectionState {
+  state: SerialConnectionStateName;
+  selected_port: string | null;
+  device_identity: Record<string, unknown> | null;
+  baud_rate: number | null;
+  active_session_id: number | null;
+  last_successful_connection: string | null;
+  last_error_code: string | null;
+  last_error: string | null;
+  recovery_action: string | null;
+  reconnect_attempt: number;
+  reconnect_attempts_max: number;
+  available_actions: string[];
+}
+
 export interface SerialEntry {
   id: number; session_id: number; timestamp: string; direction: string; content: string;
 }
@@ -112,6 +131,9 @@ export interface Checkpoint {
   id: number; project_id: number; name: string; description: string | null;
   status: string; firmware_hash: string | null; git_commit: string | null;
   created_at: string; immutable: boolean; snapshot: Record<string, unknown> | null;
+  manifest: Record<string, unknown> | null;
+  archive_file_sha256: string | null;
+  verification_status: "passed" | "not_verified";
 }
 
 export interface TimelineEvent {
@@ -137,5 +159,6 @@ export interface Report { id: number; project_id: number; format: string; file_p
 
 export type SerialWsMessage =
   | { type: "serial_line"; session_id: number; timestamp: string; content: string }
-  | { type: "serial_status"; connected: boolean; port?: string; baud_rate?: number; reason?: string }
+  | ({ type: "serial_status"; connected: boolean } & SerialConnectionState)
+  | { type: "serial_retention"; removed_session_ids: number[]; max_sessions: number; max_bytes: number }
   | { type: "firmware_changed"; path: string; kind: string; sha256: string };

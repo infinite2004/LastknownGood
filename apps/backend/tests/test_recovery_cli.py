@@ -13,6 +13,7 @@ from app.core.config import Settings
 from app.core.paths import ensure_data_dirs
 from app.db.migrations import create_database_backup, database_path, prepare_database
 from app.recovery_cli import RecoveryActionError, export_existing_data, restore_latest, safe_reset
+from app.services.full_recovery import FullRecoveryError, export_full_data, import_full_data, verify_export
 
 
 def _settings(root: Path) -> Settings:
@@ -32,9 +33,57 @@ def test_recovery_export_contains_manifest_and_existing_files(tmp_path: Path) ->
 
     assert archive_path.is_file()
     with zipfile.ZipFile(archive_path) as archive:
-        manifest = json.loads(archive.read("manifest.json"))
-        assert "projects/7/evidence/note.txt" in manifest["files"]
-        assert archive.read("data/projects/7/evidence/note.txt") == b"local recovery evidence"
+        manifest = json.loads(archive.read("LastKnownGood-export/manifest.json"))
+        assert any(item["relative_path"] == "projects/7/evidence/note.txt" for item in manifest["files"])
+        assert archive.read("LastKnownGood-export/projects/7/evidence/note.txt") == b"local recovery evidence"
+        assert "API keys" in manifest["excluded"]
+
+
+def test_full_export_import_round_trip_and_corruption_rejection(tmp_path: Path) -> None:
+    settings = _settings(tmp_path / "data")
+    ensure_data_dirs(settings)
+    prepare_database(settings)
+    database = database_path(settings)
+    with sqlite3.connect(database) as connection:
+        connection.execute("INSERT INTO board_profiles (key, name, default_baud_rate, supported) VALUES ('exported', 'Exported', 9600, 1)")
+    artifact = settings.data_dir / "projects" / "9" / "evidence" / "proof.txt"
+    artifact.parent.mkdir(parents=True)
+    artifact.write_text("original", encoding="utf-8")
+    preferences = settings.data_dir / "settings" / "preferences.json"
+    preferences.write_text('{"diagnosis_mode":"offline_demo"}', encoding="utf-8")
+
+    exported = export_full_data(settings)
+    archive = Path(exported["archive"])
+    assert verify_export(archive)["database_revision"] is not None
+    target = _settings(tmp_path / "clean-data")
+    ensure_data_dirs(target)
+    prepare_database(target)
+    imported = import_full_data(target, archive)
+    assert imported["restart_required"] is True
+    assert Path(imported["safety_backup"]).is_file()
+    restored_artifact = target.data_dir / "projects" / "9" / "evidence" / "proof.txt"
+    assert restored_artifact.read_text(encoding="utf-8") == "original"
+    with sqlite3.connect(database_path(target)) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM board_profiles WHERE key='exported'").fetchone()[0] == 1
+
+    corrupt = tmp_path / "corrupt.zip"
+    with zipfile.ZipFile(archive, "r") as source, zipfile.ZipFile(corrupt, "w") as output:
+        for member in source.infolist():
+            contents = source.read(member)
+            if member.filename == "LastKnownGood-export/database/last-known-good.db":
+                contents = b"corrupt"
+            output.writestr(member, contents)
+    with pytest.raises(FullRecoveryError, match="checksum"):
+        verify_export(corrupt)
+
+
+def test_full_export_rejects_path_traversal(tmp_path: Path) -> None:
+    malicious = tmp_path / "malicious.zip"
+    with zipfile.ZipFile(malicious, "w") as archive:
+        archive.writestr("LastKnownGood-export/../../escape", b"bad")
+        archive.writestr("LastKnownGood-export/manifest.json", '{"export_format_version":1,"files":[]}')
+    with pytest.raises(FullRecoveryError, match="Unsafe"):
+        verify_export(malicious)
 
 
 def test_restore_latest_uses_verified_backup(tmp_path: Path) -> None:

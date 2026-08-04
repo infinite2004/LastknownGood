@@ -43,13 +43,14 @@ class Settings(BaseSettings):
     job_queue_capacity: int = Field(default=50, ge=5, le=500)
     job_max_attempts: int = Field(default=3, ge=1, le=5)
     serial_websocket_queue_messages: int = Field(default=1_000, ge=100, le=10_000)
+    serial_visible_buffer_lines: int = Field(default=5_000, ge=100, le=50_000)
+    serial_paused_buffer_lines: int = Field(default=5_000, ge=100, le=50_000)
     serial_log_rotate_bytes: int = Field(default=25 * 1024 * 1024, ge=1024 * 1024)
     serial_max_retained_sessions: int = Field(default=100, ge=1, le=1_000)
     serial_max_retained_bytes: int = Field(default=500 * 1024 * 1024, ge=10 * 1024 * 1024)
     serial_batch_lines: int = Field(default=100, ge=1, le=1_000)
     serial_batch_interval_seconds: float = Field(default=0.25, ge=0.01, le=5.0)
-    serial_reconnect_attempts: int = Field(default=5, ge=0, le=20)
-    serial_reconnect_base_seconds: float = Field(default=0.5, ge=0.1, le=10.0)
+    serial_reconnect_attempts: int = Field(default=4, ge=0, le=4)
     serial_excerpt_lines: int = Field(default=200, ge=0, le=200)
     max_evidence_bytes: int = Field(default=10 * 1024 * 1024, ge=1024)
     max_evidence_extracted_characters: int = Field(default=12_000, ge=1000, le=100_000)
@@ -58,7 +59,7 @@ class Settings(BaseSettings):
     max_firmware_archive_bytes: int = 100 * 1024 * 1024
     log_level: str = "INFO"
     backup_retention: int = Field(default=5, ge=1, le=50)
-    app_version: str = "0.1.0"
+    app_version: str = "0.1.0-alpha.1"
     launch_token: SecretStr | None = Field(default_factory=lambda: SecretStr(secrets.token_urlsafe(32)), repr=False)
 
     @field_validator("host")

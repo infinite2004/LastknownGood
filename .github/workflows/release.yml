@@ -1,0 +1,61 @@
+name: Signed notarized prerelease
+
+on:
+  push:
+    tags: ["v*-alpha.*", "v*-beta.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release-macos-arm64:
+    runs-on: macos-14
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+      - run: python -m venv .venv
+      - run: .venv/bin/pip install -e "apps/backend[dev]" pyinstaller pip-audit
+      - run: npm ci --prefix apps/desktop
+      - run: ./scripts/test.sh
+      - run: .venv/bin/python scripts/generate-openapi.py --check
+      - run: .venv/bin/python scripts/check-versions.py
+      - run: .venv/bin/pip-audit
+      - run: npm audit --prefix apps/desktop --omit=dev --audit-level=high
+      - name: Import Developer ID certificate
+        env:
+          CERTIFICATE_BASE64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: ./scripts/import-signing-certificate.sh
+      - run: ./scripts/build-sidecar.sh
+      - name: Sign sidecar and build notarized bundles
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: ./scripts/build-signed-release.sh
+      - name: Verify signature, Gatekeeper, and stapled ticket
+        run: ./scripts/verify-signed-release.sh
+      - name: Prepare stable release assets
+        run: ./scripts/prepare-release-assets.sh
+      - name: Publish GitHub prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" release-assets/* --prerelease --verify-tag --title "LastKnownGood $GITHUB_REF_NAME" --notes-file release-assets/release-notes.md

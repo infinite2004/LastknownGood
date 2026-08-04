@@ -1,5 +1,8 @@
 /** Authenticated HTTP client. The Tauri shell injects per-launch connection
  * state into webview memory; neither value is persisted in browser storage. */
+import { ApiError, createTransport } from "@shared/generated/client";
+
+export { ApiError };
 
 declare global {
   interface Window {
@@ -21,12 +24,6 @@ export function launchToken(): string {
   return typeof candidate === "string" ? candidate : "";
 }
 
-export class ApiError extends Error {
-  constructor(public status: number, message: string, public suggestion?: string, public code?: string) {
-    super(message);
-  }
-}
-
 async function parseError(response: Response): Promise<never> {
   let detail = `Request failed (HTTP ${response.status}).`;
   let suggestion: string | undefined;
@@ -42,7 +39,13 @@ async function parseError(response: Response): Promise<never> {
   throw new ApiError(response.status, detail, suggestion, code);
 }
 
+const generatedTransport = createTransport({ baseUrl: API, launchToken });
+
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  if (!(init?.body instanceof FormData)) {
+    const body = typeof init?.body === "string" ? JSON.parse(init.body) as unknown : undefined;
+    return generatedTransport.request<T>(init?.method ?? "GET", path, body);
+  }
   const headers = new Headers(init?.headers);
   const token = launchToken();
   if (token) headers.set("Authorization", `Bearer ${token}`);

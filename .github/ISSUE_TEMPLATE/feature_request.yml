@@ -1,0 +1,13 @@
+name: Feature request
+description: Propose an improvement tied to the controlled debugging workflow
+title: "[Feature]: "
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes: {label: User problem, description: Explain which debugging, recording, recovery, or installation outcome is blocked.}
+    validations: {required: true}
+  - type: textarea
+    id: proposal
+    attributes: {label: Proposed outcome and constraints}
+    validations: {required: true}

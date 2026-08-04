@@ -1,7 +1,7 @@
 # LastKnownGood Alpha Completion Audit
 
-Status: Phases 1–7 implementation complete; Phase 8 is next. Human research, clean-machine, live-provider, and signing checks remain open.  
-Audit date: 2026-08-04  
+Status: Historical phases 1–7 audit. Serial, checkpoint, full recovery, and GitHub automation were implemented afterward; use [`github-alpha-completion-audit.md`](github-alpha-completion-audit.md) for current evidence. Human research, physical hardware, clean-machine, live-provider, signing, and notarization checks remain open.
+Audit date: 2026-08-04
 Source of truth: `LastKnownGood_Codex_Alpha_Completion_Spec.md` and its execution brief
 
 ## Executive summary

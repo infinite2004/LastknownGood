@@ -40,6 +40,7 @@ from app.schemas.contracts import (
     CheckpointCompareRequest,
     CheckpointCreate,
     CheckpointOut,
+    CheckpointRestoreDryRunRequest,
     ComponentCreate,
     ComponentOut,
     ComponentUpdate,
@@ -66,6 +67,7 @@ from app.schemas.contracts import (
     ProviderHealthOut,
     ReportCreateRequest,
     ReportOut,
+    SerialConnectionStateOut,
     SerialConnectRequest,
     SerialEntryOut,
     SerialPortInfo,
@@ -77,9 +79,11 @@ from app.services import experiments as experiment_service
 from app.services import projects as project_service
 from app.services import reports as report_service
 from app.services.diagnosis.service import get_provider, preview_diagnosis, run_diagnosis, serialize_diagnosis, serialize_experiment
+from app.services.diagnostics import create_diagnostics_bundle
 from app.services.evidence_extraction import EvidenceExtractionError, store_and_extract_upload
 from app.services.firmware.git_tracker import get_git_state
 from app.services.firmware.watcher import get_watch_manager
+from app.services.full_recovery import export_full_data
 from app.services.jobs import JobQueueError, get_job_manager, serialize_job
 from app.services.preferences import diagnosis_mode, set_diagnosis_mode
 from app.services.serial.manager import get_serial_manager, hub
@@ -314,7 +318,11 @@ async def serial_connect(project_id: int, payload: SerialConnectRequest, db: Ses
     try:
         session_id = await get_serial_manager().connect(project_id, payload.port, payload.baud_rate)
     except SerialConnectionError as error:
-        raise HTTPException(status_code=409, detail=str(error)) from error
+        raise HTTPException(
+            status_code=409,
+            detail=error.explanation,
+            headers={"X-LKG-Error-Code": error.code, "X-LKG-Suggestion": error.recovery_action},
+        ) from error
     project.active_serial_port = payload.port
     project.baud_rate = payload.baud_rate
     db.add(project)
@@ -337,10 +345,33 @@ async def serial_disconnect(project_id: int, db: Session = Depends(get_db)) -> N
     await get_serial_manager().disconnect(project_id)
 
 
+@serial_router.get("/projects/{project_id}/serial/status", response_model=SerialConnectionStateOut)
+def serial_status(project_id: int, db: Session = Depends(get_db)) -> SerialConnectionStateOut:
+    project_service.get_project_or_404(db, project_id)
+    return get_serial_manager().status(project_id)
+
+
+@serial_router.post("/projects/{project_id}/serial/reconnect", response_model=SerialConnectionStateOut)
+async def serial_reconnect(project_id: int, db: Session = Depends(get_db)) -> SerialConnectionStateOut:
+    project_service.get_project_or_404(db, project_id)
+    try:
+        await get_serial_manager().reconnect(project_id)
+    except SerialConnectionError as error:
+        raise HTTPException(
+            status_code=409,
+            detail=error.explanation,
+            headers={"X-LKG-Error-Code": error.code, "X-LKG-Suggestion": error.recovery_action},
+        ) from error
+    return get_serial_manager().status(project_id)
+
+
 @serial_router.get("/projects/{project_id}/serial/sessions", response_model=list[SerialSessionOut])
 def list_serial_sessions(project_id: int, db: Session = Depends(get_db)) -> list[SerialSession]:
     project_service.get_project_or_404(db, project_id)
-    return db.query(SerialSession).filter(SerialSession.project_id == project_id).order_by(SerialSession.started_at.desc()).limit(100).all()
+    limit = get_settings().serial_max_retained_sessions
+    return (
+        db.query(SerialSession).filter(SerialSession.project_id == project_id).order_by(SerialSession.started_at.desc()).limit(limit).all()
+    )
 
 
 @serial_router.get("/serial/sessions/{session_id}", response_model=list[SerialEntryOut])
@@ -348,6 +379,14 @@ def get_serial_session_entries(session_id: int, limit: int = 2000, db: Session =
     if db.get(SerialSession, session_id) is None:
         raise HTTPException(status_code=404, detail="Serial session not found.")
     return db.query(SerialEntry).filter(SerialEntry.session_id == session_id).order_by(SerialEntry.id).limit(min(limit, 10000)).all()
+
+
+@serial_router.get("/serial/sessions/{session_id}/export")
+def export_serial_session(session_id: int, db: Session = Depends(get_db)) -> FileResponse:
+    if db.get(SerialSession, session_id) is None:
+        raise HTTPException(status_code=404, detail="Serial session not found.")
+    path = get_serial_manager().export_session(session_id)
+    return FileResponse(path, filename=path.name, media_type="text/plain")
 
 
 @ws_router.websocket("/ws/projects/{project_id}/serial")
@@ -708,6 +747,18 @@ def download_checkpoint(checkpoint_id: int, db: Session = Depends(get_db)) -> Fi
     return FileResponse(checkpoint.firmware_archive_path, filename=Path(checkpoint.firmware_archive_path).name)
 
 
+@checkpoints_router.post("/checkpoints/{checkpoint_id}/restore-dry-run")
+def restore_checkpoint_dry_run(
+    checkpoint_id: int,
+    payload: CheckpointRestoreDryRunRequest,
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    checkpoint = db.get(Checkpoint, checkpoint_id)
+    if checkpoint is None:
+        raise HTTPException(status_code=404, detail="Checkpoint not found.")
+    return checkpoint_service.restore_dry_run(db, checkpoint, Path(payload.destination))
+
+
 @checkpoints_router.post("/checkpoints/compare")
 def compare_checkpoints(payload: CheckpointCompareRequest, db: Session = Depends(get_db)) -> dict[str, Any]:
     return checkpoint_service.compare(db, payload.left_checkpoint_id, payload.right_checkpoint_id)
@@ -750,6 +801,37 @@ def download_report(report_id: int, db: Session = Depends(get_db)) -> FileRespon
     if report is None or not Path(report.file_path).exists():
         raise HTTPException(status_code=404, detail="Report file not found on disk. Export it again.")
     return FileResponse(report.file_path, filename=Path(report.file_path).name)
+
+
+@checkpoints_router.post("/data-exports", status_code=201)
+def create_full_data_export() -> dict[str, Any]:
+    result = export_full_data()
+    return {"filename": Path(str(result["archive"])).name, "sha256": result["sha256"], "manifest": result["manifest"]}
+
+
+@checkpoints_router.get("/data-exports/{filename}/download")
+def download_full_data_export(filename: str) -> FileResponse:
+    if Path(filename).name != filename or not filename.startswith("LastKnownGood-export-") or not filename.endswith(".zip"):
+        raise HTTPException(status_code=400, detail="Invalid export filename.")
+    path = get_settings().data_dir / "exports" / filename
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Full-data export not found.")
+    return FileResponse(path, filename=filename, media_type="application/zip")
+
+
+@checkpoints_router.post("/diagnostics", status_code=201)
+def create_diagnostics() -> dict[str, Any]:
+    return create_diagnostics_bundle()
+
+
+@checkpoints_router.get("/diagnostics/{filename}/download")
+def download_diagnostics(filename: str) -> FileResponse:
+    if Path(filename).name != filename or not filename.startswith("LastKnownGood-diagnostics-") or not filename.endswith(".zip"):
+        raise HTTPException(status_code=400, detail="Invalid diagnostics filename.")
+    path = get_settings().data_dir / "exports" / filename
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Diagnostics bundle not found.")
+    return FileResponse(path, filename=filename, media_type="application/zip")
 
 
 # --- Settings (never returns or logs key material) ------------------------------------------------

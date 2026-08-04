@@ -18,6 +18,8 @@ apps/desktop/dist/
 apps/desktop/src-tauri/target/
 apps/desktop/src-tauri/gen/
 apps/desktop/src-tauri/binaries/lkg-backend-*
+release-assets/
+.contract-data/
 
 # App data & logs
 LastKnownGood/

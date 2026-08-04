@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { del, get, request } from "../api/client";
+import { del, downloadFile, get, post, request } from "../api/client";
+import { importDataArchive, selectDataImport } from "../api/native";
 import { describeError } from "../components/format";
 import { useUiStore } from "../stores/ui";
 
@@ -62,6 +63,36 @@ export function Settings() {
 
   const checkHealth = useMutation({
     mutationFn: () => request<ProviderHealth>("/settings/ai/health", { method: "POST" }),
+    onError: (e) => pushToast("error", describeError(e)),
+  });
+
+  const fullExport = useMutation({
+    mutationFn: () => post<{ filename: string; sha256: string }>("/data-exports"),
+    onSuccess: async (result) => {
+      await downloadFile(`/data-exports/${encodeURIComponent(result.filename)}/download`, result.filename);
+      pushToast("success", `Verified full-data export created. SHA-256: ${result.sha256.slice(0, 16)}…`);
+    },
+    onError: (e) => pushToast("error", describeError(e)),
+  });
+
+  const fullImport = useMutation({
+    mutationFn: async () => {
+      const archive = await selectDataImport();
+      if (!archive) return null;
+      const confirmation = window.prompt("Import replaces the current local projects after making a verified safety backup. Type IMPORT to continue.");
+      if (confirmation !== "IMPORT") return null;
+      return importDataArchive(archive, confirmation);
+    },
+    onSuccess: (message) => message && pushToast("success", message),
+    onError: (e) => pushToast("error", describeError(e)),
+  });
+
+  const diagnostics = useMutation({
+    mutationFn: () => post<{ filename: string; manifest: { redactions_applied: number } }>("/diagnostics"),
+    onSuccess: async (result) => {
+      await downloadFile(`/diagnostics/${encodeURIComponent(result.filename)}/download`, result.filename);
+      pushToast("success", `Diagnostics created with ${result.manifest.redactions_applied} secret redaction(s). Review the manifest before sharing.`);
+    },
     onError: (e) => pushToast("error", describeError(e)),
   });
 
@@ -162,6 +193,24 @@ export function Settings() {
             )}
           </div>
         </div>
+      </section>
+
+      <section className="panel-section section-gap">
+        <h3>Backup and recovery</h3>
+        <p className="small dim">A full export includes the SQLite database and every project artifact with a versioned manifest and SHA-256 checksums. API keys, launch tokens, keychain data, logs, caches, and temporary files are excluded.</p>
+        <div className="row">
+          <button onClick={() => fullExport.mutate()} disabled={fullExport.isPending}>
+            {fullExport.isPending ? "Verifying export…" : "Export all data"}
+          </button>
+          <button className="danger" onClick={() => fullImport.mutate()} disabled={fullImport.isPending || !window.__TAURI__}>
+            {fullImport.isPending ? "Validating and importing…" : "Import full-data export…"}
+          </button>
+        </div>
+        <p className="small dim">Import is available only in the packaged app. It runs while the backend is stopped, validates every checksum and database reference, creates a pre-import backup, activates staged data transactionally, and restarts the app.</p>
+        <button onClick={() => diagnostics.mutate()} disabled={diagnostics.isPending}>
+          {diagnostics.isPending ? "Redacting diagnostics…" : "Export diagnostics bundle"}
+        </button>
+        <p className="small dim">Diagnostics exclude project content and secrets. Review `manifest.json` before sharing.</p>
       </section>
 
       <section className="panel-section section-gap">

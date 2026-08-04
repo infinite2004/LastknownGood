@@ -165,6 +165,33 @@ class SerialSessionOut(ORMModel):
     status: str
 
 
+SerialStateLiteral = Literal[
+    "disconnected",
+    "connecting",
+    "connected",
+    "reconnecting",
+    "permission_denied",
+    "port_busy",
+    "device_removed",
+    "error",
+]
+
+
+class SerialConnectionStateOut(BaseModel):
+    state: SerialStateLiteral
+    selected_port: str | None = None
+    device_identity: dict[str, Any] | None = None
+    baud_rate: int | None = None
+    active_session_id: int | None = None
+    last_successful_connection: datetime | None = None
+    last_error_code: str | None = None
+    last_error: str | None = None
+    recovery_action: str | None = None
+    reconnect_attempt: int = 0
+    reconnect_attempts_max: int = 4
+    available_actions: list[str] = Field(default_factory=list)
+
+
 class SerialEntryOut(ORMModel):
     id: int
     session_id: int
@@ -404,11 +431,18 @@ class CheckpointOut(ORMModel):
     created_at: datetime
     immutable: bool
     snapshot: dict[str, Any] | None = None
+    manifest: dict[str, Any] | None = None
+    archive_file_sha256: str | None = None
+    verification_status: Literal["passed", "not_verified"] = "not_verified"
 
 
 class CheckpointCompareRequest(BaseModel):
     left_checkpoint_id: int
     right_checkpoint_id: int
+
+
+class CheckpointRestoreDryRunRequest(BaseModel):
+    destination: str = Field(min_length=1)
 
 
 class ReportCreateRequest(BaseModel):

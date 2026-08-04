@@ -2,7 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   BoardProfile, Checkpoint, Component, Diagnosis, DiagnosisContextPreview, Evidence, Experiment, Job,
-  Observation, PinAssignment, Project, ProjectState, SerialPortInfo, SerialSession, TimelineEvent,
+  Observation, PinAssignment, Project, ProjectState, SerialConnectionState, SerialPortInfo, SerialSession, TimelineEvent,
 } from "@shared/api";
 import { del, get, patch, post, postForm } from "./client";
 
@@ -42,6 +42,9 @@ export function useSerialPorts() {
 }
 export function useSerialSessions(projectId: number) {
   return useQuery({ queryKey: keys.sessions(projectId), queryFn: () => get<SerialSession[]>(`/projects/${projectId}/serial/sessions`) });
+}
+export function useSerialStatus(projectId: number) {
+  return useQuery({ queryKey: ["projects", projectId, "serial-status"], queryFn: () => get<SerialConnectionState>(`/projects/${projectId}/serial/status`), refetchInterval: 1000 });
 }
 export function useObservations(projectId: number) {
   return useQuery({ queryKey: keys.observations(projectId), queryFn: () => get<Observation[]>(`/projects/${projectId}/observations`) });
@@ -130,6 +133,10 @@ export function useSerialConnect(projectId: number) {
 export function useSerialDisconnect(projectId: number) {
   const invalidate = useInvalidator(projectId);
   return useMutation({ mutationFn: () => post(`/projects/${projectId}/serial/disconnect`), onSuccess: invalidate });
+}
+export function useSerialReconnect(projectId: number) {
+  const invalidate = useInvalidator(projectId);
+  return useMutation({ mutationFn: () => post<SerialConnectionState>(`/projects/${projectId}/serial/reconnect`), onSuccess: invalidate });
 }
 export function useAddObservation(projectId: number) {
   const invalidate = useInvalidator(projectId);

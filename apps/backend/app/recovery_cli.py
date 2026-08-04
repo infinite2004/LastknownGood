@@ -3,11 +3,7 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
-import shutil
-import tempfile
-import zipfile
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
@@ -16,18 +12,11 @@ from app.core.config import Settings, get_settings
 from app.core.instance_lock import InstanceLock
 from app.core.paths import ensure_data_dirs
 from app.db.migrations import restore_database_backup
+from app.services.full_recovery import export_full_data, import_full_data
 
 
 class RecoveryActionError(RuntimeError):
     pass
-
-
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as source:
-        for chunk in iter(lambda: source.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def _latest_backup(settings: Settings) -> Path:
@@ -52,35 +41,17 @@ def restore_latest(settings: Settings) -> dict[str, str]:
 def export_existing_data(settings: Settings) -> dict[str, str]:
     root = ensure_data_dirs(settings)
     with InstanceLock(root / "settings" / "application.lock"):
-        files = [
-            path
-            for path in root.rglob("*")
-            if path.is_file()
-            and not path.is_symlink()
-            and path.name not in {"application.lock", "startup-status.tmp"}
-            and "exports" not in path.relative_to(root).parts
-        ]
-        created_at = datetime.now(UTC)
-        archive_name = f"LastKnownGood-recovery-{created_at:%Y%m%dT%H%M%SZ}.zip"
-        with tempfile.TemporaryDirectory(prefix="lkg-recovery-export-") as temporary:
-            staging = Path(temporary)
-            manifest = {
-                "schema_version": 1,
-                "kind": "startup-recovery-export",
-                "created_at": created_at.isoformat(),
-                "app_version": settings.app_version,
-                "files": {path.relative_to(root).as_posix(): _sha256(path) for path in files},
-            }
-            manifest_path = staging / "manifest.json"
-            manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-            archive_path = staging / archive_name
-            with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
-                archive.write(manifest_path, "manifest.json")
-                for path in files:
-                    archive.write(path, f"data/{path.relative_to(root).as_posix()}")
-            destination = root / "exports" / archive_name
-            shutil.copy2(archive_path, destination)
-    return {"action": "export", "archive": str(destination)}
+        result = export_full_data(settings)
+    return {"action": "export", "archive": str(result["archive"]), "sha256": str(result["sha256"])}
+
+
+def import_existing_data(settings: Settings, archive: Path, confirmation: str) -> dict[str, str]:
+    if confirmation != "IMPORT":
+        raise RecoveryActionError("Full-data import requires the exact confirmation IMPORT.")
+    root = ensure_data_dirs(settings)
+    with InstanceLock(root / "settings" / "application.lock"):
+        result = import_full_data(settings, archive)
+    return {"action": "import", "archive": str(result["archive"]), "safety_backup": str(result["safety_backup"])}
 
 
 def safe_reset(settings: Settings, confirmation: str) -> dict[str, str]:
@@ -100,8 +71,9 @@ def safe_reset(settings: Settings, confirmation: str) -> dict[str, str]:
 
 def recovery_main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="lkg-backend --recovery-action")
-    parser.add_argument("--recovery-action", required=True, choices=("restore-latest", "export", "safe-reset"))
+    parser.add_argument("--recovery-action", required=True, choices=("restore-latest", "export", "import", "safe-reset"))
     parser.add_argument("--confirm", default="")
+    parser.add_argument("--archive", default="")
     args = parser.parse_args(argv)
     settings = get_settings()
     try:
@@ -109,6 +81,8 @@ def recovery_main(argv: Sequence[str] | None = None) -> int:
             result = restore_latest(settings)
         elif args.recovery_action == "export":
             result = export_existing_data(settings)
+        elif args.recovery_action == "import":
+            result = import_existing_data(settings, Path(args.archive), args.confirm)
         else:
             result = safe_reset(settings, args.confirm)
     except Exception as error:
