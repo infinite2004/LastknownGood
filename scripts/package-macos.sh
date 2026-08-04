@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Build an unsigned local macOS app and DMG. Signing/notarization is Stage 4.
+set -euo pipefail
+# shellcheck source=lib.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
+
+[ "$(uname -s)" = "Darwin" ] || die "macOS packages must be built on macOS."
+lkg_require_cmd npm
+lkg_require_cmd cargo
+
+# Some CI/sandbox shells export C.UTF-8, which macOS does not provide. Tauri's
+# DMG layout helper invokes Perl and will panic before unmounting the image
+# unless it receives a locale available on every supported Mac.
+export LC_ALL=C
+export LANG=C
+
+for icon in 32x32.png 128x128.png icon.icns icon.ico; do
+  [ -f "$LKG_TAURI/icons/$icon" ] || die "Missing Tauri icon: $LKG_TAURI/icons/$icon"
+done
+
+"$LKG_ROOT/scripts/build-sidecar.sh"
+step "Building the macOS app and DMG"
+(cd "$LKG_DESKTOP" && npm run tauri -- build --bundles app,dmg)
+ok "macOS bundles are under $LKG_TAURI/target/release/bundle."

@@ -1,11 +1,12 @@
 """Known-good checkpoints: firmware archive + hashes, Git state, hardware
 snapshot, serial excerpt. Immutable after creation — there is no update or
 delete path anywhere in the API."""
+
 from __future__ import annotations
 
 import json
 import zipfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -71,13 +72,26 @@ def build_snapshot(db: Session, project: Project) -> dict[str, Any]:
         "power_source": project.power_source,
         "serial": {"port": project.active_serial_port, "baud_rate": project.baud_rate},
         "pins": [
-            {"signal_name": p.signal_name, "board_pin": p.board_pin, "direction": p.direction, "voltage": p.voltage, "component": p.component_id}
+            {
+                "signal_name": p.signal_name,
+                "board_pin": p.board_pin,
+                "direction": p.direction,
+                "voltage": p.voltage,
+                "component": p.component_id,
+            }
             for p in pins
         ],
         "components": [{"model": c.model, "type": c.type, "quantity": c.quantity, "voltage": c.voltage} for c in components],
         "firmware_hashes": firmware_hashes,
         "dependencies": {},
-        "git": {"commit": git["commit"], "branch": git["branch"], "dirty": git["dirty"], "dirty_diff": get_dirty_diff(project.git_repository_path or project.firmware_path) if git and git["dirty"] else None} if git else None,
+        "git": {
+            "commit": git["commit"],
+            "branch": git["branch"],
+            "dirty": git["dirty"],
+            "dirty_diff": get_dirty_diff(project.git_repository_path or project.firmware_path) if git and git["dirty"] else None,
+        }
+        if git
+        else None,
         "serial_excerpt": _successful_serial_excerpt(db, project.id),
         "evidence_ids": evidence_ids,
     }
@@ -88,7 +102,7 @@ def create_checkpoint(db: Session, project: Project, payload: CheckpointCreate) 
         raise HTTPException(status_code=409, detail="Mark the project Working before saving a known-good checkpoint.")
     apply_workflow_event(db, project, WorkflowEvent.CHECKPOINT_SAVED)
 
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
     checkpoint_dir = project_dir(project.id, "checkpoints")
     snapshot = build_snapshot(db, project)
     archive_path = _archive_firmware(project, checkpoint_dir, stamp)
@@ -107,8 +121,14 @@ def create_checkpoint(db: Session, project: Project, payload: CheckpointCreate) 
     )
     db.add(checkpoint)
     db.flush()
-    record_event(db, project.id, "checkpoint_saved", f"Known-good checkpoint saved: {payload.name}",
-                 related_entity_type="checkpoint", related_entity_id=checkpoint.id)
+    record_event(
+        db,
+        project.id,
+        "checkpoint_saved",
+        f"Known-good checkpoint saved: {payload.name}",
+        related_entity_type="checkpoint",
+        related_entity_id=checkpoint.id,
+    )
     return checkpoint
 
 

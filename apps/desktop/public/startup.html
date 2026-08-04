@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Starting LastKnownGood</title>
+    <link rel="stylesheet" href="/startup.css" />
+  </head>
+  <body>
+    <main class="shell" aria-live="polite">
+      <div class="brand">LKG</div>
+      <p class="eyebrow">LASTKNOWNGOOD</p>
+      <h1 id="title">Starting your local workspace</h1>
+      <p id="message">Preparing the private application data directory…</p>
+      <div class="progress" id="progress" role="progressbar" aria-label="Startup progress"><span></span></div>
+      <dl id="details" hidden>
+        <div><dt>Error code</dt><dd id="error-code">startup_failed</dd></div>
+        <div><dt>Data</dt><dd id="data-path"></dd></div>
+        <div><dt>Logs</dt><dd id="log-path"></dd></div>
+      </dl>
+      <div class="actions" id="actions" hidden>
+        <button class="primary" data-action="retry">Retry startup</button>
+        <button data-action="open-logs">Open logs</button>
+        <button data-action="open-data">Open data folder</button>
+        <button data-action="restore">Restore latest backup</button>
+        <button data-action="export">Export existing data</button>
+        <button class="danger" data-action="reset">Safe reset…</button>
+      </div>
+      <p id="result" class="result"></p>
+    </main>
+    <script type="module" src="/startup.js"></script>
+  </body>
+</html>

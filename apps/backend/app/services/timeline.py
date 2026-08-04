@@ -1,4 +1,5 @@
 """Append-only timeline events. There is intentionally no update or delete."""
+
 from __future__ import annotations
 
 import json

@@ -1,5 +1,8 @@
 """State machine tests — the spec's workflow diagram and rules."""
-from app.domain.workflow import WorkflowError, WorkflowEvent as E, WorkflowState as S, can, transition
+
+from app.domain.workflow import WorkflowError, can, transition
+from app.domain.workflow import WorkflowEvent as E
+from app.domain.workflow import WorkflowState as S
 
 
 def test_happy_path_through_full_loop():

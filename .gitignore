@@ -8,6 +8,7 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 *.egg-info/
+apps/backend/build/
 
 # Node
 node_modules/
@@ -21,6 +22,7 @@ apps/desktop/src-tauri/binaries/lkg-backend-*
 # App data & logs
 LastKnownGood/
 .runtime-data/
+.research-data/
 *.log
 
 # OS / editor

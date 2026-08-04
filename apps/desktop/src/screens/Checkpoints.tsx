@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import type { Checkpoint } from "@shared/api";
-import { API } from "../api/client";
-import { useCheckpoints, useCompareCheckpoints, useExportReport } from "../api/hooks";
-import { EmptyState, describeError, formatTime } from "../components/common";
+import { downloadFile } from "../api/client";
+import { useCancelJob, useCheckpoints, useCompareCheckpoints, useExportReport, useJob, useRetryJob } from "../api/hooks";
+import { EmptyState } from "../components/common";
+import { describeError, formatDiffValue, formatTime } from "../components/format";
 import { useUiStore } from "../stores/ui";
 
 /* Diff payload shapes from app.domain.comparison.compare_snapshots */
@@ -30,9 +31,9 @@ interface Differences {
 function FromTo({ change }: { change: { from: unknown; to: unknown } }) {
   return (
     <>
-      <span className="diff-from">{String(change.from ?? "—")}</span>
+      <span className="diff-from">{formatDiffValue(change.from)}</span>
       {" → "}
-      <span className="diff-to">{String(change.to ?? "—")}</span>
+      <span className="diff-to">{formatDiffValue(change.to)}</span>
     </>
   );
 }
@@ -56,7 +57,7 @@ function KeyedDiffBlock({ title, diff, keyName }: { title: string; diff?: KeyedD
         <div key={`c-${i}`}>
           {Object.entries(item.changes).map(([field, change]) => (
             <p key={field} className="diff-change">
-              {String(item[keyName])} {field}: <FromTo change={change} />
+              {formatDiffValue(item[keyName])} {field}: <FromTo change={change} />
             </p>
           ))}
         </div>
@@ -110,9 +111,17 @@ export function Checkpoints() {
   const { data: checkpoints } = useCheckpoints(projectId);
   const compare = useCompareCheckpoints();
   const exportReport = useExportReport(projectId);
+  const [reportJobId, setReportJobId] = useState<number | null>(null);
+  const reportJob = useJob(reportJobId).data;
+  const cancelJob = useCancelJob();
+  const retryJob = useRetryJob();
   const pushToast = useUiStore((s) => s.pushToast);
 
   const [selected, setSelected] = useState<number[]>([]);
+
+  useEffect(() => {
+    if (reportJob?.status === "completed") pushToast("success", "Report export complete. Download it below.");
+  }, [pushToast, reportJob?.status]);
 
   const toggle = (id: number) => {
     setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id].slice(-2)));
@@ -130,8 +139,17 @@ export function Checkpoints() {
 
   const doExport = async () => {
     try {
-      const reports = await exportReport.mutateAsync("both");
-      pushToast("success", `Report exported (${reports.length} file(s)). Download from the links below.`);
+      const job = await exportReport.mutateAsync("both");
+      setReportJobId(job.id);
+      pushToast("info", "Report export queued locally.");
+    } catch (error) {
+      pushToast("error", describeError(error));
+    }
+  };
+
+  const download = async (path: string, filename: string) => {
+    try {
+      await downloadFile(path, filename);
     } catch (error) {
       pushToast("error", describeError(error));
     }
@@ -144,8 +162,8 @@ export function Checkpoints() {
       <div className="page-head">
         <h1>Checkpoints</h1>
         <div className="row">
-          <button onClick={doExport} disabled={exportReport.isPending}>
-            {exportReport.isPending ? "Exporting…" : "Export report"}
+          <button onClick={() => void doExport()} disabled={exportReport.isPending}>
+            {exportReport.isPending ? "Queueing…" : "Export report"}
           </button>
           <Link to={`/projects/${projectId}`} className="button">
             Back to workspace
@@ -153,20 +171,27 @@ export function Checkpoints() {
         </div>
       </div>
 
-      {exportReport.data && (
-        <div className="callout info">
-          Report saved.{" "}
-          {exportReport.data.map((report) => (
-            <a
-              key={report.id}
-              href={`${API}/reports/${report.id}/download`}
-              target="_blank"
-              rel="noreferrer"
+      {reportJob && (
+        <div className={`callout ${reportJob.status === "failed" ? "error" : "info"}`} role="status">
+          <strong>Report job: {reportJob.status}</strong>{" "}
+          <span className="small">{reportJob.progress}% · attempt {reportJob.attempts} of {reportJob.max_attempts}</span>
+          {reportJob.error_message && <p className="small">{reportJob.error_message}</p>}
+          {(reportJob.result?.report_ids as number[] | undefined)?.map((reportId, index) => (
+            <button
+              type="button"
+              key={reportId}
+              onClick={() => void download(`/reports/${reportId}/download`, `report-${reportId}.${index === 0 ? "md" : "json"}`)}
               style={{ marginRight: 10 }}
             >
-              Download {report.format}
-            </a>
+              Download {index === 0 ? "markdown" : "json"}
+            </button>
           ))}
+          {(reportJob.status === "queued" || reportJob.status === "running") && (
+            <button className="danger" onClick={() => cancelJob.mutate(reportJob.id)} disabled={cancelJob.isPending}>Cancel</button>
+          )}
+          {(reportJob.status === "failed" || reportJob.status === "cancelled") && reportJob.attempts < reportJob.max_attempts && (
+            <button onClick={() => retryJob.mutate(reportJob.id)} disabled={retryJob.isPending}>Retry</button>
+          )}
         </div>
       )}
 
@@ -199,15 +224,19 @@ export function Checkpoints() {
                   {checkpoint.git_commit ? ` · ${checkpoint.git_commit.slice(0, 8)}` : ""}
                   {checkpoint.firmware_hash ? ` · fw ${checkpoint.firmware_hash.slice(0, 8)}` : ""}
                 </p>
-                <a href={`${API}/checkpoints/${checkpoint.id}/download`} target="_blank" rel="noreferrer" className="small">
+                <button
+                  type="button"
+                  onClick={() => void download(`/checkpoints/${checkpoint.id}/download`, `checkpoint-${checkpoint.id}.zip`)}
+                  className="small"
+                >
                   Download firmware archive
-                </a>
+                </button>
               </div>
             ))}
           </div>
 
           <div className="row section-gap">
-            <button className="primary" onClick={runCompare} disabled={selected.length !== 2 || compare.isPending}>
+            <button className="primary" onClick={() => void runCompare()} disabled={selected.length !== 2 || compare.isPending}>
               {compare.isPending ? "Comparing…" : "Compare selected"}
             </button>
             {selected.length !== 2 && <span className="small dim">Pick exactly two.</span>}

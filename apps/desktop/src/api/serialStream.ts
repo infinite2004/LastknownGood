@@ -1,7 +1,7 @@
 /** WebSocket serial stream hook: buffers lines, supports pause without loss. */
 import { useEffect, useRef, useState } from "react";
 import type { SerialWsMessage } from "@shared/api";
-import { wsUrl } from "./client";
+import { websocketProtocols, wsUrl } from "./client";
 
 export interface SerialLine { timestamp: string; content: string }
 const MAX_LINES = 5000;
@@ -28,7 +28,7 @@ export function useSerialStream(projectId: number, paused: boolean) {
     let closed = false;
 
     const open = () => {
-      socket = new WebSocket(wsUrl(`/ws/projects/${projectId}/serial`));
+      socket = new WebSocket(wsUrl(`/ws/projects/${projectId}/serial`), websocketProtocols());
       socket.onmessage = (event) => {
         const message = JSON.parse(event.data as string) as SerialWsMessage;
         setLastEvent(message);

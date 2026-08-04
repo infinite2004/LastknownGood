@@ -3,6 +3,7 @@
 Emits the spec's Frozen E-Ink boot sequence, then keeps reporting a stuck
 BUSY line.
 """
+
 from __future__ import annotations
 
 import asyncio

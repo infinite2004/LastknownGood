@@ -3,7 +3,14 @@
 **Date:** 2026-08-04
 **Auditor:** lead full-stack / desktop engineer pass
 **Spec under audit:** `LastKnownGood_Production_Buildout_Spec.md`
-**Status:** Audit **partially complete** — halted by a host environment blocker (see §0).
+**Status:** Historical audit snapshot. Sprint 1 remediation is complete; see
+[`production-buildout-progress.md`](production-buildout-progress.md) for the
+current verified state.
+
+> **Update, 2026-08-04:** Disk space was recovered, Python 3.12 was installed,
+> the repository received its own Git baseline, and the Stage 1 defects below
+> were addressed. This document preserves the evidence that motivated those
+> changes; its unchecked gap tables describe the pre-remediation state.
 
 ---
 

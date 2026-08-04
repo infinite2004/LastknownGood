@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ProjectState } from "@shared/api";
 import { useSerialConnect, useSerialDisconnect, useSerialPorts } from "../../api/hooks";
 import { useSerialStream } from "../../api/serialStream";
-import { describeError } from "../common";
+import { describeError } from "../format";
 import { useUiStore } from "../../stores/ui";
 
 const BAUD_RATES = [9600, 19200, 38400, 57600, 74880, 115200, 230400, 460800, 921600];
@@ -100,11 +100,11 @@ export function SerialMonitor({ state }: { state: ProjectState }) {
           ))}
         </select>
         {connected ? (
-          <button className="danger" onClick={doDisconnect} disabled={disconnect.isPending}>
+          <button className="danger" onClick={() => void doDisconnect()} disabled={disconnect.isPending}>
             Disconnect
           </button>
         ) : (
-          <button className="primary" onClick={doConnect} disabled={connect.isPending || !port}>
+          <button className="primary" onClick={() => void doConnect()} disabled={connect.isPending || !port}>
             Connect
           </button>
         )}

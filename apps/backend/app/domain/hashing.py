@@ -1,12 +1,11 @@
 """File hashing utilities used by firmware tracking and checkpoints."""
+
 from __future__ import annotations
 
 import hashlib
 from pathlib import Path
 
-FIRMWARE_EXTENSIONS: frozenset[str] = frozenset(
-    {".ino", ".cpp", ".c", ".h", ".hpp", ".py", ".json", ".yaml", ".yml", ".toml", ".ini"}
-)
+FIRMWARE_EXTENSIONS: frozenset[str] = frozenset({".ino", ".cpp", ".c", ".h", ".hpp", ".py", ".json", ".yaml", ".yml", ".toml", ".ini"})
 
 EXCLUDED_DIRS: frozenset[str] = frozenset({".git", "node_modules", ".pio", "build", "__pycache__", ".venv"})
 

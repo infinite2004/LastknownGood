@@ -5,12 +5,14 @@ as SerialSession/SerialEntry rows plus an on-disk log file. Duplicate
 connections are rejected; disconnects (graceful or error) always close the
 session and emit a timeline event.
 """
+
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy.orm import Session, sessionmaker
@@ -42,10 +44,14 @@ class WebSocketHub:
 
     def publish(self, project_id: int, message: dict[str, Any]) -> None:
         for queue in list(self._subscribers.get(project_id, ())):
-            try:
+            # Slow consumer: drop the message rather than block a hardware read.
+            # The bounded queue is the point — see spec Stage 9 resource limits.
+            with contextlib.suppress(asyncio.QueueFull):
                 queue.put_nowait(message)
-            except asyncio.QueueFull:
-                pass  # slow consumer; drop rather than block hardware reads
+
+    def clear(self) -> None:
+        """Discard subscriber queues during application shutdown."""
+        self._subscribers.clear()
 
 
 class _Connection:
@@ -86,7 +92,7 @@ class SerialManager:
 
             metadata = next((p.model_dump() for p in self.list_ports() if p.device == port), {"device": port})
             with self._session_factory() as db:
-                log_path = project_dir(project_id, "serial") / f"session-{datetime.now(timezone.utc):%Y%m%d-%H%M%S}.log"
+                log_path = project_dir(project_id, "serial") / f"session-{datetime.now(UTC):%Y%m%d-%H%M%S}.log"
                 session = SerialSession(
                     project_id=project_id,
                     port=port,
@@ -97,8 +103,14 @@ class SerialManager:
                 db.add(session)
                 db.flush()
                 session_id = session.id
-                record_event(db, project_id, "serial_connected", f"Serial connected: {port} @ {baud_rate}",
-                             related_entity_type="serial_session", related_entity_id=session_id)
+                record_event(
+                    db,
+                    project_id,
+                    "serial_connected",
+                    f"Serial connected: {port} @ {baud_rate}",
+                    related_entity_type="serial_session",
+                    related_entity_id=session_id,
+                )
                 db.commit()
 
             connection = _Connection(adapter, session_id, port, baud_rate)
@@ -116,8 +128,12 @@ class SerialManager:
             connection.task.cancel()
             try:
                 await connection.task
-            except (asyncio.CancelledError, Exception):
-                pass
+            except asyncio.CancelledError:
+                pass  # expected: we just cancelled it
+            except Exception:
+                # The pump already closed the session; log rather than mask a
+                # real adapter fault behind a "clean" disconnect.
+                logger.exception("Serial read task for project %s ended with an error", project_id)
         self._close_session(project_id, connection.session_id, status="closed" if reason == "user" else "error", reason=reason)
 
     async def shutdown(self) -> None:
@@ -130,11 +146,17 @@ class SerialManager:
         with self._session_factory() as db:
             session = db.get(SerialSession, session_id)
             if session is not None and session.ended_at is None:
-                session.ended_at = datetime.now(timezone.utc)
+                session.ended_at = datetime.now(UTC)
                 session.status = status
                 db.add(session)
-                record_event(db, project_id, "serial_disconnected", f"Serial disconnected ({reason})",
-                             related_entity_type="serial_session", related_entity_id=session_id)
+                record_event(
+                    db,
+                    project_id,
+                    "serial_disconnected",
+                    f"Serial disconnected ({reason})",
+                    related_entity_type="serial_session",
+                    related_entity_id=session_id,
+                )
                 db.commit()
         self._hub.publish(project_id, {"type": "serial_status", "connected": False, "reason": reason})
 
@@ -144,22 +166,30 @@ class SerialManager:
             record = db.get(SerialSession, connection.session_id)
             if record is not None:
                 log_path = record.log_file_path
-        log_handle = open(log_path, "a", encoding="utf-8") if log_path else None
+        # Opened once for the lifetime of the session and closed in `finally`,
+        # so a context manager cannot express it (SIM115). The open() call is
+        # blocking, but happens exactly once at session start rather than per
+        # line (ASYNC230). Stage 9 replaces this with a bounded, rotating writer
+        # that also moves the per-line write off the event loop.
+        log_handle = open(log_path, "a", encoding="utf-8") if log_path else None  # noqa: ASYNC230, SIM115
         try:
             async for line in connection.adapter.read_lines():
-                timestamp = datetime.now(timezone.utc)
+                timestamp = datetime.now(UTC)
                 with self._session_factory() as db:
                     db.add(SerialEntry(session_id=connection.session_id, timestamp=timestamp, direction="output", content=line))
                     db.commit()
                 if log_handle:
                     log_handle.write(f"{timestamp.isoformat()} {line}\n")
                     log_handle.flush()
-                self._hub.publish(project_id, {
-                    "type": "serial_line",
-                    "session_id": connection.session_id,
-                    "timestamp": timestamp.isoformat(),
-                    "content": line,
-                })
+                self._hub.publish(
+                    project_id,
+                    {
+                        "type": "serial_line",
+                        "session_id": connection.session_id,
+                        "timestamp": timestamp.isoformat(),
+                        "content": line,
+                    },
+                )
         except SerialConnectionError as error:
             logger.warning("Serial connection lost for project %s: %s", project_id, error)
             self._connections.pop(project_id, None)
@@ -185,6 +215,16 @@ def get_serial_manager() -> SerialManager:
     return _manager
 
 
+async def shutdown_serial_manager() -> None:
+    """Shut down and discard the process-wide manager. Idempotent."""
+    global _manager
+    manager, _manager = _manager, None
+    if manager is not None:
+        await manager.shutdown()
+    hub.clear()
+
+
 def reset_manager_for_tests() -> None:
     global _manager
     _manager = None
+    hub.clear()

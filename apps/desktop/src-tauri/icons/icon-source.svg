@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">LastKnownGood application icon</title>
+  <rect width="512" height="512" rx="112" fill="#10161a"/>
+  <rect x="54" y="54" width="404" height="404" rx="82" fill="#171f25" stroke="#2b3c45" stroke-width="12"/>
+  <path d="M104 272h66l34-94 58 184 43-128 25 38h78" fill="none" stroke="#37b8ae" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="408" cy="272" r="18" fill="#ef6a47"/>
+</svg>

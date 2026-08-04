@@ -4,6 +4,7 @@ Persisted per project. Every transition is validated here before any service
 mutates state; illegal transitions raise ``WorkflowError`` with a
 human-readable explanation.
 """
+
 from __future__ import annotations
 
 from enum import StrEnum

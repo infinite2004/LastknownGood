@@ -59,6 +59,22 @@ export interface Evidence {
   id: number; project_id: number; type: string; title: string;
   file_path: string | null; mime_type: string | null; checksum: string | null;
   source: string; include_in_ai_context: boolean; created_at: string;
+  extracted_text: string | null; extraction_status: string;
+  extraction_metadata: Record<string, unknown>;
+}
+
+export interface EvidencePreviewItem {
+  id: number; title: string; mime_type: string | null; extraction_status: string;
+  included: boolean; reason: string | null; truncated: boolean;
+}
+
+export interface DiagnosisContextPreview {
+  mode: "offline_demo" | "anthropic_cloud"; provider: string; model: string;
+  transmission_required: boolean; context: Record<string, unknown>;
+  included_evidence: EvidencePreviewItem[]; excluded_evidence: EvidencePreviewItem[];
+  include_serial: boolean; serial_line_count: number; redactions_applied: number;
+  estimated_characters: number; estimated_tokens: number;
+  context_limit_characters: number; within_context_budget: boolean; preview_digest: string;
 }
 
 export interface ExpectedOutcome { outcome: string; meaning: string }
@@ -73,6 +89,15 @@ export interface Diagnosis {
   prompt_version: string; summary: string; status: string; created_at: string;
   hypotheses: Hypothesis[]; missing_information: string[]; warnings: string[];
   input_context: Record<string, unknown> | null; proposed_experiment_id: number | null;
+}
+
+export interface Job {
+  id: number; kind: string; project_id: number | null;
+  status: "queued" | "running" | "completed" | "failed" | "cancelled";
+  progress: number; result: Record<string, unknown> | null;
+  error_code: string | null; error_message: string | null;
+  attempts: number; max_attempts: number; cancel_requested: boolean;
+  created_at: string; started_at: string | null; completed_at: string | null; updated_at: string;
 }
 
 export interface Experiment {

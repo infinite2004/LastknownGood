@@ -4,6 +4,7 @@ Revision ID: 0001
 Revises:
 Create Date: 2026-08-04
 """
+
 from alembic import op
 
 from app.db.base import Base

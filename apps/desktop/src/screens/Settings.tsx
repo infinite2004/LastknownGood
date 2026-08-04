@@ -1,13 +1,23 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { del, get, request } from "../api/client";
-import { describeError } from "../components/common";
+import { describeError } from "../components/format";
 import { useUiStore } from "../stores/ui";
 
 interface AiSettings {
+  mode: "offline_demo" | "anthropic_cloud";
   provider: string;
   model: string;
+  health: "ready" | "configuration_required";
   api_key: { configured: boolean; source: string | null };
+}
+
+interface ProviderHealth {
+  status: "ready" | "unavailable";
+  code: string;
+  message: string;
+  provider: string;
+  model: string;
 }
 
 export function Settings() {
@@ -40,6 +50,21 @@ export function Settings() {
     onError: (e) => pushToast("error", describeError(e)),
   });
 
+  const setMode = useMutation({
+    mutationFn: (mode: AiSettings["mode"]) =>
+      request<void>("/settings/ai/mode", { method: "PUT", body: JSON.stringify({ mode }) }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["settings", "ai"] });
+      pushToast("success", "Diagnosis mode updated.");
+    },
+    onError: (e) => pushToast("error", describeError(e)),
+  });
+
+  const checkHealth = useMutation({
+    mutationFn: () => request<ProviderHealth>("/settings/ai/health", { method: "POST" }),
+    onError: (e) => pushToast("error", describeError(e)),
+  });
+
   return (
     <main className="page">
       <div className="page-head">
@@ -54,8 +79,31 @@ export function Settings() {
 
       <section className="panel-section">
         <h3>AI diagnosis</h3>
+        <fieldset className="form-grid" disabled={!ai || setMode.isPending}>
+          <legend>Diagnosis mode</legend>
+          <label className="check">
+            <input
+              type="radio"
+              name="diagnosis-mode"
+              checked={ai?.mode === "offline_demo"}
+              onChange={() => setMode.mutate("offline_demo")}
+            />
+            <span><strong>Offline Demo Mode — simulated</strong><br /><span className="small dim">Deterministic mock diagnosis. No cloud transmission or API key.</span></span>
+          </label>
+          <label className="check">
+            <input
+              type="radio"
+              name="diagnosis-mode"
+              checked={ai?.mode === "anthropic_cloud"}
+              onChange={() => setMode.mutate("anthropic_cloud")}
+            />
+            <span><strong>Anthropic Cloud Mode</strong><br /><span className="small dim">Shows the exact context and requires your approval before every transmission.</span></span>
+          </label>
+        </fieldset>
         {ai && (
           <dl className="readout">
+            <dt>Mode status</dt>
+            <dd>{ai.health === "ready" ? "Ready" : "API key required"}</dd>
             <dt>Provider</dt>
             <dd className="mono">{ai.provider}</dd>
             <dt>Model</dt>
@@ -64,9 +112,22 @@ export function Settings() {
             <dd>
               {ai.api_key.configured
                 ? `configured (${ai.api_key.source === "env" ? "environment variable" : "OS keychain"})`
-                : "not configured — the built-in mock provider will be used"}
+                : ai.mode === "offline_demo" ? "not required in Offline Demo Mode" : "not configured"}
             </dd>
           </dl>
+        )}
+        {ai?.mode === "anthropic_cloud" && (
+          <div className="section-gap">
+            <button onClick={() => checkHealth.mutate()} disabled={checkHealth.isPending}>
+              {checkHealth.isPending ? "Checking Anthropic…" : "Check provider connection"}
+            </button>
+            {checkHealth.data && (
+              <div className={`callout ${checkHealth.data.status === "ready" ? "info" : "error"}`} role="status">
+                <strong>{checkHealth.data.status === "ready" ? "Provider ready" : "Provider unavailable"}</strong>
+                <p className="small">{checkHealth.data.message}</p>
+              </div>
+            )}
+          </div>
         )}
 
         <div className="form-grid section-gap">

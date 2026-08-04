@@ -1,4 +1,5 @@
 """SerialAdapter protocol — all hardware access goes through this interface."""
+
 from __future__ import annotations
 
 from collections.abc import AsyncIterator

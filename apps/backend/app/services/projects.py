@@ -1,7 +1,10 @@
 """Project CRUD and workflow-state management."""
+
 from __future__ import annotations
 
-from datetime import datetime, timezone
+import os
+from datetime import UTC, datetime
+from pathlib import Path
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
@@ -29,7 +32,11 @@ def apply_workflow_event(db: Session, project: Project, event: WorkflowEvent) ->
 
 
 def create_project(db: Session, payload: ProjectCreate) -> Project:
-    project = Project(**payload.model_dump(), status="setup", workflow_state=WorkflowState.PROJECT_READY.value)
+    data = payload.model_dump()
+    for field in ("firmware_path", "git_repository_path"):
+        if data[field] is not None:
+            data[field] = validate_project_directory(str(data[field]), label=field.replace("_", " "))
+    project = Project(**data, status="setup", workflow_state=WorkflowState.PROJECT_READY.value)
     db.add(project)
     db.flush()
     record_event(db, project.id, "project_created", f"Project '{project.name}' created")
@@ -38,6 +45,9 @@ def create_project(db: Session, payload: ProjectCreate) -> Project:
 
 def update_project(db: Session, project: Project, payload: ProjectUpdate) -> Project:
     data = payload.model_dump(exclude_unset=True)
+    for field in ("firmware_path", "git_repository_path"):
+        if field in data and data[field] is not None:
+            data[field] = validate_project_directory(str(data[field]), label=field.replace("_", " "))
     new_status = data.pop("status", None)
     for field, value in data.items():
         setattr(project, field, value)
@@ -48,12 +58,27 @@ def update_project(db: Session, project: Project, payload: ProjectUpdate) -> Pro
     return project
 
 
+def validate_project_directory(value: str, *, label: str) -> str:
+    candidate = Path(value).expanduser()
+    if candidate.is_symlink():
+        raise HTTPException(status_code=422, detail=f"The selected {label} cannot be a symbolic link.")
+    try:
+        resolved = candidate.resolve(strict=True)
+    except OSError as error:
+        raise HTTPException(status_code=422, detail=f"The selected {label} does not exist or is unavailable.") from error
+    if not resolved.is_dir():
+        raise HTTPException(status_code=422, detail=f"The selected {label} must be a directory.")
+    if resolved == Path(resolved.anchor) or resolved == Path.home().resolve():
+        raise HTTPException(status_code=422, detail=f"Choose a more specific {label}; a whole disk or home folder is too broad.")
+    if not os.access(resolved, os.R_OK | os.X_OK):
+        raise HTTPException(status_code=422, detail=f"The selected {label} is not readable with the current permissions.")
+    return str(resolved)
+
+
 def _apply_status_change(db: Session, project: Project, new_status: str) -> None:
     if new_status == "working":
         active = (
-            db.query(Experiment)
-            .filter(Experiment.project_id == project.id, Experiment.status.in_(["running", "result_required"]))
-            .first()
+            db.query(Experiment).filter(Experiment.project_id == project.id, Experiment.status.in_(["running", "result_required"])).first()
         )
         if active is not None:
             raise HTTPException(
@@ -69,7 +94,7 @@ def _apply_status_change(db: Session, project: Project, new_status: str) -> None
 
 
 def archive_project(db: Session, project: Project) -> None:
-    project.archived_at = datetime.now(timezone.utc)
+    project.archived_at = datetime.now(UTC)
     project.status = "archived"
     db.add(project)
 

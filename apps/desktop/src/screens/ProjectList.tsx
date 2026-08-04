@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { useProjects } from "../api/hooks";
-import { EmptyState, StatusBadge, describeError, formatTime } from "../components/common";
+import { EmptyState, StatusBadge } from "../components/common";
+import { describeError, formatTime } from "../components/format";
 
 export function ProjectList() {
   const { data: projects, isLoading, error } = useProjects();

@@ -1,8 +1,11 @@
-/** HTTP client. Base URL is injected by the Tauri shell (dynamic sidecar port)
- * or defaults to the dev backend. No secrets ever live in the frontend. */
+/** Authenticated HTTP client. The Tauri shell injects per-launch connection
+ * state into webview memory; neither value is persisted in browser storage. */
 
 declare global {
-  interface Window { __LKG_BACKEND__?: string }
+  interface Window {
+    __LKG_BACKEND__?: string;
+    __LKG_LAUNCH_TOKEN__?: string;
+  }
 }
 
 export const BACKEND_URL: string =
@@ -10,8 +13,16 @@ export const BACKEND_URL: string =
 
 export const API = `${BACKEND_URL}/api/v1`;
 
+export function launchToken(): string {
+  if (typeof window !== "undefined" && window.__LKG_LAUNCH_TOKEN__) return window.__LKG_LAUNCH_TOKEN__;
+  const environment: unknown = import.meta.env;
+  if (typeof environment !== "object" || environment === null) return "";
+  const candidate = (environment as Record<string, unknown>).VITE_LKG_LAUNCH_TOKEN;
+  return typeof candidate === "string" ? candidate : "";
+}
+
 export class ApiError extends Error {
-  constructor(public status: number, message: string, public suggestion?: string) {
+  constructor(public status: number, message: string, public suggestion?: string, public code?: string) {
     super(message);
   }
 }
@@ -19,6 +30,7 @@ export class ApiError extends Error {
 async function parseError(response: Response): Promise<never> {
   let detail = `Request failed (HTTP ${response.status}).`;
   let suggestion: string | undefined;
+  const code = response.headers.get("X-LKG-Error-Code") ?? undefined;
   try {
     const body = (await response.json()) as { detail?: string; suggestion?: string };
     if (body.detail) detail = body.detail;
@@ -26,13 +38,18 @@ async function parseError(response: Response): Promise<never> {
   } catch {
     /* non-JSON error body */
   }
-  throw new ApiError(response.status, detail, suggestion);
+  suggestion ??= response.headers.get("X-LKG-Suggestion") ?? undefined;
+  throw new ApiError(response.status, detail, suggestion, code);
 }
 
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const headers = new Headers(init?.headers);
+  const token = launchToken();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  if (!(init?.body instanceof FormData) && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   const response = await fetch(`${API}${path}`, {
-    headers: init?.body instanceof FormData ? undefined : { "Content-Type": "application/json" },
     ...init,
+    headers,
   });
   if (!response.ok) await parseError(response);
   if (response.status === 204) return undefined as T;
@@ -49,4 +66,39 @@ export const postForm = <T>(path: string, form: FormData) => request<T>(path, { 
 
 export function wsUrl(path: string): string {
   return `${BACKEND_URL.replace(/^http/, "ws")}/api/v1${path}`;
+}
+
+export function websocketProtocols(): string[] {
+  const token = launchToken();
+  return token ? ["lkg-auth", token] : [];
+}
+
+export async function downloadFile(path: string, fallbackName: string): Promise<void> {
+  const headers = new Headers();
+  const token = launchToken();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  const response = await fetch(`${API}${path}`, { headers });
+  if (!response.ok) await parseError(response);
+  const disposition = response.headers.get("Content-Disposition") ?? "";
+  const encodedName = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1];
+  const plainName = /filename="?([^";]+)"?/i.exec(disposition)?.[1];
+  const filename = encodedName ? decodeURIComponent(encodedName) : plainName ?? fallbackName;
+  const objectUrl = URL.createObjectURL(await response.blob());
+  try {
+    const anchor = document.createElement("a");
+    anchor.href = objectUrl;
+    anchor.download = filename;
+    anchor.click();
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+export async function fetchObjectUrl(path: string): Promise<string> {
+  const headers = new Headers();
+  const token = launchToken();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  const response = await fetch(`${API}${path}`, { headers });
+  if (!response.ok) await parseError(response);
+  return URL.createObjectURL(await response.blob());
 }

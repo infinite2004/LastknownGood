@@ -1,6 +1,6 @@
 import { useParams } from "react-router-dom";
 import { useProjectState } from "../api/hooks";
-import { describeError } from "../components/common";
+import { describeError } from "../components/format";
 import { ProjectStatePanel } from "../components/workspace/ProjectStatePanel";
 import { DiagnosisPanel } from "../components/workspace/DiagnosisPanel";
 import { TimelinePanel } from "../components/workspace/TimelinePanel";

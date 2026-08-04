@@ -1,12 +1,17 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import type { ProjectState } from "@shared/api";
 import {
   useAddObservation,
   useCreateCheckpoint,
+  useCancelJob,
+  useJob,
+  useRetryJob,
   useUpdateProject,
 } from "../../api/hooks";
-import { EmptyState, StatusBadge, describeError, formatTime } from "../common";
+import { EmptyState, StatusBadge } from "../common";
+import { describeError, formatTime } from "../format";
 import { useUiStore } from "../../stores/ui";
 
 function SymptomForm({ projectId, onDone }: { projectId: number; onDone: () => void }) {
@@ -37,7 +42,7 @@ function SymptomForm({ projectId, onDone }: { projectId: number; onDone: () => v
         placeholder="Display freezes after first refresh"
       />
       <div className="row" style={{ marginTop: 6 }}>
-        <button className="primary" onClick={submit} disabled={addObservation.isPending || !content.trim()}>
+        <button className="primary" onClick={() => void submit()} disabled={addObservation.isPending || !content.trim()}>
           Record symptom
         </button>
         <button className="ghost" onClick={onDone}>
@@ -52,14 +57,27 @@ function CheckpointDialog({ projectId, onClose }: { projectId: number; onClose: 
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const createCheckpoint = useCreateCheckpoint(projectId);
+  const [jobId, setJobId] = useState<number | null>(null);
+  const jobQuery = useJob(jobId);
+  const cancelJob = useCancelJob();
+  const retryJob = useRetryJob();
+  const queryClient = useQueryClient();
   const pushToast = useUiStore((s) => s.pushToast);
+  const job = jobQuery.data;
+
+  useEffect(() => {
+    if (job?.status !== "completed") return;
+    void queryClient.invalidateQueries({ queryKey: ["projects", projectId] });
+    pushToast("success", `Checkpoint "${name}" saved.`);
+    onClose();
+  }, [job?.status, name, onClose, projectId, pushToast, queryClient]);
 
   const save = async () => {
     if (!name.trim()) return;
     try {
-      await createCheckpoint.mutateAsync({ name: name.trim(), description: description.trim() || undefined });
-      pushToast("success", `Checkpoint "${name.trim()}" saved.`);
-      onClose();
+      const queued = await createCheckpoint.mutateAsync({ name: name.trim(), description: description.trim() || undefined });
+      setJobId(queued.id);
+      pushToast("info", "Checkpoint archive queued locally.");
     } catch (error) {
       pushToast("error", describeError(error));
     }
@@ -87,13 +105,27 @@ function CheckpointDialog({ projectId, onClose }: { projectId: number; onClose: 
           <label htmlFor="cp-desc">Description (optional)</label>
           <textarea id="cp-desc" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
         </div>
+        {job && (
+          <div className={`callout ${job.status === "failed" ? "error" : "info"}`} role="status">
+            <strong>Checkpoint job: {job.status}</strong>
+            <p className="small">Progress {job.progress}% · attempt {job.attempts} of {job.max_attempts}</p>
+            {job.error_message && <p className="small">{job.error_message}</p>}
+            {(job.status === "failed" || job.status === "cancelled") && job.attempts < job.max_attempts && (
+              <button onClick={() => retryJob.mutate(job.id)} disabled={retryJob.isPending}>Retry</button>
+            )}
+          </div>
+        )}
         <div className="dialog-actions">
-          <button className="ghost" onClick={onClose}>
-            Cancel
-          </button>
-          <button className="primary" onClick={save} disabled={createCheckpoint.isPending || !name.trim()}>
-            {createCheckpoint.isPending ? "Saving…" : "Save checkpoint"}
-          </button>
+          {job?.status === "queued" || job?.status === "running" ? (
+            <button className="danger" onClick={() => cancelJob.mutate(job.id)} disabled={cancelJob.isPending}>Cancel job</button>
+          ) : (
+            <button className="ghost" onClick={onClose}>{job ? "Close" : "Cancel"}</button>
+          )}
+          {!job && (
+            <button className="primary" onClick={() => void save()} disabled={createCheckpoint.isPending || !name.trim()}>
+              {createCheckpoint.isPending ? "Queueing…" : "Save checkpoint"}
+            </button>
+          )}
         </div>
       </div>
     </div>
@@ -202,7 +234,7 @@ export function ProjectStatePanel({ state }: { state: ProjectState }) {
         )}
         <div className="row">
           {project.status !== "working" && (
-            <button onClick={markWorking} disabled={updateProject.isPending || !canMarkWorking} title={canMarkWorking ? undefined : "Finish or cancel the running test first."}>
+            <button onClick={() => void markWorking()} disabled={updateProject.isPending || !canMarkWorking} title={canMarkWorking ? undefined : "Finish or cancel the running test first."}>
               Mark as working
             </button>
           )}

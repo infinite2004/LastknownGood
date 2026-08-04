@@ -1,7 +1,8 @@
 import { useState } from "react";
 import type { Experiment, HypothesisEffect } from "@shared/api";
 import { useCancelExperiment, useCompleteExperiment, useStartExperiment } from "../../api/hooks";
-import { RiskBadge, describeError } from "../common";
+import { RiskBadge } from "../common";
+import { describeError } from "../format";
 import { useUiStore } from "../../stores/ui";
 
 export function StartTestDialog({
@@ -69,7 +70,7 @@ export function StartTestDialog({
           </button>
           <button
             className="primary"
-            onClick={start}
+            onClick={() => void start()}
             disabled={startExperiment.isPending || (needsConfirmation && !confirmed)}
           >
             {startExperiment.isPending ? "Starting…" : "Start test"}
@@ -182,13 +183,13 @@ export function CompleteTestDialog({
         </div>
 
         <div className="dialog-actions">
-          <button className="danger" onClick={cancel} disabled={cancelExperiment.isPending}>
+          <button className="danger" onClick={() => void cancel()} disabled={cancelExperiment.isPending}>
             Cancel test
           </button>
           <button className="ghost" onClick={onClose}>
             Close
           </button>
-          <button className="primary" onClick={complete} disabled={completeExperiment.isPending || !outcome.trim()}>
+          <button className="primary" onClick={() => void complete()} disabled={completeExperiment.isPending || !outcome.trim()}>
             {completeExperiment.isPending ? "Recording…" : "Record result"}
           </button>
         </div>

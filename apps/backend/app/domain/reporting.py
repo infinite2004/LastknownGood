@@ -3,6 +3,7 @@
 Pure functions that turn an assembled export payload (plain dicts gathered by
 the report service) into Markdown and JSON documents.
 """
+
 from __future__ import annotations
 
 import json
@@ -30,7 +31,9 @@ def build_markdown_report(payload: dict[str, Any]) -> str:
 
     lines += _section("Hardware Configuration")
     board = payload.get("board") or {}
-    lines.append(f"- **Board:** {board.get('name', 'Not set')} ({board.get('architecture', '—')}, {board.get('voltage_level', '—')}V logic)")
+    lines.append(
+        f"- **Board:** {board.get('name', 'Not set')} ({board.get('architecture', '—')}, {board.get('voltage_level', '—')}V logic)"
+    )
     lines.append(f"- **Power source:** {project.get('power_source') or 'Not set'}")
     lines.append(f"- **Serial:** {project.get('active_serial_port') or '—'} @ {project.get('baud_rate') or '—'} baud")
     lines.append(f"- **Firmware path:** `{project.get('firmware_path') or 'Not set'}`")
@@ -38,14 +41,16 @@ def build_markdown_report(payload: dict[str, Any]) -> str:
     if components:
         lines += ["", "### Components", "", "| Type | Model | Qty | Voltage |", "|---|---|---|---|"]
         lines += [
-            f"| {c.get('type','')} | {c.get('manufacturer','')} {c.get('model','')} | {c.get('quantity',1)} | {c.get('voltage') or '—'} |"
+            f"| {c.get('type', '')} | {c.get('manufacturer', '')} {c.get('model', '')} "
+            f"| {c.get('quantity', 1)} | {c.get('voltage') or '—'} |"
             for c in components
         ]
     pins = payload.get("pins", [])
     if pins:
         lines += ["", "### Pin assignments", "", "| Signal | Board pin | Direction | Verified |", "|---|---|---|---|"]
         lines += [
-            f"| {p.get('signal_name','')} | {p.get('board_pin','')} | {p.get('direction') or '—'} | {'yes' if p.get('verified') else 'no'} |"
+            f"| {p.get('signal_name', '')} | {p.get('board_pin', '')} "
+            f"| {p.get('direction') or '—'} | {'yes' if p.get('verified') else 'no'} |"
             for p in pins
         ]
 
@@ -53,14 +58,14 @@ def build_markdown_report(payload: dict[str, Any]) -> str:
     observations = payload.get("observations", [])
     if observations:
         for obs in observations:
-            lines.append(f"- `{obs.get('created_at','')}` **{obs.get('type','note')}** — {obs.get('content','')}")
+            lines.append(f"- `{obs.get('created_at', '')}` **{obs.get('type', 'note')}** — {obs.get('content', '')}")
     else:
         lines.append("_No observations recorded._")
 
     lines += _section("Evidence")
     evidence = payload.get("evidence", [])
     if evidence:
-        lines += [f"- **{e.get('type','')}** — {e.get('title','')} (`{e.get('file_path') or 'inline'}`)" for e in evidence]
+        lines += [f"- **{e.get('type', '')}** — {e.get('title', '')} (`{e.get('file_path') or 'inline'}`)" for e in evidence]
     else:
         lines.append("_No evidence attached._")
 
@@ -69,10 +74,16 @@ def build_markdown_report(payload: dict[str, Any]) -> str:
     if not diagnoses:
         lines.append("_No diagnoses requested._")
     for diagnosis in diagnoses:
-        lines += [f"### {diagnosis.get('created_at','')} — {diagnosis.get('model_provider','')} / {diagnosis.get('model_name','')}", "", diagnosis.get("summary", ""), ""]
+        lines += [
+            f"### {diagnosis.get('created_at', '')} — {diagnosis.get('model_provider', '')} / {diagnosis.get('model_name', '')}",
+            "",
+            diagnosis.get("summary", ""),
+            "",
+        ]
         for hypothesis in diagnosis.get("hypotheses", []):
             lines.append(
-                f"{hypothesis.get('rank', '?')}. **{hypothesis.get('cause','')}** — confidence {float(hypothesis.get('confidence', 0)):.0%}, status `{hypothesis.get('status','')}`"
+                f"{hypothesis.get('rank', '?')}. **{hypothesis.get('cause', '')}** — "
+                f"confidence {float(hypothesis.get('confidence', 0)):.0%}, status `{hypothesis.get('status', '')}`"
             )
             for item in hypothesis.get("supporting_evidence", []):
                 lines.append(f"    - supports: {item}")
@@ -85,7 +96,7 @@ def build_markdown_report(payload: dict[str, Any]) -> str:
         lines.append("_No experiments run._")
     for experiment in experiments:
         lines += [
-            f"### {experiment.get('title','')}  `{experiment.get('status','')}` — risk: {experiment.get('risk_level','')}",
+            f"### {experiment.get('title', '')}  `{experiment.get('status', '')}` — risk: {experiment.get('risk_level', '')}",
             "",
         ]
         for step_number, step in enumerate(experiment.get("instructions", []), start=1):
@@ -94,8 +105,8 @@ def build_markdown_report(payload: dict[str, Any]) -> str:
         if result:
             lines += [
                 "",
-                f"**Result:** {result.get('outcome','')}",
-                f"**Effect on hypothesis:** `{result.get('hypothesis_effect','')}`",
+                f"**Result:** {result.get('outcome', '')}",
+                f"**Effect on hypothesis:** `{result.get('hypothesis_effect', '')}`",
             ]
             if result.get("notes"):
                 lines.append(f"**Notes:** {result['notes']}")
@@ -109,9 +120,9 @@ def build_markdown_report(payload: dict[str, Any]) -> str:
     checkpoint = payload.get("checkpoint")
     if checkpoint:
         lines += [
-            f"- **Name:** {checkpoint.get('name','')}",
-            f"- **Created:** {checkpoint.get('created_at','')}",
-            f"- **Firmware hash:** `{checkpoint.get('firmware_hash','')}`",
+            f"- **Name:** {checkpoint.get('name', '')}",
+            f"- **Created:** {checkpoint.get('created_at', '')}",
+            f"- **Firmware hash:** `{checkpoint.get('firmware_hash', '')}`",
             f"- **Git commit:** `{checkpoint.get('git_commit') or '—'}`",
         ]
     else:
@@ -128,6 +139,6 @@ def build_markdown_report(payload: dict[str, Any]) -> str:
 
     lines += _section("Timeline")
     for event in payload.get("timeline", []):
-        lines.append(f"- `{event.get('created_at','')}` **{event.get('event_type','')}** — {event.get('title','')}")
+        lines.append(f"- `{event.get('created_at', '')}` **{event.get('event_type', '')}** — {event.get('title', '')}")
 
     return "\n".join(lines).rstrip() + "\n"

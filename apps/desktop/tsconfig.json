@@ -14,7 +14,7 @@
     "isolatedModules": true,
     "resolveJsonModule": true,
     "noEmit": true,
-    "types": ["vitest/globals", "@testing-library/jest-dom"],
+    "types": ["vitest/globals", "@testing-library/jest-dom", "vite/client"],
     "paths": { "@shared/*": ["../../packages/shared-types/src/*"] }
   },
   "include": ["src", "../../packages/shared-types/src"]

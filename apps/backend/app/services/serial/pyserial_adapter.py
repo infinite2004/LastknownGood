@@ -1,10 +1,12 @@
 """Real serial adapter backed by pySerial. Reads happen in a worker thread so
 the event loop never blocks on hardware."""
+
 from __future__ import annotations
 
 import asyncio
 import logging
 from collections.abc import AsyncIterator
+from typing import Any
 
 from app.schemas.contracts import SerialPortInfo
 
@@ -17,7 +19,10 @@ class SerialConnectionError(RuntimeError):
 
 class PySerialAdapter:
     def __init__(self) -> None:
-        self._serial = None
+        # pySerial ships no type information, so the handle is Any by necessity.
+        # It must still be declared: inferring it from `= None` would type the
+        # attribute as None and silently reject every real assignment.
+        self._serial: Any | None = None
 
     def list_ports(self) -> list[SerialPortInfo]:
         try:
@@ -43,7 +48,7 @@ class PySerialAdapter:
     async def connect(self, port: str, baud_rate: int) -> None:
         import serial
 
-        def _open():
+        def _open() -> Any:
             return serial.Serial(port=port, baudrate=baud_rate, timeout=1)
 
         try:

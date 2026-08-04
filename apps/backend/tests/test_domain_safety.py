@@ -1,4 +1,5 @@
 """Safety validator tests — deterministic classification and rejection rules."""
+
 from app.domain.safety import RiskLevel, classify_change_category, validate_diagnosis_payload, validate_test
 
 
@@ -97,7 +98,11 @@ def test_caution_with_power_off_requires_confirmation():
     test = _low_test(
         title="Flash the previous firmware version",
         risk="caution",
-        instructions=["Disconnect display power before flashing.", "Flash the firmware from the checkpoint archive.", "Reconnect and reboot."],
+        instructions=[
+            "Disconnect display power before flashing.",
+            "Flash the firmware from the checkpoint archive.",
+            "Reconnect and reboot.",
+        ],
         allowed_changes=["firmware version"],
     )
     verdict = validate_test(test)
@@ -105,7 +110,12 @@ def test_caution_with_power_off_requires_confirmation():
 
 
 def test_caution_keywords_escalate_declared_low():
-    verdict = validate_test(_low_test(instructions=["Disconnect power.", "Switch the power source to the bench supply.", "Reconnect."], allowed_changes=["power source"]))
+    verdict = validate_test(
+        _low_test(
+            instructions=["Disconnect power.", "Switch the power source to the bench supply.", "Reconnect."],
+            allowed_changes=["power source"],
+        )
+    )
     assert verdict.allowed and verdict.risk == RiskLevel.CAUTION
 
 
@@ -136,7 +146,15 @@ def test_payload_validation_rejects_bad_confidence_and_missing_test():
 def test_payload_validation_accepts_spec_example():
     payload = {
         "summary": "The display initializes but does not leave its busy state.",
-        "hypotheses": [{"cause": "BUSY pin mismatch", "confidence": 0.78, "supporting_evidence": [], "contradicting_evidence": [], "status": "unconfirmed"}],
+        "hypotheses": [
+            {
+                "cause": "BUSY pin mismatch",
+                "confidence": 0.78,
+                "supporting_evidence": [],
+                "contradicting_evidence": [],
+                "status": "unconfirmed",
+            }
+        ],
         "next_test": _low_test(),
         "missing_information": [],
         "warnings": [],

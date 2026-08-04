@@ -3,18 +3,22 @@ available, else the LKG_ANTHROPIC_API_KEY / ANTHROPIC_API_KEY environment
 variable. They are never written to the database, settings files, or logs,
 and never returned by any API route.
 """
+
 from __future__ import annotations
 
 import logging
 import os
+from types import ModuleType
 
 logger = logging.getLogger(__name__)
 _SERVICE = "last-known-good"
 
 
-def _keyring():
+def _keyring() -> ModuleType | None:
+    """The `keyring` module, or None when no backend can be imported."""
     try:
-        import keyring  # type: ignore
+        import keyring
+
         return keyring
     except Exception:
         return None
@@ -24,7 +28,7 @@ def get_api_key(provider: str = "anthropic") -> str | None:
     ring = _keyring()
     if ring is not None:
         try:
-            value = ring.get_password(_SERVICE, provider)
+            value: str | None = ring.get_password(_SERVICE, provider)
             if value:
                 return value
         except Exception:
@@ -46,12 +50,18 @@ def set_api_key(provider: str, value: str) -> bool:
 
 
 def delete_api_key(provider: str) -> None:
+    """Remove the stored key. A missing entry is success, not an error.
+
+    The exception is logged without its message: keyring backends have been
+    known to echo the secret value back in error text.
+    """
     ring = _keyring()
-    if ring is not None:
-        try:
-            ring.delete_password(_SERVICE, provider)
-        except Exception:
-            pass
+    if ring is None:
+        return
+    try:
+        ring.delete_password(_SERVICE, provider)
+    except Exception as error:
+        logger.info("No stored %s key to delete (%s).", provider, type(error).__name__)
 
 
 def api_key_status(provider: str = "anthropic") -> dict[str, bool | str]:

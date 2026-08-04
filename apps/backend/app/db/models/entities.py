@@ -1,7 +1,10 @@
 """SQLAlchemy models — one class per spec entity (section 10)."""
+
 from __future__ import annotations
 
-from datetime import datetime, timezone
+import json
+from datetime import UTC, datetime
+from typing import cast
 
 from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -10,7 +13,7 @@ from app.db.base import Base
 
 
 def utcnow() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 class Project(Base):
@@ -112,6 +115,13 @@ class Evidence(Base):
     include_in_ai_context: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     metadata_json: Mapped[str | None] = mapped_column(Text)
+    extracted_text: Mapped[str | None] = mapped_column(Text)
+    extraction_status: Mapped[str] = mapped_column(String(20), default="pending")
+    extraction_metadata_json: Mapped[str | None] = mapped_column(Text)
+
+    @property
+    def extraction_metadata(self) -> dict[str, object]:
+        return cast(dict[str, object], json.loads(self.extraction_metadata_json or "{}"))
 
 
 class SerialSession(Base):
@@ -158,7 +168,9 @@ class Diagnosis(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     status: Mapped[str] = mapped_column(String(20), default="complete")  # complete|rejected|superseded
 
-    hypotheses: Mapped[list[Hypothesis]] = relationship(back_populates="diagnosis", cascade="all, delete-orphan", order_by="Hypothesis.rank")
+    hypotheses: Mapped[list[Hypothesis]] = relationship(
+        back_populates="diagnosis", cascade="all, delete-orphan", order_by="Hypothesis.rank"
+    )
 
 
 class Hypothesis(Base):
@@ -255,3 +267,24 @@ class Report(Base):
     format: Mapped[str] = mapped_column(String(10))  # markdown|json
     file_path: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Job(Base):
+    __tablename__ = "jobs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(40), index=True)
+    project_id: Mapped[int | None] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    status: Mapped[str] = mapped_column(String(20), index=True, default="queued")
+    progress: Mapped[int] = mapped_column(Integer, default=0)
+    payload_json: Mapped[str] = mapped_column(Text, default="{}")
+    result_json: Mapped[str | None] = mapped_column(Text)
+    error_code: Mapped[str | None] = mapped_column(String(60))
+    error_message: Mapped[str | None] = mapped_column(Text)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    max_attempts: Mapped[int] = mapped_column(Integer, default=3)
+    cancel_requested: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)

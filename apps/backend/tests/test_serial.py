@@ -1,4 +1,5 @@
 """Serial adapters, port discovery, sessions, persistence."""
+
 import time
 
 import pytest
@@ -38,8 +39,12 @@ def test_connect_persists_session_and_blocks_duplicates(client, project):
 
 
 def test_websocket_streams_lines(client, project):
+    from app.core.config import get_settings
+
     pid = project["id"]
-    with client.websocket_connect(f"/api/v1/ws/projects/{pid}/serial") as ws:
+    token = get_settings().launch_token
+    assert token is not None
+    with client.websocket_connect(f"/api/v1/ws/projects/{pid}/serial", subprotocols=["lkg-auth", token.get_secret_value()]) as ws:
         client.post(f"/api/v1/projects/{pid}/serial/connect", json={"port": FAKE_PORT, "baud_rate": 115200})
         messages = [ws.receive_json() for _ in range(3)]
     client.post(f"/api/v1/projects/{pid}/serial/disconnect")

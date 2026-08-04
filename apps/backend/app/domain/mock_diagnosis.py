@@ -3,6 +3,7 @@
 Makes the app fully usable without an API key. The built-in Frozen E-Ink
 Display demo produces the exact contract shown in the specification.
 """
+
 from __future__ import annotations
 
 from typing import Any
@@ -21,7 +22,10 @@ def generate_mock_diagnosis(context: dict[str, Any]) -> dict[str, Any]:
         pins = context.get("pin_assignments", {}) or {}
         busy_pin = pins.get("busy", pins.get("BUSY", "the assigned BUSY GPIO"))
         return {
-            "summary": "The display initializes but never leaves its busy state after the first refresh, which points at the BUSY handshake rather than power or initialization.",
+            "summary": (
+                "The display initializes but never leaves its busy state after the first refresh, "
+                "which points at the BUSY handshake rather than power or initialization."
+            ),
             "hypotheses": [
                 {
                     "cause": "BUSY pin mismatch between wiring and firmware",
@@ -61,7 +65,10 @@ def generate_mock_diagnosis(context: dict[str, Any]) -> dict[str, Any]:
                 "risk": "low",
                 "expected_outcomes": [
                     {"outcome": "Display refresh completes", "meaning": "The BUSY pin mismatch was likely the root cause."},
-                    {"outcome": "Display remains frozen with BUSY = HIGH", "meaning": "The BUSY wiring hypothesis is weakened; re-diagnose with this result."},
+                    {
+                        "outcome": "Display remains frozen with BUSY = HIGH",
+                        "meaning": "The BUSY wiring hypothesis is weakened; re-diagnose with this result.",
+                    },
                 ],
                 "requires_confirmation": False,
             },
@@ -79,7 +86,7 @@ def generate_mock_diagnosis(context: dict[str, Any]) -> dict[str, Any]:
             {
                 "cause": f"Most recent change introduced the fault: {first.get('description', 'recent change')}",
                 "confidence": 0.55,
-                "supporting_evidence": [f"'{first.get('description','')}' is the last recorded change before the symptom."],
+                "supporting_evidence": [f"'{first.get('description', '')}' is the last recorded change before the symptom."],
                 "contradicting_evidence": [],
                 "status": "unconfirmed",
             }
@@ -112,7 +119,10 @@ def generate_mock_diagnosis(context: dict[str, Any]) -> dict[str, Any]:
         "hypotheses": hypotheses[:5],
         "next_test": {
             "title": "Power-cycle and capture a fresh serial log",
-            "rationale": "A clean boot log is reversible, changes nothing physical, and either reproduces the symptom with evidence or rules out a transient fault.",
+            "rationale": (
+                "A clean boot log is reversible, changes nothing physical, and either reproduces "
+                "the symptom with evidence or rules out a transient fault."
+            ),
             "instructions": [
                 "Disconnect USB power from the board.",
                 "Wait five seconds, then reconnect USB.",

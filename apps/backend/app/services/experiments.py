@@ -4,10 +4,11 @@ Enforces: one active test per project; a result is required before completion;
 caution tests need explicit acknowledgement; completed/cancelled experiments
 are immutable; before/after state snapshots bracket every run.
 """
+
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import HTTPException
@@ -29,7 +30,7 @@ def _state_snapshot(db: Session, project: Project) -> dict[str, Any]:
     components = db.query(Component).filter(Component.project_id == project.id).all()
     git = get_git_state(project.git_repository_path or project.firmware_path)
     return {
-        "captured_at": datetime.now(timezone.utc).isoformat(),
+        "captured_at": datetime.now(UTC).isoformat(),
         "status": project.status,
         "power_source": project.power_source,
         "serial": {"port": project.active_serial_port, "baud_rate": project.baud_rate},
@@ -44,11 +45,7 @@ def _state_snapshot(db: Session, project: Project) -> dict[str, Any]:
 
 
 def get_active_experiment(db: Session, project_id: int) -> Experiment | None:
-    return (
-        db.query(Experiment)
-        .filter(Experiment.project_id == project_id, Experiment.status.in_(ACTIVE_STATUSES))
-        .first()
-    )
+    return db.query(Experiment).filter(Experiment.project_id == project_id, Experiment.status.in_(ACTIVE_STATUSES)).first()
 
 
 def _get_experiment_or_404(db: Session, experiment_id: int) -> Experiment:
@@ -60,7 +57,9 @@ def _get_experiment_or_404(db: Session, experiment_id: int) -> Experiment:
 
 def _guard_mutable(experiment: Experiment) -> None:
     if experiment.status in ("completed", "cancelled"):
-        raise HTTPException(status_code=409, detail="This test is finished and immutable. Corrections should be recorded as new observations.")
+        raise HTTPException(
+            status_code=409, detail="This test is finished and immutable. Corrections should be recorded as new observations."
+        )
 
 
 def start_experiment(db: Session, experiment_id: int, *, confirm_caution: bool) -> Experiment:
@@ -84,7 +83,7 @@ def start_experiment(db: Session, experiment_id: int, *, confirm_caution: bool) 
     apply_workflow_event(db, project, WorkflowEvent.TEST_STARTED)
     project.status = "testing"
     experiment.before_state_json = json.dumps(_state_snapshot(db, project))
-    experiment.started_at = datetime.now(timezone.utc)
+    experiment.started_at = datetime.now(UTC)
     experiment.status = "running"
     if experiment.requires_confirmation:
         experiment.confirmation_acknowledged_at = experiment.started_at
@@ -93,9 +92,15 @@ def start_experiment(db: Session, experiment_id: int, *, confirm_caution: bool) 
         if hypothesis is not None and hypothesis.status == "unconfirmed":
             hypothesis.status = "testing"
     db.add(experiment)
-    record_event(db, project.id, "test_started", f"Test started: {experiment.title}",
-                 related_entity_type="experiment", related_entity_id=experiment.id,
-                 metadata={"risk": experiment.risk_level, "confirmed": confirm_caution})
+    record_event(
+        db,
+        project.id,
+        "test_started",
+        f"Test started: {experiment.title}",
+        related_entity_type="experiment",
+        related_entity_id=experiment.id,
+        metadata={"risk": experiment.risk_level, "confirmed": confirm_caution},
+    )
     return experiment
 
 
@@ -117,10 +122,17 @@ def complete_experiment(db: Session, experiment_id: int, payload: ExperimentComp
         hypothesis_effect=payload.hypothesis_effect,
     )
     db.add(result)
-    db.add(Observation(project_id=project.id, type="result", content=payload.outcome,
-                       author_type="user", related_experiment_id=experiment.id))
-    record_event(db, project.id, "result_recorded", f"Result recorded: {payload.outcome[:120]}",
-                 related_entity_type="experiment", related_entity_id=experiment.id)
+    db.add(
+        Observation(project_id=project.id, type="result", content=payload.outcome, author_type="user", related_experiment_id=experiment.id)
+    )
+    record_event(
+        db,
+        project.id,
+        "result_recorded",
+        f"Result recorded: {payload.outcome[:120]}",
+        related_entity_type="experiment",
+        related_entity_id=experiment.id,
+    )
 
     if experiment.hypothesis_id:
         hypothesis = db.get(Hypothesis, experiment.hypothesis_id)
@@ -128,26 +140,44 @@ def complete_experiment(db: Session, experiment_id: int, payload: ExperimentComp
             if payload.hypothesis_effect == "supports":
                 hypothesis.status = "confirmed"
                 hypothesis.confidence = min(1.0, round(hypothesis.confidence + 0.15, 2))
-                record_event(db, project.id, "hypothesis_confirmed", f"Hypothesis supported: {hypothesis.cause}",
-                             related_entity_type="hypothesis", related_entity_id=hypothesis.id)
+                record_event(
+                    db,
+                    project.id,
+                    "hypothesis_confirmed",
+                    f"Hypothesis supported: {hypothesis.cause}",
+                    related_entity_type="hypothesis",
+                    related_entity_id=hypothesis.id,
+                )
             elif payload.hypothesis_effect == "contradicts":
                 hypothesis.status = "rejected"
                 hypothesis.confidence = max(0.0, round(hypothesis.confidence - 0.25, 2))
-                record_event(db, project.id, "hypothesis_rejected", f"Hypothesis contradicted: {hypothesis.cause}",
-                             related_entity_type="hypothesis", related_entity_id=hypothesis.id)
+                record_event(
+                    db,
+                    project.id,
+                    "hypothesis_rejected",
+                    f"Hypothesis contradicted: {hypothesis.cause}",
+                    related_entity_type="hypothesis",
+                    related_entity_id=hypothesis.id,
+                )
             else:
                 hypothesis.status = "unconfirmed"
             db.add(hypothesis)
 
     apply_workflow_event(db, project, WorkflowEvent.TEST_COMPLETED)
     experiment.status = "completed"
-    experiment.completed_at = datetime.now(timezone.utc)
+    experiment.completed_at = datetime.now(UTC)
     project.status = "broken" if payload.hypothesis_effect != "supports" else project.status
     if project.status == "testing":
         project.status = "broken"
     db.add(experiment)
-    record_event(db, project.id, "test_completed", f"Test completed: {experiment.title}",
-                 related_entity_type="experiment", related_entity_id=experiment.id)
+    record_event(
+        db,
+        project.id,
+        "test_completed",
+        f"Test completed: {experiment.title}",
+        related_entity_type="experiment",
+        related_entity_id=experiment.id,
+    )
     return experiment
 
 
@@ -165,8 +195,15 @@ def cancel_experiment(db: Session, experiment_id: int, *, reason: str | None = N
         if project.workflow_state == "test_proposed":
             apply_workflow_event(db, project, WorkflowEvent.TEST_CANCELLED)
     experiment.status = "cancelled"
-    experiment.cancelled_at = datetime.now(timezone.utc)
+    experiment.cancelled_at = datetime.now(UTC)
     db.add(experiment)
-    record_event(db, project.id, "test_cancelled", f"Test cancelled: {experiment.title}",
-                 description=reason, related_entity_type="experiment", related_entity_id=experiment.id)
+    record_event(
+        db,
+        project.id,
+        "test_cancelled",
+        f"Test cancelled: {experiment.title}",
+        description=reason,
+        related_entity_type="experiment",
+        related_entity_id=experiment.id,
+    )
     return experiment
