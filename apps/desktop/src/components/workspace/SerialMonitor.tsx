@@ -47,7 +47,8 @@ export function SerialMonitor({ state }: { state: ProjectState }) {
   const [baud, setBaud] = useState(state.project.baud_rate ?? state.project.board_profile?.default_baud_rate ?? 115200);
   const [showTimestamps, setShowTimestamps] = useState(true);
 
-  const { lines, setLines, connected, droppedPausedLines } = useSerialStream(projectId, paused);
+  const { lines, setLines, connected: streamConnected, droppedPausedLines } = useSerialStream(projectId, paused);
+  const connected = connectionState?.state === "connected" || streamConnected;
   const outputRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -174,7 +175,7 @@ export function SerialMonitor({ state }: { state: ProjectState }) {
             {connected
               ? paused
                 ? "Paused — incoming lines are buffered."
-                : "Waiting for output…"
+                : "Waiting for output… The ESP32 is restarted on connect; verify the selected port and baud rate if this remains empty."
               : "Connect to a port to stream output. Everything is logged to the project."}
           </p>
         )}

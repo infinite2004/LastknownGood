@@ -18,12 +18,14 @@ from app.core.config import get_settings
 from app.db.models.entities import Diagnosis, Experiment, Hypothesis, Observation, Project
 from app.domain.safety import validate_test
 from app.domain.workflow import WorkflowEvent
+from app.prompts.diagnosis_v1 import PROMPT_VERSION
 from app.schemas.contracts import (
     DiagnosisContextPreview,
     DiagnosisContextPreviewRequest,
     DiagnosisOut,
     DiagnosisRequest,
     DiagnosisResponse,
+    DiagnosticContext,
     ExperimentOut,
     HypothesisOut,
     HypothesisStatus,
@@ -31,7 +33,9 @@ from app.schemas.contracts import (
 )
 from app.services.diagnosis.anthropic_provider import AnthropicDiagnosisProvider
 from app.services.diagnosis.context_builder import build_context_preview
+from app.services.diagnosis.gemini_provider import GeminiDiagnosisProvider
 from app.services.diagnosis.mock_provider import MockDiagnosisProvider
+from app.services.diagnosis.openai_provider import OpenAIDiagnosisProvider
 from app.services.diagnosis.provider import DiagnosisProvider, DiagnosisProviderError
 from app.services.projects import apply_workflow_event
 from app.services.timeline import record_event
@@ -50,6 +54,10 @@ def get_provider() -> DiagnosisProvider:
     settings = get_settings()
     if settings.ai_provider == "anthropic":
         return AnthropicDiagnosisProvider(settings.ai_model)
+    if settings.ai_provider == "openai":
+        return OpenAIDiagnosisProvider(settings.openai_model)
+    if settings.ai_provider == "gemini":
+        return GeminiDiagnosisProvider(settings.gemini_model)
     return MockDiagnosisProvider()
 
 
@@ -61,6 +69,29 @@ def _latest_symptom(db: Session, project_id: int, observation_id: int | None) ->
     if symptom is None:
         raise HTTPException(status_code=409, detail="Record a symptom before requesting a diagnosis.")
     return symptom
+
+
+def _validate_visual_inspection(response: DiagnosisResponse, context: DiagnosticContext, provider_name: str) -> None:
+    if provider_name == "mock":
+        return
+    attachments = context.image_attachments
+    attached_ids = {image.evidence_id for image in attachments}
+    inspected_ids = set(response.visual_inspection.image_evidence_ids)
+    if inspected_ids != attached_ids:
+        raise DiagnosisProviderError(
+            "The AI response did not identify the exact circuit images it inspected.",
+            code="invalid_visual_inspection",
+        )
+    if attached_ids and response.visual_inspection.quality == "not_analyzed":
+        raise DiagnosisProviderError(
+            "The AI response skipped the required circuit-photo inspection.",
+            code="invalid_visual_inspection",
+        )
+    if response.visual_inspection.quality == "unusable" and not response.visual_inspection.retake_guidance:
+        raise DiagnosisProviderError(
+            "The AI marked the circuit photo unusable without explaining how to retake it.",
+            code="invalid_visual_inspection",
+        )
 
 
 def preview_diagnosis(
@@ -101,6 +132,7 @@ async def run_diagnosis(db: Session, project: Project, request: DiagnosisRequest
 
     try:
         response: DiagnosisResponse = await provider.diagnose(context)
+        _validate_visual_inspection(response, context, provider.name)
     except DiagnosisProviderError as error:
         record_event(db, project.id, "diagnosis_failed", "Diagnosis failed", description=str(error))
         raise HTTPException(
@@ -128,9 +160,10 @@ async def run_diagnosis(db: Session, project: Project, request: DiagnosisRequest
         symptom_observation_id=symptom.id,
         model_provider=provider.name,
         model_name=provider.model,
-        prompt_version="v1",
+        prompt_version=PROMPT_VERSION,
         input_context_json=context.model_dump_json(),
         summary=response.summary,
+        visual_inspection_json=response.visual_inspection.model_dump_json(),
         missing_information_json=json.dumps(response.missing_information),
         warnings_json=json.dumps(response.warnings),
     )
@@ -206,6 +239,7 @@ def serialize_diagnosis(diagnosis: Diagnosis, *, proposed_experiment_id: int | N
             )
             for h in diagnosis.hypotheses
         ],
+        visual_inspection=json.loads(diagnosis.visual_inspection_json or "{}"),
         missing_information=json.loads(diagnosis.missing_information_json or "[]"),
         warnings=json.loads(diagnosis.warnings_json or "[]"),
         input_context=json.loads(diagnosis.input_context_json) if include_context else None,

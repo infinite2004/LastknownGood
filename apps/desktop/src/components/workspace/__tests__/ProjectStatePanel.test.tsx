@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ReactElement } from "react";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ProjectState } from "@shared/api";
@@ -89,5 +89,16 @@ describe("ProjectStatePanel", () => {
   it("offers symptom reporting", () => {
     wrap(<ProjectStatePanel state={makeState()} />);
     expect(screen.getByRole("button", { name: /Report a symptom/i })).toBeInTheDocument();
+  });
+
+  it("offers circuit photo capture inside symptom reporting", () => {
+    wrap(<ProjectStatePanel state={makeState()} />);
+    fireEvent.click(screen.getByRole("button", { name: /Report a symptom/i }));
+    const photo = screen.getByLabelText("Circuit photo (optional)");
+    expect(photo).toHaveAttribute("type", "file");
+    expect(photo).toHaveAttribute("accept", "image/jpeg,image/png,image/gif");
+    expect(screen.getByRole("button", { name: "Use camera" })).toBeInTheDocument();
+    expect(screen.getByText(/full board, power rails, and wire endpoints/i)).toBeInTheDocument();
+    expect(screen.getByText(/Nothing is sent to a cloud AI until/i)).toBeInTheDocument();
   });
 });

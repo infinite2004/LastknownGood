@@ -78,7 +78,7 @@ export interface ComponentUpdate {
 }
 
 export interface DiagnosisContextPreview {
-  mode: "offline_demo" | "anthropic_cloud";
+  mode: "offline_demo" | "anthropic_cloud" | "openai_cloud" | "gemini_cloud";
   provider: string;
   model: string;
   transmission_required: boolean;
@@ -87,6 +87,8 @@ export interface DiagnosisContextPreview {
   excluded_evidence: Array<EvidencePreviewItem>;
   include_serial: boolean;
   serial_line_count: number;
+  image_count?: number;
+  image_bytes?: number;
   redactions_applied: number;
   estimated_characters: number;
   estimated_tokens: number;
@@ -102,7 +104,7 @@ export interface DiagnosisContextPreviewRequest {
 }
 
 export interface DiagnosisModeUpdate {
-  mode: "offline_demo" | "anthropic_cloud";
+  mode: "offline_demo" | "anthropic_cloud" | "openai_cloud" | "gemini_cloud";
 }
 
 export interface DiagnosisOut {
@@ -115,6 +117,7 @@ export interface DiagnosisOut {
   status: string;
   created_at: string;
   hypotheses?: Array<HypothesisOut>;
+  visual_inspection?: VisualInspection;
   missing_information?: Array<string>;
   warnings?: Array<string>;
   input_context?: Record<string, unknown> | null;
@@ -425,4 +428,24 @@ export interface ValidationError {
   type: string;
   input?: unknown;
   ctx?: {  };
+}
+
+export interface VisualInspection {
+  image_evidence_ids?: Array<number>;
+  quality?: "usable" | "limited" | "unusable" | "not_analyzed";
+  board_detected?: boolean;
+  board_name?: string | null;
+  board_confidence?: number;
+  peripherals?: Array<VisualPeripheral>;
+  observed_connections?: Array<string>;
+  uncertainties?: Array<string>;
+  retake_guidance?: Array<string>;
+}
+
+export interface VisualPeripheral {
+  name: string;
+  model_candidate?: string | null;
+  connection?: string | null;
+  confidence: number;
+  visible_evidence?: Array<string>;
 }

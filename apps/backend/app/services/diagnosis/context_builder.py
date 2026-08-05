@@ -13,10 +13,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+from pathlib import Path
+from typing import Literal, cast
 
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.paths import project_dir
 from app.db.models.entities import (
     Checkpoint,
     Component,
@@ -29,9 +32,12 @@ from app.db.models.entities import (
     SerialSession,
     TimelineEvent,
 )
-from app.domain.redaction import redact_lines, redact_secrets
-from app.schemas.contracts import DiagnosisContextPreview, DiagnosticContext, EvidencePreviewItem
+from app.domain.redaction import is_within_directory, redact_lines, redact_secrets
+from app.schemas.contracts import DiagnosisContextPreview, DiagnosticContext, DiagnosticImage, EvidencePreviewItem
 from app.services.firmware.git_tracker import get_git_state
+from app.services.preferences import diagnosis_mode
+
+MAX_DIAGNOSTIC_IMAGES = 4
 
 
 def _recent_serial_excerpt(db: Session, project_id: int, limit: int) -> list[str]:
@@ -87,6 +93,8 @@ def build_context(
         evidence_query = evidence_query.filter(Evidence.id.in_(set(included_evidence_ids)))
     evidence_rows = evidence_query.order_by(Evidence.created_at.desc()).limit(20).all()
     evidence_summary = []
+    image_attachments: list[DiagnosticImage] = []
+    image_bytes = 0
     for row in evidence_rows:
         title, hits = redact_secrets(row.title)
         redaction_count += hits
@@ -95,6 +103,38 @@ def build_context(
             content, hits = redact_secrets(content)
             redaction_count += hits
         metadata = row.extraction_metadata
+        image_attached = False
+        image_reason: str | None = None
+        if row.mime_type in {"image/jpeg", "image/png", "image/gif"} and row.file_path and row.checksum:
+            path = Path(row.file_path)
+            evidence_dir = project_dir(project.id, "evidence")
+            if not is_within_directory(str(evidence_dir), str(path)):
+                image_reason = "The local image path failed the project-boundary check."
+            else:
+                try:
+                    data = path.read_bytes()
+                except OSError:
+                    image_reason = "The local image file could not be read."
+                else:
+                    checksum = hashlib.sha256(data).hexdigest()
+                    if checksum != row.checksum:
+                        image_reason = "The local image changed after upload and was not attached."
+                    elif len(image_attachments) >= MAX_DIAGNOSTIC_IMAGES:
+                        image_reason = f"Excluded by the {MAX_DIAGNOSTIC_IMAGES}-image diagnosis limit."
+                    elif image_bytes + len(data) > settings.max_evidence_bytes:
+                        image_reason = "Excluded by the combined diagnosis image-size limit."
+                    else:
+                        image_attachments.append(
+                            DiagnosticImage(
+                                evidence_id=row.id,
+                                title=title,
+                                mime_type=cast(Literal["image/jpeg", "image/png", "image/gif"], row.mime_type),
+                                checksum=checksum,
+                                data=data,
+                            )
+                        )
+                        image_bytes += len(data)
+                        image_attached = True
         evidence_summary.append(
             {
                 "id": row.id,
@@ -104,6 +144,10 @@ def build_context(
                 "extraction_status": row.extraction_status,
                 "truncated": bool(metadata.get("truncated", False)),
                 "content": content,
+                "image_attached": image_attached,
+                "image_bytes": len(data) if image_attached else 0,
+                "image_checksum": row.checksum if image_attached else None,
+                "image_reason": image_reason,
             }
         )
 
@@ -140,7 +184,7 @@ def build_context(
         change["description"], hits = redact_secrets(change["description"])
         redaction_count += hits
 
-    return DiagnosticContext(
+    context = DiagnosticContext(
         project={
             "name": project.name,
             "status": project.status,
@@ -160,6 +204,8 @@ def build_context(
         last_known_good=last_known_good,
         redactions_applied=redaction_count,
     )
+    context.image_attachments = image_attachments
+    return context
 
 
 def build_context_preview(
@@ -193,7 +239,17 @@ def build_context_preview(
         elif row.id not in context_ids:
             reason = "Excluded by the 20-item outbound evidence limit."
         else:
-            reason = "Only metadata is included; image bytes are not sent." if row.extraction_status == "metadata_only" else None
+            summary = next((item for item in context.evidence_summary if int(item["id"]) == row.id), None)
+            if row.extraction_status == "metadata_only" and summary and summary.get("image_attached"):
+                reason = (
+                    "Image pixels will be sent to the selected AI provider."
+                    if settings.ai_provider != "mock"
+                    else "Saved locally; Offline Demo cannot inspect image pixels."
+                )
+            elif row.extraction_status == "metadata_only":
+                reason = str(summary.get("image_reason") if summary else "Image pixels are not attached.")
+            else:
+                reason = None
         item = EvidencePreviewItem(
             id=row.id,
             title=row.title,
@@ -205,20 +261,34 @@ def build_context_preview(
         )
         (included if item.included else excluded).append(item)
 
+    image_manifest = [
+        {
+            "evidence_id": image.evidence_id,
+            "title": image.title,
+            "mime_type": image.mime_type,
+            "checksum": image.checksum,
+            "bytes": len(image.data),
+        }
+        for image in context.image_attachments
+    ]
     canonical = context.model_dump_json(exclude_none=False)
-    digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    approval_payload = json.dumps({"context": json.loads(canonical), "images": image_manifest}, sort_keys=True, separators=(",", ":"))
+    digest = hashlib.sha256(approval_payload.encode("utf-8")).hexdigest()
     characters = len(canonical)
-    cloud = settings.ai_provider == "anthropic"
+    cloud = settings.ai_provider != "mock"
+    mode = diagnosis_mode(settings)
     return DiagnosisContextPreview(
-        mode="anthropic_cloud" if cloud else "offline_demo",
-        provider="anthropic" if cloud else "mock",
-        model=settings.ai_model if cloud else "mock-diagnosis-1",
+        mode=mode,
+        provider=settings.ai_provider,
+        model=settings.active_ai_model,
         transmission_required=cloud,
         context=context,
         included_evidence=included,
         excluded_evidence=excluded,
         include_serial=include_serial,
         serial_line_count=len(context.serial_excerpt),
+        image_count=len(context.image_attachments),
+        image_bytes=sum(len(image.data) for image in context.image_attachments),
         redactions_applied=context.redactions_applied,
         estimated_characters=characters,
         estimated_tokens=(characters + 3) // 4,

@@ -5,6 +5,7 @@ import time
 import pytest
 
 from app.services.serial.fake_adapter import BOOT_SCRIPT, FAKE_PORT, FakeSerialAdapter
+from app.services.serial.pyserial_adapter import PySerialAdapter
 
 
 @pytest.mark.asyncio
@@ -17,6 +18,47 @@ async def test_fake_adapter_emits_boot_script():
         if len(lines) == len(BOOT_SCRIPT):
             await adapter.disconnect()
     assert lines == list(BOOT_SCRIPT)
+
+
+@pytest.mark.asyncio
+async def test_real_adapter_releases_control_lines_and_resets_esp32(monkeypatch):
+    events: list[tuple[str, object]] = []
+
+    class Handle:
+        port = None
+        dtr = True
+        rts = True
+
+        def __setattr__(self, name, value):
+            object.__setattr__(self, name, value)
+            if name in {"port", "dtr", "rts"}:
+                events.append((name, value))
+
+        def open(self):
+            events.append(("open", self.port))
+
+        def reset_input_buffer(self):
+            events.append(("reset_input_buffer", True))
+
+        def close(self):
+            return None
+
+    monkeypatch.setattr("serial.Serial", lambda **kwargs: Handle())
+    monkeypatch.setattr(time, "sleep", lambda _: None)
+
+    adapter = PySerialAdapter()
+    await adapter.connect("/dev/cu.esp32", 115200)
+
+    open_index = events.index(("open", "/dev/cu.esp32"))
+    assert ("dtr", False) in events[:open_index]
+    assert ("rts", False) in events[:open_index]
+    assert events[open_index + 1 :] == [
+        ("reset_input_buffer", True),
+        ("dtr", False),
+        ("rts", True),
+        ("rts", False),
+    ]
+    await adapter.disconnect()
 
 
 def test_port_discovery_includes_fake_port(client):
@@ -50,3 +92,22 @@ def test_websocket_streams_lines(client, project):
     client.post(f"/api/v1/projects/{pid}/serial/disconnect")
     contents = [m.get("content") for m in messages if m["type"] == "serial_line"]
     assert "Boot OK" in contents or any(m["type"] == "serial_status" for m in messages)
+
+
+def test_websocket_replays_current_connected_status(client, project):
+    from app.core.config import get_settings
+
+    pid = project["id"]
+    connected = client.post(f"/api/v1/projects/{pid}/serial/connect", json={"port": FAKE_PORT, "baud_rate": 115200})
+    assert connected.status_code == 200, connected.text
+    token = get_settings().launch_token
+    assert token is not None
+    with client.websocket_connect(
+        f"/api/v1/ws/projects/{pid}/serial",
+        subprotocols=["lkg-auth", token.get_secret_value()],
+    ) as ws:
+        status = ws.receive_json()
+    client.post(f"/api/v1/projects/{pid}/serial/disconnect")
+    assert status["type"] == "serial_status"
+    assert status["state"] == "connected"
+    assert status["connected"] is True

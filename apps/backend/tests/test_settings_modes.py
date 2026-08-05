@@ -4,8 +4,9 @@ import json
 import stat
 from typing import Any
 
+from app.core import secrets
 from app.core.config import Settings, get_settings
-from app.services.diagnosis import anthropic_provider
+from app.services.diagnosis import anthropic_provider, gemini_provider, openai_provider
 from app.services.preferences import load_preferences, set_diagnosis_mode
 
 
@@ -57,3 +58,37 @@ def test_persisted_mode_loads_on_next_launch(tmp_path: Any, monkeypatch: Any) ->
     overridden = Settings(data_dir=tmp_path, seed_demo_project=False)
     load_preferences(overridden)
     assert overridden.ai_provider == "mock"
+
+
+def test_openai_and_gemini_modes_are_selectable(client: Any) -> None:
+    for mode, provider, model in (
+        ("openai_cloud", "openai", "gpt-5.6-sol"),
+        ("gemini_cloud", "gemini", "gemini-3.6-flash"),
+    ):
+        response = client.put("/api/v1/settings/ai/mode", json={"mode": mode})
+        assert response.status_code == 204
+        current = client.get("/api/v1/settings/ai").json()
+        assert current["mode"] == mode
+        assert current["provider"] == provider
+        assert current["model"] == model
+
+
+def test_cloud_provider_health_reports_each_missing_key(client: Any, monkeypatch: Any) -> None:
+    monkeypatch.setattr(openai_provider, "get_api_key", lambda provider: None)
+    monkeypatch.setattr(gemini_provider, "get_api_key", lambda provider: None)
+    for mode in ("openai_cloud", "gemini_cloud"):
+        client.put("/api/v1/settings/ai/mode", json={"mode": mode})
+        health = client.post("/api/v1/settings/ai/health").json()
+        assert health["status"] == "unavailable"
+        assert health["code"] == "api_key_missing"
+
+
+def test_provider_keys_use_separate_environment_variables(monkeypatch: Any) -> None:
+    monkeypatch.setattr(secrets, "_keyring", lambda: None)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "anthropic-key")
+    monkeypatch.setenv("OPENAI_API_KEY", "openai-key")
+    monkeypatch.setenv("GEMINI_API_KEY", "gemini-key")
+    assert secrets.get_api_key("anthropic") == "anthropic-key"
+    assert secrets.get_api_key("openai") == "openai-key"
+    assert secrets.get_api_key("gemini") == "gemini-key"
+    assert secrets.api_key_status("openai")["source"] == "env"

@@ -6,10 +6,13 @@ race migrations, watcher restoration, or duplicate-instance detection.
 
 from __future__ import annotations
 
+import asyncio
 import logging
+import os
+import signal
 import sys
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -34,14 +37,62 @@ from app.services.jobs import shutdown_job_manager, start_job_manager
 logger = logging.getLogger(__name__)
 
 
+def _process_is_alive(pid: int) -> bool:
+    """Return whether a desktop owner/supervisor process still exists."""
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+async def _monitor_desktop_processes(
+    owner_pids: set[int],
+    poll_seconds: float = 1.0,
+    termination_grace_seconds: float = 2.0,
+) -> None:
+    """Stop the backend if either its bootloader or desktop owner exits.
+
+    PyInstaller's one-file launcher creates a supervising process. Killing only
+    that process used to leave the extracted Python child alive with the data
+    directory locked, so the next desktop launch could never finish startup.
+    """
+    while True:
+        await asyncio.sleep(poll_seconds)
+        missing = next((pid for pid in owner_pids if not _process_is_alive(pid)), None)
+        if missing is not None:
+            logger.warning("Desktop owner process %s exited; stopping the local backend.", missing)
+            os.kill(os.getpid(), signal.SIGTERM)
+            # Uvicorn normally cancels this task during graceful shutdown. If a
+            # frozen runtime fails to process SIGTERM, do not leave an orphan
+            # holding SQLite files and the single-instance lock indefinitely.
+            await asyncio.sleep(termination_grace_seconds)
+            logger.error("Graceful backend shutdown timed out; forcing process exit.")
+            os._exit(0)
+            return
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     context: ApplicationContext = bootstrap_application()
     app.state.application_context = context
     await start_job_manager(context.session_factory, context.settings)
+    owner_monitor: asyncio.Task[None] | None = None
+    if context.settings.parent_pid is not None:
+        owner_pids = {context.settings.parent_pid, os.getppid()}
+        owner_monitor = asyncio.create_task(
+            _monitor_desktop_processes(owner_pids),
+            name="desktop-owner-monitor",
+        )
     try:
         yield
     finally:
+        if owner_monitor is not None:
+            owner_monitor.cancel()
+            with suppress(asyncio.CancelledError):
+                await owner_monitor
         await shutdown_job_manager()
         await shutdown_application(context)
         app.state.launch_authenticator.clear()

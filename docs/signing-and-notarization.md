@@ -8,7 +8,7 @@ The workflow signs the frozen sidecar first with hardened runtime, builds/signs 
 codesign --verify --deep --strict --verbose=2 LastKnownGood.app
 spctl --assess --type execute --verbose=4 LastKnownGood.app
 xcrun stapler validate LastKnownGood.app
-xcrun stapler validate LastKnownGood-v0.1.0-alpha.1-macos-arm64.dmg
+xcrun stapler validate LastKnownGood-v0.1.0-alpha.4-macos-arm64.dmg
 ```
 
 Never print certificates, passwords, signing identities containing secrets, or notarization responses containing credentials. No build is described as signed/notarized until these checks pass on the produced asset.

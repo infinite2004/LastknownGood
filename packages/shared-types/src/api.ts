@@ -88,10 +88,10 @@ export interface EvidencePreviewItem {
 }
 
 export interface DiagnosisContextPreview {
-  mode: "offline_demo" | "anthropic_cloud"; provider: string; model: string;
+  mode: "offline_demo" | "anthropic_cloud" | "openai_cloud" | "gemini_cloud"; provider: string; model: string;
   transmission_required: boolean; context: Record<string, unknown>;
   included_evidence: EvidencePreviewItem[]; excluded_evidence: EvidencePreviewItem[];
-  include_serial: boolean; serial_line_count: number; redactions_applied: number;
+  include_serial: boolean; serial_line_count: number; image_count: number; image_bytes: number; redactions_applied: number;
   estimated_characters: number; estimated_tokens: number;
   context_limit_characters: number; within_context_budget: boolean; preview_digest: string;
 }
@@ -103,10 +103,22 @@ export interface Hypothesis {
   status: HypothesisStatus; supporting_evidence: string[]; contradicting_evidence: string[];
 }
 
+export interface VisualPeripheral {
+  name: string; model_candidate: string | null; connection: string | null;
+  confidence: number; visible_evidence: string[];
+}
+
+export interface VisualInspection {
+  image_evidence_ids: number[]; quality: "usable" | "limited" | "unusable" | "not_analyzed";
+  board_detected: boolean; board_name: string | null; board_confidence: number;
+  peripherals: VisualPeripheral[]; observed_connections: string[];
+  uncertainties: string[]; retake_guidance: string[];
+}
+
 export interface Diagnosis {
   id: number; project_id: number; model_provider: string; model_name: string;
   prompt_version: string; summary: string; status: string; created_at: string;
-  hypotheses: Hypothesis[]; missing_information: string[]; warnings: string[];
+  hypotheses: Hypothesis[]; visual_inspection: VisualInspection; missing_information: string[]; warnings: string[];
   input_context: Record<string, unknown> | null; proposed_experiment_id: number | null;
 }
 

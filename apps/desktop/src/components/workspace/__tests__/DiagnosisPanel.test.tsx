@@ -50,6 +50,17 @@ const diagnosis: Diagnosis = {
       contradicting_evidence: [],
     },
   ],
+  visual_inspection: {
+    image_evidence_ids: [],
+    quality: "not_analyzed",
+    board_detected: false,
+    board_name: null,
+    board_confidence: 0,
+    peripherals: [],
+    observed_connections: [],
+    uncertainties: [],
+    retake_guidance: [],
+  },
   missing_information: ["Photo of the BUSY wire at the display connector"],
   warnings: [],
   input_context: null,
@@ -95,7 +106,7 @@ function makeState(overrides: Partial<ProjectState> = {}): ProjectState {
     last_checkpoint: null,
     git: null,
     serial_connected: false,
-    allowed_workflow_events: [],
+    allowed_workflow_events: ["diagnosis_requested"],
     ...overrides,
   };
 }
@@ -120,6 +131,21 @@ describe("DiagnosisPanel", () => {
   it("shows an empty state before any diagnosis exists", () => {
     wrap(<DiagnosisPanel state={makeState()} />);
     expect(screen.getByText(/No diagnosis yet/i)).toBeInTheDocument();
+  });
+
+  it("requires a new symptom before diagnosing a saved checkpoint", () => {
+    wrap(
+      <DiagnosisPanel
+        state={makeState({
+          project: { ...baseProject, status: "working", workflow_state: "checkpoint_saved" },
+          allowed_workflow_events: ["symptom_recorded", "marked_broken", "marked_working", "checkpoint_saved"],
+        })}
+      />,
+    );
+
+    expect(screen.getByText(/This project is saved as known good/i)).toBeInTheDocument();
+    expect(screen.getByText(/Report a new symptom in Project state/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Review context & diagnose/i })).toBeDisabled();
   });
 
   it("renders ranked hypotheses with confidence and evidence", () => {

@@ -1,11 +1,11 @@
 # Installation
 
 1. Open the repository's [Releases page](https://github.com/infinite2004/LastknownGood/releases/latest).
-2. Download `LastKnownGood-v0.1.0-alpha.1-macos-arm64.dmg` and its `.sha256` file.
+2. Download `LastKnownGood-v0.1.0-alpha.4-macos-arm64.dmg` and its `.sha256` file.
 3. Optionally verify it:
 
    ```bash
-   shasum -a 256 LastKnownGood-v0.1.0-alpha.1-macos-arm64.dmg
+   shasum -a 256 LastKnownGood-v0.1.0-alpha.4-macos-arm64.dmg
    ```
 
 4. Open the DMG and drag LastKnownGood to Applications.

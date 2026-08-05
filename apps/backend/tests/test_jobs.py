@@ -60,6 +60,24 @@ def test_diagnosis_job_completes_and_persists_result(client: Any, project: Any) 
     assert client.get(f"/api/v1/projects/{project_id}/diagnoses").json()
 
 
+def test_saved_checkpoint_requires_a_new_symptom_before_diagnosis(client: Any, project: Any) -> None:
+    project_id = project["id"]
+    _symptom(client, project_id)
+    assert client.patch(f"/api/v1/projects/{project_id}", json={"status": "working"}).status_code == 200
+    checkpoint = client.post(f"/api/v1/projects/{project_id}/checkpoints", json={"name": "Known good"})
+    assert checkpoint.status_code == 201, checkpoint.text
+
+    blocked = client.post(f"/api/v1/projects/{project_id}/diagnosis-jobs", json={})
+    assert blocked.status_code == 409
+    assert "Record a new symptom" in blocked.json()["detail"]
+    assert not client.get(f"/api/v1/projects/{project_id}/jobs").json()
+
+    _symptom(client, project_id)
+    queued = client.post(f"/api/v1/projects/{project_id}/diagnosis-jobs", json={})
+    assert queued.status_code == 202, queued.text
+    assert _wait(client, queued.json()["id"], {"completed"})["status"] == "completed"
+
+
 def test_running_job_can_be_cancelled_and_duplicate_is_bounded(client: Any, project: Any) -> None:
     project_id = project["id"]
     _symptom(client, project_id)

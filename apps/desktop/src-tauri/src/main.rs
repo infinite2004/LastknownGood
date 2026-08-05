@@ -143,6 +143,7 @@ fn start_backend(app: &AppHandle, state: &BackendProcess) -> Result<(), String> 
         .env("LKG_PORT", port.to_string())
         .env("LKG_HOST", "127.0.0.1")
         .env("LKG_DATA_DIR", data_dir.as_os_str())
+        .env("LKG_PARENT_PID", std::process::id().to_string())
         .env("LKG_LAUNCH_TOKEN", token.clone());
     let (mut events, child) = sidecar
         .spawn()
@@ -328,6 +329,7 @@ async fn run_recovery_action(
         .sidecar("lkg-backend")
         .map_err(|error| error.to_string())?
         .env("LKG_DATA_DIR", data_dir.as_os_str())
+        .env("LKG_PARENT_PID", std::process::id().to_string())
         .env("LKG_LAUNCH_TOKEN", token)
         .args(["--recovery-action", action.as_str()]);
     if action == "safe-reset" {

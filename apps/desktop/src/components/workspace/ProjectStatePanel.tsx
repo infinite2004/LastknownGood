@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import type { ProjectState } from "@shared/api";
@@ -9,22 +9,146 @@ import {
   useJob,
   useRetryJob,
   useUpdateProject,
+  useUploadEvidence,
 } from "../../api/hooks";
 import { EmptyState, StatusBadge } from "../common";
 import { describeError, formatTime } from "../format";
 import { useUiStore } from "../../stores/ui";
+import { inspectCircuitPhoto, type CaptureQuality } from "./cameraQuality";
 
 function SymptomForm({ projectId, onDone }: { projectId: number; onDone: () => void }) {
   const [content, setContent] = useState("");
+  const [photoName, setPhotoName] = useState("");
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [cameraError, setCameraError] = useState("");
+  const [photoPreview, setPhotoPreview] = useState("");
+  const [photoQuality, setPhotoQuality] = useState<CaptureQuality | null>(null);
+  const [qualityError, setQualityError] = useState("");
+  const [boardConfirmed, setBoardConfirmed] = useState(false);
+  const photoRef = useRef<HTMLInputElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   const addObservation = useAddObservation(projectId);
+  const uploadEvidence = useUploadEvidence(projectId);
   const pushToast = useUiStore((s) => s.pushToast);
+
+  const stopCamera = () => {
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
+    setCameraOpen(false);
+  };
+
+  useEffect(() => () => {
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+  }, []);
+
+  useEffect(() => {
+    if (!photoFile) {
+      setPhotoPreview("");
+      setPhotoQuality(null);
+      setQualityError("");
+      return;
+    }
+    const objectUrl = URL.createObjectURL(photoFile);
+    let active = true;
+    setPhotoPreview(objectUrl);
+    setPhotoQuality(null);
+    setQualityError("");
+    void inspectCircuitPhoto(photoFile)
+      .then((quality) => {
+        if (active) setPhotoQuality(quality);
+      })
+      .catch((error: unknown) => {
+        if (active) setQualityError(error instanceof Error ? error.message : "The image could not be checked.");
+      });
+    return () => {
+      active = false;
+      URL.revokeObjectURL(objectUrl);
+    };
+  }, [photoFile]);
+
+  useEffect(() => {
+    if (cameraOpen && videoRef.current && streamRef.current) {
+      videoRef.current.srcObject = streamRef.current;
+      void videoRef.current.play();
+    }
+  }, [cameraOpen]);
+
+  const startCamera = async () => {
+    setCameraError("");
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraError("Camera capture is unavailable here. Choose an existing photo instead.");
+      return;
+    }
+    try {
+      streamRef.current = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { ideal: "environment" } },
+      });
+      setCameraOpen(true);
+    } catch (error) {
+      setCameraError(error instanceof Error ? error.message : "Camera access was not granted.");
+    }
+  };
+
+  const capturePhoto = async () => {
+    const video = videoRef.current;
+    if (!video || video.videoWidth === 0 || video.videoHeight === 0) return;
+    const scale = Math.min(1, 2048 / Math.max(video.videoWidth, video.videoHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+    canvas.getContext("2d")?.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
+    if (!blob) {
+      setCameraError("The camera frame could not be captured. Try again or choose a photo.");
+      return;
+    }
+    const file = new File([blob], `circuit-${new Date().toISOString().replaceAll(":", "-")}.jpg`, { type: "image/jpeg" });
+    setPhotoFile(file);
+    setPhotoName(file.name);
+    setBoardConfirmed(false);
+    if (photoRef.current) photoRef.current.value = "";
+    stopCamera();
+  };
 
   const submit = async () => {
     if (!content.trim()) return;
     try {
       await addObservation.mutateAsync({ type: "symptom", content: content.trim() });
-      pushToast("success", "Symptom recorded. Status set to broken.");
+      const photo = photoFile;
+      if (photo) {
+        const form = new FormData();
+        form.append("file", photo);
+        form.append("type", "wiring_photo");
+        form.append("title", `Circuit photo — ${content.trim().slice(0, 80)}`);
+        form.append("background", "false");
+        try {
+          await uploadEvidence.mutateAsync(form);
+        } catch (error) {
+          pushToast("warning", `Symptom saved, but the circuit photo could not be added: ${describeError(error)}`);
+          setContent("");
+          setPhotoName("");
+          setPhotoFile(null);
+          setBoardConfirmed(false);
+          if (photoRef.current) photoRef.current.value = "";
+          onDone();
+          return;
+        }
+      }
+      pushToast(
+        "success",
+        photo
+          ? "Symptom and circuit photo recorded. Review the diagnosis context to ask the AI."
+          : "Symptom recorded. Status set to broken.",
+      );
       setContent("");
+      setPhotoName("");
+      setPhotoFile(null);
+      setBoardConfirmed(false);
+      if (photoRef.current) photoRef.current.value = "";
       onDone();
     } catch (error) {
       pushToast("error", describeError(error));
@@ -41,9 +165,76 @@ function SymptomForm({ projectId, onDone }: { projectId: number; onDone: () => v
         onChange={(e) => setContent(e.target.value)}
         placeholder="Display freezes after first refresh"
       />
+      <div className="field circuit-photo-field">
+        <label htmlFor="circuit-photo">Circuit photo (optional)</label>
+        <input
+          ref={photoRef}
+          id="circuit-photo"
+          type="file"
+          accept="image/jpeg,image/png,image/gif"
+          capture="environment"
+          onChange={(event) => {
+            const file = event.target.files?.[0] ?? null;
+            setPhotoFile(file);
+            setPhotoName(file?.name ?? "");
+            setBoardConfirmed(false);
+          }}
+        />
+        <div className="row">
+          {!cameraOpen ? (
+            <button type="button" className="ghost" onClick={() => void startCamera()}>Use camera</button>
+          ) : (
+            <>
+              <button type="button" className="primary" onClick={() => void capturePhoto()}>Take photo</button>
+              <button type="button" className="ghost" onClick={stopCamera}>Cancel camera</button>
+            </>
+          )}
+          {photoFile && (
+            <button type="button" className="ghost" onClick={() => {
+              setPhotoFile(null);
+              setPhotoName("");
+              setBoardConfirmed(false);
+              if (photoRef.current) photoRef.current.value = "";
+            }}>Remove photo</button>
+          )}
+        </div>
+        {cameraOpen && (
+          <div className="camera-stage">
+            <video ref={videoRef} className="circuit-camera" autoPlay muted playsInline aria-label="Circuit camera preview" />
+            <div className="camera-guide" aria-hidden="true">Place only the complete board and connected peripherals inside this frame</div>
+          </div>
+        )}
+        {cameraError && <p className="small err" role="alert">{cameraError}</p>}
+        {photoPreview && <img className="circuit-photo-preview" src={photoPreview} alt="Circuit photo selected for diagnosis" />}
+        {photoFile && !photoQuality && !qualityError && <p className="small dim">Checking focus, lighting, contrast, and resolution…</p>}
+        {photoQuality && (
+          <div className={`callout ${photoQuality.acceptable ? "info" : "warning"}`} role="status">
+            <strong>{photoQuality.acceptable ? "Image quality passed" : "Retake recommended"}</strong>
+            <p className="small mono">{photoQuality.width}×{photoQuality.height} · focus {photoQuality.edgeScore.toFixed(1)} · contrast {photoQuality.contrast.toFixed(1)}</p>
+            {photoQuality.issues.map((issue) => <p key={issue} className="small">{issue}</p>)}
+          </div>
+        )}
+        {qualityError && <p className="small err" role="alert">{qualityError}</p>}
+        {photoQuality?.acceptable && (
+          <label className="check small">
+            <input type="checkbox" checked={boardConfirmed} onChange={(event) => setBoardConfirmed(event.target.checked)} />
+            I can clearly see the complete development board, its labels, connected peripherals, and both ends of important wires. No face or private background is needed.
+          </label>
+        )}
+        <p className="small dim">
+          {photoName
+            ? `${photoName} will be added as wiring evidence.`
+            : "Take or choose a clear photo showing the full board, power rails, and wire endpoints."}
+          {" "}Nothing is sent to a cloud AI until you review and approve the diagnosis context.
+        </p>
+      </div>
       <div className="row" style={{ marginTop: 6 }}>
-        <button className="primary" onClick={() => void submit()} disabled={addObservation.isPending || !content.trim()}>
-          Record symptom
+        <button
+          className="primary"
+          onClick={() => void submit()}
+          disabled={addObservation.isPending || uploadEvidence.isPending || !content.trim() || Boolean(photoFile && (!photoQuality?.acceptable || !boardConfirmed))}
+        >
+          {addObservation.isPending || uploadEvidence.isPending ? "Saving…" : photoName ? "Record symptom & photo" : "Record symptom"}
         </button>
         <button className="ghost" onClick={onDone}>
           Cancel
