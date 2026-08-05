@@ -160,6 +160,19 @@ def test_circuit_photo_is_disclosed_and_covered_by_approval_digest(client: Any, 
         settings.ai_provider = previous_provider
 
 
+def test_metadata_only_preview_uses_fallback_when_image_reason_is_missing(client: Any, project: Any) -> None:
+    project_id = project["id"]
+    _symptom(client, project_id)
+    png = b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\rIHDR" + (4).to_bytes(4, "big") + (5).to_bytes(4, "big")
+    photo = _upload(client, project_id, "missing.png", png, "image/png").json()
+    with sqlite3.connect(database_path(get_settings())) as connection:
+        connection.execute("UPDATE evidence SET file_path = NULL, checksum = NULL WHERE id = ?", (photo["id"],))
+
+    preview = client.post(f"/api/v1/projects/{project_id}/diagnosis-context-preview", json={}).json()
+    item = next(item for item in preview["included_evidence"] if item["id"] == photo["id"])
+    assert item["reason"] == "Image pixels are not attached."
+
+
 def test_content_extension_mismatch_is_rejected(client: Any, project: Any) -> None:
     response = _upload(client, project["id"], "disguised.txt", b"\x89PNG\r\n\x1a\n" + b"0" * 32, "text/plain")
     assert response.status_code == 422

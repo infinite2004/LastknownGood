@@ -120,7 +120,12 @@ function ContextPreviewDialog({
   const job = jobQuery.data;
   const imageCount = preview.image_count ?? 0;
   const imageBytes = preview.image_bytes ?? 0;
-  const providerLabel = preview.provider.charAt(0).toUpperCase() + preview.provider.slice(1);
+  const providerLabel = {
+    anthropic: "Anthropic",
+    openai: "OpenAI",
+    gemini: "Gemini",
+    mock: "Offline Demo",
+  }[preview.provider] ?? preview.provider;
 
   useEffect(() => {
     if (job?.status !== "completed") return;

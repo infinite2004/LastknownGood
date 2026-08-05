@@ -247,7 +247,7 @@ def build_context_preview(
                     else "Saved locally; Offline Demo cannot inspect image pixels."
                 )
             elif row.extraction_status == "metadata_only":
-                reason = str(summary.get("image_reason") if summary else "Image pixels are not attached.")
+                reason = (summary.get("image_reason") if summary else None) or "Image pixels are not attached."
             else:
                 reason = None
         item = EvidencePreviewItem(

@@ -29,6 +29,7 @@ function SymptomForm({ projectId, onDone }: { projectId: number; onDone: () => v
   const photoRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const mountedRef = useRef(true);
   const addObservation = useAddObservation(projectId);
   const uploadEvidence = useUploadEvidence(projectId);
   const pushToast = useUiStore((s) => s.pushToast);
@@ -40,8 +41,13 @@ function SymptomForm({ projectId, onDone }: { projectId: number; onDone: () => v
     setCameraOpen(false);
   };
 
-  useEffect(() => () => {
-    streamRef.current?.getTracks().forEach((track) => track.stop());
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    };
   }, []);
 
   useEffect(() => {
@@ -83,13 +89,20 @@ function SymptomForm({ projectId, onDone }: { projectId: number; onDone: () => v
       return;
     }
     try {
-      streamRef.current = await navigator.mediaDevices.getUserMedia({
+      const stream = await navigator.mediaDevices.getUserMedia({
         audio: false,
         video: { facingMode: { ideal: "environment" } },
       });
+      if (!mountedRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      streamRef.current = stream;
       setCameraOpen(true);
     } catch (error) {
-      setCameraError(error instanceof Error ? error.message : "Camera access was not granted.");
+      if (mountedRef.current) {
+        setCameraError(error instanceof Error ? error.message : "Camera access was not granted.");
+      }
     }
   };
 

@@ -221,6 +221,33 @@ describe("DiagnosisPanel", () => {
     );
   });
 
+  it("uses the correct OpenAI brand in the cloud preview", async () => {
+    const user = userEvent.setup();
+    previewMock.mockResolvedValue({
+      mode: "openai_cloud",
+      provider: "openai",
+      model: "gpt-5.6-sol",
+      transmission_required: true,
+      context: { symptom: "Display freezes", serial_excerpt: [] },
+      included_evidence: [],
+      excluded_evidence: [],
+      include_serial: false,
+      serial_line_count: 0,
+      redactions_applied: 0,
+      estimated_characters: 40,
+      estimated_tokens: 10,
+      context_limit_characters: 60_000,
+      within_context_budget: true,
+      preview_digest: "b".repeat(64),
+    });
+    wrap(<DiagnosisPanel state={makeState()} />);
+
+    await user.click(screen.getByRole("button", { name: /Review context & diagnose/i }));
+
+    expect(await screen.findByText("OpenAI Cloud Mode")).toBeInTheDocument();
+    expect(screen.queryByText("Openai Cloud Mode")).not.toBeInTheDocument();
+  });
+
   it("labels persisted mock results as simulated offline diagnosis", () => {
     wrap(<DiagnosisPanel state={makeState({ latest_diagnosis: diagnosis })} />);
     expect(screen.getByText(/Simulated offline diagnosis/i)).toBeInTheDocument();
