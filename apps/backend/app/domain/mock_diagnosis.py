@@ -18,9 +18,7 @@ def _busy_pin_scenario(context: dict[str, Any]) -> bool:
 
 def _offline_visual_inspection(context: dict[str, Any]) -> dict[str, Any]:
     image_ids = [
-        int(item["id"])
-        for item in context.get("evidence_summary", [])
-        if item.get("image_attached") and isinstance(item.get("id"), int)
+        int(item["id"]) for item in context.get("evidence_summary", []) if item.get("image_attached") and isinstance(item.get("id"), int)
     ]
     return {
         "image_evidence_ids": image_ids,
