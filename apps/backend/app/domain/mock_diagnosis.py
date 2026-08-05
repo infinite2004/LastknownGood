@@ -16,6 +16,23 @@ def _busy_pin_scenario(context: dict[str, Any]) -> bool:
     return busy_stuck and "busy" in recent
 
 
+def _offline_visual_inspection(context: dict[str, Any]) -> dict[str, Any]:
+    image_ids = [
+        int(item["id"]) for item in context.get("evidence_summary", []) if item.get("image_attached") and isinstance(item.get("id"), int)
+    ]
+    return {
+        "image_evidence_ids": image_ids,
+        "quality": "not_analyzed",
+        "board_detected": False,
+        "board_name": None,
+        "board_confidence": 0.0,
+        "peripherals": [],
+        "observed_connections": [],
+        "uncertainties": ["Offline Demo Mode does not inspect image pixels."] if image_ids else [],
+        "retake_guidance": [],
+    }
+
+
 def generate_mock_diagnosis(context: dict[str, Any]) -> dict[str, Any]:
     """Return a strict diagnosis payload derived only from supplied context."""
     if _busy_pin_scenario(context):
@@ -26,6 +43,7 @@ def generate_mock_diagnosis(context: dict[str, Any]) -> dict[str, Any]:
                 "The display initializes but never leaves its busy state after the first refresh, "
                 "which points at the BUSY handshake rather than power or initialization."
             ),
+            "visual_inspection": _offline_visual_inspection(context),
             "hypotheses": [
                 {
                     "cause": "BUSY pin mismatch between wiring and firmware",
@@ -116,6 +134,7 @@ def generate_mock_diagnosis(context: dict[str, Any]) -> dict[str, Any]:
         missing.append("Pin assignments for the components involved.")
     return {
         "summary": f"The project reports: {symptom}. Evidence is limited, so start by re-verifying the most recently changed variable.",
+        "visual_inspection": _offline_visual_inspection(context),
         "hypotheses": hypotheses[:5],
         "next_test": {
             "title": "Power-cycle and capture a fresh serial log",

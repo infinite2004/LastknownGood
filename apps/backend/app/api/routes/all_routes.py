@@ -34,7 +34,7 @@ from app.db.models.entities import (
 )
 from app.db.session import get_db
 from app.domain.redaction import is_within_directory
-from app.domain.workflow import WorkflowEvent
+from app.domain.workflow import WorkflowEvent, WorkflowState, can
 from app.schemas.contracts import (
     BoardProfileOut,
     CheckpointCompareRequest,
@@ -394,6 +394,8 @@ async def serial_ws(websocket: WebSocket, project_id: int) -> None:
     await websocket.accept(subprotocol=AUTH_PROTOCOL)
     queue = hub.subscribe(project_id)
     try:
+        state = get_serial_manager().status(project_id)
+        await websocket.send_json({"type": "serial_status", "connected": state.state == "connected", **state.model_dump(mode="json")})
         while True:
             message = await queue.get()
             await websocket.send_json(message)
@@ -590,7 +592,13 @@ async def create_diagnosis(
 
 @diagnosis_router.post("/projects/{project_id}/diagnosis-jobs", response_model=JobOut, status_code=202)
 def create_diagnosis_job(project_id: int, payload: DiagnosisRequest | None = Body(default=None), db: Session = Depends(get_db)) -> JobOut:
-    project_service.get_project_or_404(db, project_id)
+    project = project_service.get_project_or_404(db, project_id)
+    if not can(WorkflowState(project.workflow_state), WorkflowEvent.DIAGNOSIS_REQUESTED):
+        if project.workflow_state == WorkflowState.CHECKPOINT_SAVED.value:
+            detail = "This project is saved as known good. Record a new symptom to reopen it before requesting another diagnosis."
+        else:
+            detail = "The project is not ready for diagnosis. Complete or cancel the current workflow step first."
+        raise HTTPException(status_code=409, detail=detail)
     try:
         job = get_job_manager().create(db, "diagnosis", project_id, (payload or DiagnosisRequest()).model_dump())
     except JobQueueError as error:
@@ -840,13 +848,18 @@ def download_diagnostics(filename: str) -> FileResponse:
 @settings_router.get("/ai")
 def ai_settings() -> dict[str, Any]:
     settings = get_settings()
-    key = api_key_status("anthropic")
     mode = diagnosis_mode(settings)
+    provider = settings.ai_provider
+    key = (
+        api_key_status(provider)
+        if provider != "mock"
+        else {"provider": "mock", "configured": False, "keychain_available": False, "source": None}
+    )
     return {
         "mode": mode,
-        "provider": "anthropic" if mode == "anthropic_cloud" else "mock",
-        "model": settings.ai_model if mode == "anthropic_cloud" else "mock-diagnosis-1",
-        "health": "ready" if mode == "offline_demo" or key["configured"] else "configuration_required",
+        "provider": provider,
+        "model": settings.active_ai_model,
+        "health": "ready" if provider == "mock" or key["configured"] else "configuration_required",
         "api_key": key,
     }
 
@@ -865,19 +878,26 @@ async def check_ai_health() -> ProviderHealthOut:
 
 @settings_router.put("/ai/key", status_code=204)
 def store_api_key(payload: dict[str, str] = Body(...)) -> None:
+    provider = payload.get("provider") or get_settings().ai_provider
+    if provider not in {"anthropic", "openai", "gemini"}:
+        raise HTTPException(status_code=422, detail="Select a cloud AI provider before saving an API key.")
     value = payload.get("api_key", "")
     if not value or len(value) < 8:
         raise HTTPException(status_code=422, detail="Provide a non-empty API key.")
-    if not set_api_key("anthropic", value):
+    if not set_api_key(provider, value):
+        variable = {"anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY", "gemini": "GEMINI_API_KEY"}[provider]
         raise HTTPException(
             status_code=501,
             detail=(
                 "No OS keychain is available, and LastKnownGood never stores keys in plaintext. "
-                "Set the ANTHROPIC_API_KEY environment variable instead."
+                f"Set the {variable} environment variable instead."
             ),
         )
 
 
 @settings_router.delete("/ai/key", status_code=204)
 def remove_api_key() -> None:
-    delete_api_key("anthropic")
+    provider = get_settings().ai_provider
+    if provider not in {"anthropic", "openai", "gemini"}:
+        raise HTTPException(status_code=422, detail="Select a cloud AI provider before removing an API key.")
+    delete_api_key(provider)

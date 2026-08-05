@@ -8,7 +8,7 @@ import httpx
 import pytest
 
 from app.domain.mock_diagnosis import generate_mock_diagnosis
-from app.schemas.contracts import DiagnosticContext
+from app.schemas.contracts import DiagnosticContext, DiagnosticImage
 from app.services.diagnosis import anthropic_provider as module
 from app.services.diagnosis.anthropic_provider import AnthropicDiagnosisProvider
 from app.services.diagnosis.provider import DiagnosisProviderError
@@ -75,6 +75,34 @@ async def test_one_contract_repair_attempt() -> None:
     result = await provider.diagnose(_context())
     assert result.summary
     assert calls == 2
+
+
+@pytest.mark.asyncio
+async def test_anthropic_sends_circuit_photo_as_multimodal_input() -> None:
+    valid = generate_mock_diagnosis(_context().model_dump())
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        content = body["messages"][0]["content"]
+        assert content[0]["type"] == "text"
+        assert content[1] == {"type": "text", "text": "Image evidence #9: Breadboard"}
+        assert content[2]["type"] == "image"
+        assert content[2]["source"]["media_type"] == "image/jpeg"
+        assert content[2]["source"]["data"]
+        return _response(valid)
+
+    context = _context()
+    context.image_attachments = [
+        DiagnosticImage(
+            evidence_id=9,
+            title="Breadboard",
+            mime_type="image/jpeg",
+            checksum="b" * 64,
+            data=b"test-jpeg-bytes",
+        )
+    ]
+    result = await AnthropicDiagnosisProvider(transport=httpx.MockTransport(handler)).diagnose(context)
+    assert result.summary
 
 
 @pytest.mark.asyncio

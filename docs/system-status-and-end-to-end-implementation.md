@@ -64,14 +64,16 @@ Default limits include 10 MB per evidence file, 12,000 extracted characters per 
 
 ### Diagnosis and privacy
 
-Two explicit modes exist:
+Four explicit modes exist:
 
 - **Offline Demo Mode — simulated:** deterministic local mock output, no API key, and no cloud transmission.
 - **Anthropic Cloud Mode:** displays provider/model and health, requires an exact context preview, and requires explicit approval for every transmission.
+- **OpenAI (ChatGPT) Cloud Mode:** uses the OpenAI Responses API with strict JSON-schema output after the same exact-context approval.
+- **Google Gemini Cloud Mode:** uses Gemini GenerateContent with JSON-schema output after the same exact-context approval.
 
 The preview shows the exact structured JSON, included and excluded evidence, serial inclusion, redaction count, size estimate, provider budget, and a SHA-256 digest. The backend rebuilds the context before sending and rejects approval if the digest changed. Entire repositories and full unbounded logs are not sent.
 
-The Anthropic adapter implements timeouts, bounded transient/rate-limit retries, cancellation, context budgeting, strict schema validation, one repair attempt, stable errors, and live health checks. Real paid-provider behavior has not been validated in this workspace and must not be inferred from mocked transport tests.
+All three cloud adapters implement timeouts, bounded transient/rate-limit retries, cancellation, context budgeting, strict schema validation, stable errors, and live health checks. Anthropic also performs one bounded contract-repair attempt. Real paid-provider behavior has not been validated in this workspace and must not be inferred from mocked transport tests.
 
 ### Independent safety enforcement
 

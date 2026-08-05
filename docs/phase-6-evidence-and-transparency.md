@@ -28,7 +28,7 @@ Evidence is retained locally until the user removes the evidence or its project.
 
 ## Image handling
 
-The evidence grid fetches local image thumbnails through the authenticated loopback API. A direct unauthenticated URL cannot read them. Images can be included or removed by item in the diagnosis-context chooser, but Phase 6 sends metadata only and clearly says that image bytes are not sent. The app does not claim image-based wire recognition. Provider-specific multimodal transmission is not silently inferred and is outside this phase.
+The evidence grid fetches local image thumbnails through the authenticated loopback API. A direct unauthenticated URL cannot read them. Images can be included or removed by item in the diagnosis-context chooser. Cloud modes attach up to four selected images totaling at most 10 MB as multimodal input; the preview discloses each attachment, the combined byte size, and binds file checksums into the approval digest. Offline Demo retains images locally but clearly states that it does not inspect their pixels.
 
 ## Exact context review
 
@@ -38,7 +38,7 @@ Every diagnosis begins with a server-built preview containing the exact structur
 - remove the serial excerpt;
 - expand the exact JSON context;
 - cancel without creating a diagnosis;
-- explicitly approve an Anthropic request.
+- explicitly approve a cloud request, including the listed image attachments.
 
 Cloud execution requires both approval and a digest matching a newly rebuilt server context. A changed selection or state invalidates the preview instead of sending different content. The persisted diagnosis context is the same canonical object that was previewed. Offline execution requires no key, performs no transmission, and is labeled “Offline Demo Mode — simulated” in both the preview and result.
 

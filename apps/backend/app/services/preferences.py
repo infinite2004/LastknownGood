@@ -10,7 +10,15 @@ from typing import Literal
 
 from app.core.config import Settings
 
-DiagnosisMode = Literal["offline_demo", "anthropic_cloud"]
+DiagnosisMode = Literal["offline_demo", "anthropic_cloud", "openai_cloud", "gemini_cloud"]
+
+_MODE_TO_PROVIDER = {
+    "offline_demo": "mock",
+    "anthropic_cloud": "anthropic",
+    "openai_cloud": "openai",
+    "gemini_cloud": "gemini",
+}
+_PROVIDER_TO_MODE = {provider: mode for mode, provider in _MODE_TO_PROVIDER.items()}
 
 
 def _preferences_path(settings: Settings) -> Path:
@@ -27,8 +35,8 @@ def load_preferences(settings: Settings) -> None:
     except (FileNotFoundError, OSError, json.JSONDecodeError):
         return
     mode = payload.get("diagnosis_mode")
-    if mode in {"offline_demo", "anthropic_cloud"}:
-        settings.ai_provider = "anthropic" if mode == "anthropic_cloud" else "mock"
+    if mode in _MODE_TO_PROVIDER:
+        settings.ai_provider = _MODE_TO_PROVIDER[mode]  # type: ignore[assignment]
 
 
 def set_diagnosis_mode(settings: Settings, mode: DiagnosisMode) -> None:
@@ -50,8 +58,8 @@ def set_diagnosis_mode(settings: Settings, mode: DiagnosisMode) -> None:
     except Exception:
         staging.unlink(missing_ok=True)
         raise
-    settings.ai_provider = "anthropic" if mode == "anthropic_cloud" else "mock"
+    settings.ai_provider = _MODE_TO_PROVIDER[mode]  # type: ignore[assignment]
 
 
 def diagnosis_mode(settings: Settings) -> DiagnosisMode:
-    return "anthropic_cloud" if settings.ai_provider == "anthropic" else "offline_demo"
+    return _PROVIDER_TO_MODE[settings.ai_provider]  # type: ignore[return-value]

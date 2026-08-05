@@ -118,6 +118,14 @@ function ContextPreviewDialog({
   const queryClient = useQueryClient();
   const pushToast = useUiStore((s) => s.pushToast);
   const job = jobQuery.data;
+  const imageCount = preview.image_count ?? 0;
+  const imageBytes = preview.image_bytes ?? 0;
+  const providerLabel = {
+    anthropic: "Anthropic",
+    openai: "OpenAI",
+    gemini: "Gemini",
+    mock: "Offline Demo",
+  }[preview.provider] ?? preview.provider;
 
   useEffect(() => {
     if (job?.status !== "completed") return;
@@ -175,11 +183,11 @@ function ContextPreviewDialog({
       <div className="dialog context-preview-dialog">
         <h2 id="context-preview-title">Review exact diagnosis context</h2>
         <div className={`callout ${preview.transmission_required ? "" : "info"}`}>
-          <strong>{preview.transmission_required ? "Anthropic Cloud Mode" : "Offline Demo Mode — simulated"}</strong>
+          <strong>{preview.transmission_required ? `${providerLabel} Cloud Mode` : "Offline Demo Mode — simulated"}</strong>
           <p className="small">
             {preview.transmission_required
-              ? "Only the exact JSON shown below will be sent after you approve it."
-              : "This deterministic mock diagnosis runs locally. Nothing is transmitted."}
+              ? `The exact JSON shown below and ${imageCount} listed image file(s) (${imageBytes.toLocaleString()} bytes) will be sent only after you approve.`
+              : "This deterministic mock diagnosis runs locally. Nothing is transmitted, and image pixels are not analyzed."}
           </p>
         </div>
 
@@ -232,7 +240,7 @@ function ContextPreviewDialog({
         {preview.transmission_required && (
           <label className="check callout">
             <input type="checkbox" checked={approved} onChange={(event) => setApproved(event.target.checked)} />
-            I approve sending exactly the context shown above to {preview.provider}/{preview.model}.
+            I approve sending exactly the context shown above and {imageCount} listed image file(s) to {preview.provider}/{preview.model}.
           </label>
         )}
         {job && (
@@ -290,6 +298,8 @@ export function DiagnosisPanel({ state }: { state: ProjectState }) {
   };
 
   const testIsActive = experiment && (experiment.status === "running" || experiment.status === "result_required");
+  const canDiagnose = state.allowed_workflow_events.includes("diagnosis_requested");
+  const needsNewSymptom = state.project.workflow_state === "checkpoint_saved" && !canDiagnose;
 
   return (
     <section className="panel panel-diagnosis" aria-label="Diagnosis">
@@ -297,18 +307,29 @@ export function DiagnosisPanel({ state }: { state: ProjectState }) {
         <h2>Diagnosis</h2>
         <button
           onClick={() => void reviewDiagnosis()}
-          disabled={previewRequest.isPending || !state.latest_symptom || Boolean(testIsActive)}
+          disabled={previewRequest.isPending || !state.latest_symptom || Boolean(testIsActive) || !canDiagnose}
           title={
             !state.latest_symptom
               ? "Report a symptom first so there's something to diagnose."
               : testIsActive
                 ? "Record the running test's result before re-diagnosing."
+                : needsNewSymptom
+                  ? "Report a new symptom to reopen this known-good checkpoint before diagnosing."
+                  : !canDiagnose
+                    ? "Complete or cancel the current workflow step before diagnosing."
                 : undefined
           }
         >
           {previewRequest.isPending ? "Preparing preview…" : diagnosis ? "Review & re-run" : "Review context & diagnose"}
         </button>
       </div>
+
+      {needsNewSymptom && (
+        <div className="callout info">
+          <strong>This project is saved as known good.</strong>
+          <p className="small">Report a new symptom in Project state to reopen it before requesting another diagnosis.</p>
+        </div>
+      )}
 
       {!diagnosis && (
         <EmptyState
@@ -328,6 +349,59 @@ export function DiagnosisPanel({ state }: { state: ProjectState }) {
               <div className="callout info"><strong>Simulated offline diagnosis.</strong> No context was sent to a cloud model.</div>
             )}
           </div>
+
+          {(diagnosis.visual_inspection.image_evidence_ids.length > 0 || diagnosis.visual_inspection.quality !== "not_analyzed") && (
+            <div className="panel-section visual-inspection">
+              <div className="row-between">
+                <h3>Visual inspection</h3>
+                <span className={`badge ${diagnosis.visual_inspection.quality === "usable" ? "working" : diagnosis.visual_inspection.quality === "unusable" ? "broken" : "setup"}`}>
+                  {diagnosis.visual_inspection.quality.replaceAll("_", " ")}
+                </span>
+              </div>
+              {diagnosis.visual_inspection.quality === "not_analyzed" ? (
+                <p className="small dim">Offline Demo saved the photo locally but did not inspect its pixels.</p>
+              ) : diagnosis.visual_inspection.board_detected ? (
+                <p className="small">
+                  <strong>Board:</strong> {diagnosis.visual_inspection.board_name ?? "Development board (exact model unclear)"}
+                  {` · ${Math.round(diagnosis.visual_inspection.board_confidence * 100)}% visual confidence`}
+                </p>
+              ) : (
+                <div className="callout warning"><strong>No development board was reliably recognized.</strong></div>
+              )}
+              {diagnosis.visual_inspection.peripherals.length > 0 && (
+                <div>
+                  <strong className="small">Visible peripherals</strong>
+                  <ul>
+                    {diagnosis.visual_inspection.peripherals.map((peripheral, index) => (
+                      <li key={`${peripheral.name}-${index}`} className="small">
+                        {peripheral.name}{peripheral.model_candidate ? ` (${peripheral.model_candidate})` : ""}
+                        {peripheral.connection ? ` — ${peripheral.connection}` : ""}
+                        {` · ${Math.round(peripheral.confidence * 100)}%`}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {diagnosis.visual_inspection.observed_connections.length > 0 && (
+                <div>
+                  <strong className="small">Connections visible end-to-end</strong>
+                  <ul>{diagnosis.visual_inspection.observed_connections.map((connection) => <li key={connection} className="small">{connection}</li>)}</ul>
+                </div>
+              )}
+              {diagnosis.visual_inspection.uncertainties.length > 0 && (
+                <div className="callout info">
+                  <strong>Visual uncertainties</strong>
+                  <ul>{diagnosis.visual_inspection.uncertainties.map((item) => <li key={item} className="small">{item}</li>)}</ul>
+                </div>
+              )}
+              {diagnosis.visual_inspection.retake_guidance.length > 0 && (
+                <div className="callout warning">
+                  <strong>Retake the circuit photo</strong>
+                  <ul>{diagnosis.visual_inspection.retake_guidance.map((item) => <li key={item} className="small">{item}</li>)}</ul>
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="panel-section">
             <h3>Hypotheses</h3>

@@ -48,7 +48,7 @@ def test_pending_0001_database_is_backed_up_and_migrated_to_extraction_schema(tm
     result = prepare_database(settings)
 
     assert result.previous_revision == "0001"
-    assert result.current_revision == "0003"
+    assert result.current_revision == "0004"
     assert result.backup_path is not None and result.backup_path.parent.name == "pre-migration"
     with sqlite3.connect(path) as connection:
         columns = {str(row[1]) for row in connection.execute("PRAGMA table_info(evidence)")}
@@ -129,6 +129,48 @@ def test_image_bytes_are_metadata_only(client: Any, project: Any) -> None:
     assert content.status_code == 200
     assert content.headers["content-type"] == "image/png"
     assert content.content == png_header
+
+
+def test_circuit_photo_is_disclosed_and_covered_by_approval_digest(client: Any, project: Any) -> None:
+    project_id = project["id"]
+    _symptom(client, project_id)
+    png = b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\rIHDR" + (4).to_bytes(4, "big") + (5).to_bytes(4, "big")
+    photo = client.post(
+        f"/api/v1/projects/{project_id}/evidence",
+        data={"type": "wiring_photo", "title": "Circuit overview"},
+        files={"file": ("circuit.png", png, "image/png")},
+    )
+    assert photo.status_code == 201, photo.text
+
+    settings = get_settings()
+    previous_provider = settings.ai_provider
+    settings.ai_provider = "anthropic"
+    try:
+        preview = client.post(f"/api/v1/projects/{project_id}/diagnosis-context-preview", json={}).json()
+        assert preview["image_count"] == 1
+        assert preview["image_bytes"] == len(png)
+        item = next(item for item in preview["included_evidence"] if item["id"] == photo.json()["id"])
+        assert "pixels will be sent" in item["reason"]
+
+        Path(photo.json()["file_path"]).write_bytes(png + b"changed")
+        changed = client.post(f"/api/v1/projects/{project_id}/diagnosis-context-preview", json={}).json()
+        assert changed["image_count"] == 0
+        assert changed["preview_digest"] != preview["preview_digest"]
+    finally:
+        settings.ai_provider = previous_provider
+
+
+def test_metadata_only_preview_uses_fallback_when_image_reason_is_missing(client: Any, project: Any) -> None:
+    project_id = project["id"]
+    _symptom(client, project_id)
+    png = b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\rIHDR" + (4).to_bytes(4, "big") + (5).to_bytes(4, "big")
+    photo = _upload(client, project_id, "missing.png", png, "image/png").json()
+    with sqlite3.connect(database_path(get_settings())) as connection:
+        connection.execute("UPDATE evidence SET file_path = NULL, checksum = NULL WHERE id = ?", (photo["id"],))
+
+    preview = client.post(f"/api/v1/projects/{project_id}/diagnosis-context-preview", json={}).json()
+    item = next(item for item in preview["included_evidence"] if item["id"] == photo["id"])
+    assert item["reason"] == "Image pixels are not attached."
 
 
 def test_content_extension_mismatch_is_rejected(client: Any, project: Any) -> None:

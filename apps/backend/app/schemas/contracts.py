@@ -7,7 +7,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator
 
 ProjectStatus = Literal["setup", "working", "broken", "testing", "unknown", "archived"]
 RiskLiteral = Literal["low", "caution", "blocked"]
@@ -265,12 +265,33 @@ class HypothesisPayload(BaseModel):
     status: HypothesisStatus = "unconfirmed"
 
 
+class VisualPeripheral(BaseModel):
+    name: str = Field(min_length=1)
+    model_candidate: str | None = None
+    connection: str | None = None
+    confidence: float = Field(ge=0.0, le=1.0)
+    visible_evidence: list[str] = Field(default_factory=list)
+
+
+class VisualInspection(BaseModel):
+    image_evidence_ids: list[int] = Field(default_factory=list)
+    quality: Literal["usable", "limited", "unusable", "not_analyzed"] = "not_analyzed"
+    board_detected: bool = False
+    board_name: str | None = None
+    board_confidence: float = Field(default=0.0, ge=0.0, le=1.0)
+    peripherals: list[VisualPeripheral] = Field(default_factory=list)
+    observed_connections: list[str] = Field(default_factory=list)
+    uncertainties: list[str] = Field(default_factory=list)
+    retake_guidance: list[str] = Field(default_factory=list)
+
+
 class DiagnosisResponse(BaseModel):
     """Strict structured output required from every diagnosis provider."""
 
     summary: str = Field(min_length=1)
     hypotheses: list[HypothesisPayload] = Field(min_length=1, max_length=5)
     next_test: ProposedTest
+    visual_inspection: VisualInspection = Field(default_factory=VisualInspection)
     missing_information: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
 
@@ -278,6 +299,16 @@ class DiagnosisResponse(BaseModel):
     @classmethod
     def _sorted_by_confidence(cls, value: list[HypothesisPayload]) -> list[HypothesisPayload]:
         return sorted(value, key=lambda h: h.confidence, reverse=True)
+
+
+class DiagnosticImage(BaseModel):
+    """A bounded image attachment available to multimodal providers at runtime."""
+
+    evidence_id: int
+    title: str
+    mime_type: Literal["image/jpeg", "image/png", "image/gif"]
+    checksum: str
+    data: bytes
 
 
 class DiagnosticContext(BaseModel):
@@ -292,6 +323,15 @@ class DiagnosticContext(BaseModel):
     previous_experiments: list[dict[str, Any]]
     last_known_good: dict[str, Any] | None = None
     redactions_applied: int = 0
+    _image_attachments: list[DiagnosticImage] = PrivateAttr(default_factory=list)
+
+    @property
+    def image_attachments(self) -> list[DiagnosticImage]:
+        return self._image_attachments
+
+    @image_attachments.setter
+    def image_attachments(self, value: list[DiagnosticImage]) -> None:
+        self._image_attachments = value
 
 
 class DiagnosisRequest(BaseModel):
@@ -319,7 +359,7 @@ class EvidencePreviewItem(BaseModel):
 
 
 class DiagnosisContextPreview(BaseModel):
-    mode: Literal["offline_demo", "anthropic_cloud"]
+    mode: Literal["offline_demo", "anthropic_cloud", "openai_cloud", "gemini_cloud"]
     provider: str
     model: str
     transmission_required: bool
@@ -328,6 +368,8 @@ class DiagnosisContextPreview(BaseModel):
     excluded_evidence: list[EvidencePreviewItem]
     include_serial: bool
     serial_line_count: int
+    image_count: int = 0
+    image_bytes: int = 0
     redactions_applied: int
     estimated_characters: int
     estimated_tokens: int
@@ -364,6 +406,7 @@ class DiagnosisOut(ORMModel):
     status: str
     created_at: datetime
     hypotheses: list[HypothesisOut] = Field(default_factory=list)
+    visual_inspection: VisualInspection = Field(default_factory=VisualInspection)
     missing_information: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
     input_context: dict[str, Any] | None = None
@@ -458,7 +501,7 @@ class ReportOut(ORMModel):
 
 
 class DiagnosisModeUpdate(BaseModel):
-    mode: Literal["offline_demo", "anthropic_cloud"]
+    mode: Literal["offline_demo", "anthropic_cloud", "openai_cloud", "gemini_cloud"]
 
 
 class JobOut(ORMModel):

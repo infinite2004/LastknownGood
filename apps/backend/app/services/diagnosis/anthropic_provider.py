@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 from collections.abc import Awaitable, Callable
 
@@ -121,7 +122,22 @@ class AnthropicDiagnosisProvider:
                 f"The approved context exceeds the Anthropic budget of {self.context_limit:,} characters. Remove evidence or serial lines.",
                 code="context_too_large",
             )
-        messages: list[dict[str, str]] = [{"role": "user", "content": context_json}]
+        user_content: list[dict[str, object]] = [{"type": "text", "text": context_json}]
+        for image in diagnostic_context.image_attachments:
+            user_content.extend(
+                [
+                    {"type": "text", "text": f"Image evidence #{image.evidence_id}: {image.title}"},
+                    {
+                        "type": "image",
+                        "source": {
+                            "type": "base64",
+                            "media_type": image.mime_type,
+                            "data": base64.b64encode(image.data).decode("ascii"),
+                        },
+                    },
+                ]
+            )
+        messages: list[dict[str, object]] = [{"role": "user", "content": user_content}]
         body: dict[str, object] = {
             "model": self.model,
             "max_tokens": 3000,

@@ -522,6 +522,16 @@
             "title": "Excluded Evidence",
             "type": "array"
           },
+          "image_bytes": {
+            "default": 0,
+            "title": "Image Bytes",
+            "type": "integer"
+          },
+          "image_count": {
+            "default": 0,
+            "title": "Image Count",
+            "type": "integer"
+          },
           "include_serial": {
             "title": "Include Serial",
             "type": "boolean"
@@ -536,7 +546,9 @@
           "mode": {
             "enum": [
               "offline_demo",
-              "anthropic_cloud"
+              "anthropic_cloud",
+              "openai_cloud",
+              "gemini_cloud"
             ],
             "title": "Mode",
             "type": "string"
@@ -631,7 +643,9 @@
           "mode": {
             "enum": [
               "offline_demo",
-              "anthropic_cloud"
+              "anthropic_cloud",
+              "openai_cloud",
+              "gemini_cloud"
             ],
             "title": "Mode",
             "type": "string"
@@ -714,6 +728,9 @@
           "summary": {
             "title": "Summary",
             "type": "string"
+          },
+          "visual_inspection": {
+            "$ref": "#/components/schemas/VisualInspection"
           },
           "warnings": {
             "items": {
@@ -2758,12 +2775,137 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "VisualInspection": {
+        "properties": {
+          "board_confidence": {
+            "default": 0.0,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Board Confidence",
+            "type": "number"
+          },
+          "board_detected": {
+            "default": false,
+            "title": "Board Detected",
+            "type": "boolean"
+          },
+          "board_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Board Name"
+          },
+          "image_evidence_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Image Evidence Ids",
+            "type": "array"
+          },
+          "observed_connections": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Observed Connections",
+            "type": "array"
+          },
+          "peripherals": {
+            "items": {
+              "$ref": "#/components/schemas/VisualPeripheral"
+            },
+            "title": "Peripherals",
+            "type": "array"
+          },
+          "quality": {
+            "default": "not_analyzed",
+            "enum": [
+              "usable",
+              "limited",
+              "unusable",
+              "not_analyzed"
+            ],
+            "title": "Quality",
+            "type": "string"
+          },
+          "retake_guidance": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Retake Guidance",
+            "type": "array"
+          },
+          "uncertainties": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Uncertainties",
+            "type": "array"
+          }
+        },
+        "title": "VisualInspection",
+        "type": "object"
+      },
+      "VisualPeripheral": {
+        "properties": {
+          "confidence": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "connection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connection"
+          },
+          "model_candidate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Candidate"
+          },
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "visible_evidence": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Visible Evidence",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "confidence"
+        ],
+        "title": "VisualPeripheral",
+        "type": "object"
       }
     }
   },
   "info": {
     "title": "LastKnownGood",
-    "version": "0.1.0-alpha.1"
+    "version": "0.1.0-alpha.4"
   },
   "openapi": "3.1.0",
   "paths": {

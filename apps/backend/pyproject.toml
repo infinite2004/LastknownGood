@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "last-known-good-backend"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.4"
 description = "Local FastAPI backend for the LastKnownGood desktop app"
 # Development is locked to 3.12 (see ../../.python-version). The upper bound is
 # deliberate: 3.14 support is not claimed until the full suite passes on it.

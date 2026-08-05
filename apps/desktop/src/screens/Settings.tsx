@@ -6,8 +6,8 @@ import { describeError } from "../components/format";
 import { useUiStore } from "../stores/ui";
 
 interface AiSettings {
-  mode: "offline_demo" | "anthropic_cloud";
-  provider: string;
+  mode: "offline_demo" | "anthropic_cloud" | "openai_cloud" | "gemini_cloud";
+  provider: "mock" | "anthropic" | "openai" | "gemini";
   model: string;
   health: "ready" | "configuration_required";
   api_key: { configured: boolean; source: string | null };
@@ -33,7 +33,7 @@ export function Settings() {
 
   const saveKey = useMutation({
     mutationFn: (api_key: string) =>
-      request<void>("/settings/ai/key", { method: "PUT", body: JSON.stringify({ api_key }) }),
+      request<void>("/settings/ai/key", { method: "PUT", body: JSON.stringify({ provider: ai?.provider, api_key }) }),
     onSuccess: () => {
       setKeyInput("");
       void queryClient.invalidateQueries({ queryKey: ["settings", "ai"] });
@@ -96,6 +96,10 @@ export function Settings() {
     onError: (e) => pushToast("error", describeError(e)),
   });
 
+  const cloud = ai?.provider !== undefined && ai.provider !== "mock";
+  const providerLabel = ai?.provider === "openai" ? "OpenAI" : ai?.provider === "gemini" ? "Gemini" : "Anthropic";
+  const keyPlaceholder = ai?.provider === "anthropic" ? "sk-ant-…" : ai?.provider === "openai" ? "sk-…" : "AIza…";
+
   return (
     <main className="page">
       <div className="page-head">
@@ -130,6 +134,24 @@ export function Settings() {
             />
             <span><strong>Anthropic Cloud Mode</strong><br /><span className="small dim">Shows the exact context and requires your approval before every transmission.</span></span>
           </label>
+          <label className="check">
+            <input
+              type="radio"
+              name="diagnosis-mode"
+              checked={ai?.mode === "openai_cloud"}
+              onChange={() => setMode.mutate("openai_cloud")}
+            />
+            <span><strong>OpenAI (ChatGPT) Cloud Mode</strong><br /><span className="small dim">Uses the OpenAI API with strict structured output after you approve the exact context.</span></span>
+          </label>
+          <label className="check">
+            <input
+              type="radio"
+              name="diagnosis-mode"
+              checked={ai?.mode === "gemini_cloud"}
+              onChange={() => setMode.mutate("gemini_cloud")}
+            />
+            <span><strong>Google Gemini Cloud Mode</strong><br /><span className="small dim">Uses Gemini structured output after you approve the exact context.</span></span>
+          </label>
         </fieldset>
         {ai && (
           <dl className="readout">
@@ -147,10 +169,10 @@ export function Settings() {
             </dd>
           </dl>
         )}
-        {ai?.mode === "anthropic_cloud" && (
+        {cloud && (
           <div className="section-gap">
             <button onClick={() => checkHealth.mutate()} disabled={checkHealth.isPending}>
-              {checkHealth.isPending ? "Checking Anthropic…" : "Check provider connection"}
+              {checkHealth.isPending ? `Checking ${providerLabel}…` : "Check provider connection"}
             </button>
             {checkHealth.data && (
               <div className={`callout ${checkHealth.data.status === "ready" ? "info" : "error"}`} role="status">
@@ -161,21 +183,22 @@ export function Settings() {
           </div>
         )}
 
-        <div className="form-grid section-gap">
+        {cloud && <div className="form-grid section-gap">
           <div className="field">
-            <label htmlFor="set-key">Anthropic API key</label>
+            <label htmlFor="set-key">{providerLabel} API key</label>
             <input
               id="set-key"
               type="password"
               value={keyInput}
               onChange={(e) => setKeyInput(e.target.value)}
-              placeholder="sk-ant-…"
+              placeholder={keyPlaceholder}
               autoComplete="off"
               className="mono"
             />
             <p className="small dim">
               Stored only in your OS keychain and used only by the local backend. It never reaches the interface or
-              leaves your machine except to call the Anthropic API.
+              leaves your machine except to call the selected provider API.
+              {ai?.provider === "openai" && " A ChatGPT subscription does not include OpenAI API access or billing."}
             </p>
           </div>
           <div className="row">
@@ -192,7 +215,7 @@ export function Settings() {
               </button>
             )}
           </div>
-        </div>
+        </div>}
       </section>
 
       <section className="panel-section section-gap">

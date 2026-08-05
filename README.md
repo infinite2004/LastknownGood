@@ -68,9 +68,12 @@ the simulated `FAKE-ESP32` port, or just hit **Run diagnosis** — the offline
 mock provider reproduces the spec walkthrough (top hypothesis "BUSY pin
 mismatch", 0.78 confidence, one low-risk verification test).
 
-To use real AI diagnosis, set the provider to `anthropic`
-(`LKG_AI_PROVIDER=anthropic`) and add your API key in **Settings** — it's
-stored in the OS keychain and only ever used by the local backend.
+To use real AI diagnosis, choose Anthropic, OpenAI (ChatGPT), or Google Gemini
+in **Settings**, then add that provider's API key. Keys are stored separately
+in the OS keychain and are only used by the local backend. Every cloud request
+shows the exact redacted context and requires explicit approval. A ChatGPT
+subscription does not provide OpenAI API access; an OpenAI API key and API
+billing are separate.
 
 ## Tests
 

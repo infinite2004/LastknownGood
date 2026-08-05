@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import errno
 import logging
+import time
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -94,7 +95,30 @@ class PySerialAdapter:
         import serial
 
         def _open() -> Any:
-            return serial.Serial(port=port, baudrate=baud_rate, timeout=1)
+            # Construct the handle closed so pySerial does not assert its
+            # default RTS/DTR values while opening the port. On ESP32 boards
+            # those active-low signals are commonly wired to EN and GPIO0;
+            # leaving them asserted can hold the target in reset.
+            handle = serial.Serial(port=None, baudrate=baud_rate, timeout=1)
+            handle.dtr = False
+            handle.rts = False
+            handle.port = port
+            handle.open()
+
+            # A monitor normally resets an ESP32 when it attaches. Pulse EN
+            # while keeping GPIO0 released so the application boots normally
+            # and its startup output is captured by the newly opened port.
+            # Adapters without modem-control lines can still be monitored.
+            try:
+                handle.reset_input_buffer()
+                handle.dtr = False
+                handle.rts = True
+                time.sleep(0.1)
+                handle.rts = False
+                time.sleep(0.05)
+            except (AttributeError, NotImplementedError, OSError):
+                logger.info("Serial adapter %s does not support ESP32 reset control lines", port)
+            return handle
 
         try:
             self._serial = await asyncio.to_thread(_open)

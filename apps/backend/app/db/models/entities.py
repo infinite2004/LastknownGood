@@ -163,6 +163,7 @@ class Diagnosis(Base):
     prompt_version: Mapped[str] = mapped_column(String(20), default="v1")
     input_context_json: Mapped[str] = mapped_column(Text)
     summary: Mapped[str] = mapped_column(Text)
+    visual_inspection_json: Mapped[str | None] = mapped_column(Text)
     missing_information_json: Mapped[str | None] = mapped_column(Text)
     warnings_json: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

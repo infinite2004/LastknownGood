@@ -33,8 +33,10 @@ class Settings(BaseSettings):
     database_url: str | None = None  # derived from data_dir when unset
     enable_fake_serial: bool = True  # expose FAKE-ESP32 port for demo mode
     seed_demo_project: bool = True
-    ai_provider: Literal["mock", "anthropic"] = "mock"
+    ai_provider: Literal["mock", "anthropic", "openai", "gemini"] = "mock"
     ai_model: str = "claude-sonnet-4-6"
+    openai_model: str = "gpt-5.6-sol"
+    gemini_model: str = "gemini-3.6-flash"
     provider_timeout_seconds: float = Field(default=30.0, ge=1.0, le=120.0)
     provider_max_retries: int = Field(default=2, ge=0, le=4)
     provider_context_max_characters: int = Field(default=60_000, ge=4_000, le=500_000)
@@ -59,7 +61,8 @@ class Settings(BaseSettings):
     max_firmware_archive_bytes: int = 100 * 1024 * 1024
     log_level: str = "INFO"
     backup_retention: int = Field(default=5, ge=1, le=50)
-    app_version: str = "0.1.0-alpha.1"
+    app_version: str = "0.1.0-alpha.4"
+    parent_pid: int | None = Field(default=None, ge=1)
     launch_token: SecretStr | None = Field(default_factory=lambda: SecretStr(secrets.token_urlsafe(32)), repr=False)
 
     @field_validator("host")
@@ -86,6 +89,16 @@ class Settings(BaseSettings):
         if self.database_url:
             return self.database_url
         return f"sqlite:///{self.data_dir / 'database' / 'last-known-good.db'}"
+
+    @property
+    def active_ai_model(self) -> str:
+        if self.ai_provider == "openai":
+            return self.openai_model
+        if self.ai_provider == "gemini":
+            return self.gemini_model
+        if self.ai_provider == "anthropic":
+            return self.ai_model
+        return "mock-diagnosis-1"
 
 
 @lru_cache

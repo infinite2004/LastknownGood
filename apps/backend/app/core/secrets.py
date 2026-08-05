@@ -1,6 +1,6 @@
 """API-key handling. Keys live in the OS keychain (via `keyring`) when
-available, else the LKG_ANTHROPIC_API_KEY / ANTHROPIC_API_KEY environment
-variable. They are never written to the database, settings files, or logs,
+available, else a provider-specific environment variable. They are never
+written to the database, settings files, or logs,
 and never returned by any API route.
 """
 
@@ -12,6 +12,11 @@ from types import ModuleType
 
 logger = logging.getLogger(__name__)
 _SERVICE = "last-known-good"
+_ENVIRONMENT_KEYS = {
+    "anthropic": ("LKG_ANTHROPIC_API_KEY", "ANTHROPIC_API_KEY"),
+    "openai": ("LKG_OPENAI_API_KEY", "OPENAI_API_KEY"),
+    "gemini": ("LKG_GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINI_API_KEY"),
+}
 
 
 def _keyring() -> ModuleType | None:
@@ -33,7 +38,7 @@ def get_api_key(provider: str = "anthropic") -> str | None:
                 return value
         except Exception:
             logger.warning("OS keychain unavailable; falling back to environment variable.")
-    return os.environ.get("LKG_ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_API_KEY")
+    return next((os.environ[name] for name in _ENVIRONMENT_KEYS.get(provider, ()) if os.environ.get(name)), None)
 
 
 def set_api_key(provider: str, value: str) -> bool:
@@ -64,9 +69,18 @@ def delete_api_key(provider: str) -> None:
         logger.info("No stored %s key to delete (%s).", provider, type(error).__name__)
 
 
-def api_key_status(provider: str = "anthropic") -> dict[str, bool | str]:
+def api_key_status(provider: str = "anthropic") -> dict[str, bool | str | None]:
+    ring = _keyring()
+    keychain_configured = False
+    if ring is not None:
+        try:
+            keychain_configured = bool(ring.get_password(_SERVICE, provider))
+        except Exception:
+            logger.warning("OS keychain unavailable while checking %s key status.", provider)
+    environment_configured = any(os.environ.get(name) for name in _ENVIRONMENT_KEYS.get(provider, ()))
     return {
         "provider": provider,
-        "configured": get_api_key(provider) is not None,
-        "keychain_available": _keyring() is not None,
+        "configured": keychain_configured or environment_configured,
+        "keychain_available": ring is not None,
+        "source": "keychain" if keychain_configured else "env" if environment_configured else None,
     }
