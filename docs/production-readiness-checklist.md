@@ -26,7 +26,8 @@ Updated December 7, 2026. Evidence is in [production-completion-audit.md](produc
 - [x] Current automated gates: 262 backend, 36 frontend, 3 Rust; domain subset 49. Native acceptance remains separately pending.
 - [x] Final fresh sidecar/app/DMG build, authenticated smoke, integrity/checksum evidence (ad-hoc local artifact only).
 - [x] Corrected supervised native startup uses temporary data and leaves default DB unchanged; lock released after termination.
-- [ ] Normal native UI quit, visual startup and full native user journeys.
+- [x] Automated WebView-to-native Quit completes clean shutdown in an isolated packaged instance.
+- [ ] Human visual startup, keyboard/accessibility and full native user journeys.
 - [x] Local Python/npm/RustSec/secrets scans; remaining upstream warning applicability recorded.
 - [ ] Repeat security gates and warning review on published release commit.
 - [ ] GitHub-hosted quality/security/package/release evidence on release commit.
@@ -46,6 +47,6 @@ Publication is not authorized by this checklist. Do not publish or change signin
 - [x] Optional local Capture Inbox, normalization/metadata stripping, explicit association, retries/quotas, watcher and backup integration.
 - [x] Future wearable architecture documented; no direct SDK or remote sidecar exposure.
 - [x] Independent native isolation guards and authenticated effective-root verification before mutations.
-- [ ] Complete current packaged native normal/forced/recovery checks after the ordinary app is closed.
+- [x] Current packaged synthetic normal UI-command quit, offline import/restart/history and separate forced-termination checks; real-data fingerprints unchanged.
 
 Current results and qualifications supersede earlier counts: [sprint report](next-development-sprint.md). External release gates above remain open.

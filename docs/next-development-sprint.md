@@ -42,19 +42,19 @@ Crash tests caught an open-SQLite-connection failure during staged upgrade/activ
 | Domain standalone runner | 49 passed, overlapping backend total |
 | Python lint/type/format | Passed; strict mypy on 88 application source files |
 | Generated contracts/version agreement | Passed; version remains 0.1.0-alpha.4 |
-| Rust tests/Clippy | Three tests and warnings-denied release Clippy passed before the final advisory patch; patched checks recorded below |
+| Rust tests/Clippy | Three tests and warnings-denied release Clippy passed after the advisory patch |
 | Production dependency audits | Python and npm: no known vulnerabilities; patched Rust: no vulnerability findings, eight upstream warnings retained |
 | Secrets | Source-only scan finds only the two existing synthetic redaction fixtures; broad directory scan also matched generated Rust metadata, which is not committed |
-| Local app/DMG | Rebuilt with bundled Pillow and current backend; ad-hoc integrity checks passed before final advisory rebuild; final artifact verification recorded below |
-| Packaged native journey | Harness refused before launching any test because the ordinary app holds its data lock. Requires user to quit that app; no native workflow pass is claimed |
+| Local app/DMG | Final rebuilt app with bundled Pillow/current backend and patched Rust passes deep strict codesign integrity; DMG checksum verification passes; local ad-hoc artifact only |
+| Packaged native journey | Passed normal UI-command quit, offline packaged import, restart/history/capture persistence and separate forced termination; both roots independently verified and real data unchanged |
 
 The native harness is designed to verify effective isolation before mutation, then exercise synthetic photo import/association, context preview, typed diagnosis, experiment/result, checkpoint, full export, normal WebView-to-native Quit, offline packaged import, restart/history, and a separately reported forced termination. CI package/release jobs invoke it. This is not human visual/keyboard/camera validation or real physical power-loss evidence.
 
 ## Remaining production work and estimate
 
-The conservative production-readiness estimate remains approximately **70% complete / 30% remaining**, an engineering judgment rather than measured task completion. The sprint closes significant code and automated assurance gaps; it does not close external release gates. Required remaining evidence: current packaged native journey after closing the ordinary instance; real board/USB/serial/sleep-wake tests; real phone/glasses transfer and camera permissions; budget-approved live providers; Developer ID/notarization/Gatekeeper; clean-Mac install/upgrade/recovery; accessibility and five actual participant sessions; release-commit CI/security evidence. No release, paid provider call, signing credential change, or device certification was performed.
+The conservative production-readiness estimate remains approximately **70% complete / 30% remaining**, an engineering judgment rather than measured task completion. The sprint closes significant code and automated assurance gaps; it does not close external release gates. Required remaining evidence: human native visual/keyboard journeys; real board/USB/serial/sleep-wake tests; real phone/glasses transfer and camera permissions; budget-approved live providers; Developer ID/notarization/Gatekeeper; clean-Mac install/upgrade/recovery; accessibility and five actual participant sessions; release-commit CI/security evidence. No release, paid provider call, signing credential change, or device certification was performed.
 
-Next smallest action: close the ordinary LastKnownGood app and run the isolated packaged native harness. Then record a real phone-to-Mac JPEG/PNG transfer using the existing inbox before considering a direct wearable SDK.
+Next smallest action: record a real phone-to-Mac JPEG/PNG transfer using the existing inbox and complete its camera/provider matrix before considering a direct wearable SDK.
 
 ## Run it yourself
 
@@ -73,4 +73,6 @@ Quit the ordinary application before the native harness. It creates its own priv
 
 Rust tests pass **3/3** and release Clippy with warnings denied passes with serde_json 1.0.157. RustSec reports no vulnerability findings and eight upstream warnings: chrono, proc-macro-error and five unic crates are unmaintained; glib has an unsoundness warning. Target-specific dependency trees contain neither chrono nor glib on Apple-silicon macOS. Remaining upstream warnings are retained for release review, not silently suppressed. Python audit reports no known vulnerabilities; npm production audit reports zero vulnerabilities.
 
-Native testing remains a **required unverified gate** until the ordinary instance is closed. Implementation and automated API/component/fault tests are complete, but this report does not claim the full requested native end-to-end acceptance is complete.
+After the user closed the ordinary app, the final native harness passed both supervised cases. It verified the effective root before mutations, synthetic photo normalization/association/context, typed diagnosis/test/result, checkpoint, full export, normal UI-command shutdown, offline packaged import, restart/history/inbox persistence, and a separate forced termination. Both sidecar locks released and both read-only real-data fingerprints remained unchanged. [Sanitized results](validation/2026-12-07-native-results.json) are committed; private raw logs remain outside the repository. Normal shutdown wrote the stopped lifecycle marker. The forced case is not counted as a clean shutdown. This completes the automated synthetic end-to-end scope; human visual/camera, physical hardware, live-provider and clean-Mac gates remain open.
+
+Final local DMG: `LastKnownGood_0.1.0-alpha.4_aarch64.dmg`, 29,647,786 bytes, SHA-256 `cdb9768b841637be92b140bbcb86e35a344d123a37d866b7b9acbfc8deaac7a9`. Deep strict codesign verification and `hdiutil verify` pass. It is ad-hoc signed and not notarized; no release was published. Final repository-history Gitleaks scan reports no leaks using the existing exact synthetic-fixture exceptions.
