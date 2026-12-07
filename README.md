@@ -10,7 +10,7 @@ the result → repeat → save a known-good checkpoint.**
 
 ## Download LastKnownGood
 
-[View macOS alpha releases from GitHub Releases](https://github.com/infinite2004/LastknownGood/releases).
+[Check GitHub Releases for macOS alpha downloads](https://github.com/infinite2004/LastknownGood/releases). A trusted release is not yet verified in this checkout; do not assume a signed downloadable build exists until its release assets and manifest are published and checked.
 
 **Supported**
 
@@ -28,7 +28,7 @@ LastKnownGood stores project data locally. Cloud diagnosis is off by default, sh
   symptoms, serial logs, and firmware hashes live in SQLite — the AI reads
   them, it doesn't own them.
 - **AI proposes, you dispose.** Diagnosis returns at most 5 ranked hypotheses
-  and exactly one next test. A deterministic safety validator (separate from
+  and one supported observational action or a clarification request. A deterministic safety validator (separate from
   the AI) rejects anything dangerous — mains voltage work is always blocked.
 - **One test at a time.** Starting a test snapshots the current state; a
   result must be recorded before the next test can begin. Completed tests and
@@ -65,8 +65,7 @@ scripts/dev.sh     # backend on http://127.0.0.1:8724, UI on http://localhost:14
 First launch seeds four board profiles and the **Frozen E-Ink Display** demo
 project. No hardware? Open the demo project's serial monitor and connect to
 the simulated `FAKE-ESP32` port, or just hit **Run diagnosis** — the offline
-mock provider reproduces the spec walkthrough (top hypothesis "BUSY pin
-mismatch", 0.78 confidence, one low-risk verification test).
+mock provider demonstrates the workflow with a ranked BUSY-pin explanation and a backend-compiled observational test. Its scores are not calibrated probabilities and it does not inspect photo pixels.
 
 To use real AI diagnosis, choose Anthropic, OpenAI (ChatGPT), or Google Gemini
 in **Settings**, then add that provider's API key. Keys are stored separately

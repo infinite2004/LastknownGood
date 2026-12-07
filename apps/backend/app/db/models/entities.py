@@ -185,6 +185,7 @@ class Hypothesis(Base):
     rank: Mapped[int] = mapped_column(Integer)
     cause: Mapped[str] = mapped_column(Text)
     confidence: Mapped[float] = mapped_column(Float)
+    grounding_json: Mapped[str | None] = mapped_column(Text)
     supporting_evidence_json: Mapped[str | None] = mapped_column(Text)
     contradicting_evidence_json: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(20), default="unconfirmed")  # unconfirmed|testing|confirmed|rejected

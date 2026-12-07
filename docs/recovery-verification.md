@@ -17,3 +17,19 @@ Remaining release gates: coordinate all concurrent artifact writers with export 
 ## December 7 sprint evidence boundary
 
 Typed actions, coordinated recovery, and synthetic Capture Inbox tests are recorded in [the sprint report](next-development-sprint.md). They do not constitute physical board, real glasses/phone transfer, paid-provider, packaged camera permission, human accessibility, or clean-Mac evidence. Existing pending matrix entries remain pending.
+
+## Next-release concurrent and cross-Mac drill
+
+Keep the existing snapshot barrier and journal. Unit/fault tests exercise the common writer boundary and activation/rollback transitions; native harness exercises synthetic full export/import/restart. For each actual producer, run a separate disposable data-root scenario and record source/checksum/OS, action timings, manifest/reference verification and outcomes:
+
+| Concurrent producer / recovery condition | Required acceptance | Real-device/second-Mac status |
+| --- | --- | --- |
+| Ordinary serial acquisition and rotation/retention | Export verifies; all referenced retained log files exist; writer resumes | Pending real serial |
+| Evidence upload | Export represents one committed generation; no partial upload included | API/barrier tests; owner drill pending |
+| Checkpoint archive/report job | Export contains matching rows/artifacts, no dangling references | Automated lifecycle/barrier tests; owner drill pending |
+| Capture Inbox import/watcher | Canonical image and DB references agree; staging excluded | Synthetic tests; genuine transfer pending |
+| Older recognized schema | Upgrade in staging, then verify before activation | Automated regression pass |
+| Missing/corrupt artifact, low disk, activation/rollback failure | Fail closed, retain recoverable old generation and journal | Automated fault tests; filesystem/real-power-loss drill pending |
+| Unavailable external firmware folder | Local history opens; folder clearly unavailable; no write to old path | Cross-Mac pending |
+
+On Mac A export synthetic validation data with photos/checkpoints and record archive SHA-256. Copy archive and exact app/DMG to supported Mac B without developer tools. Verify the archive, import into a new validation account/root, restart twice, inspect evidence/inbox/checkpoints/reports/serial history and relink firmware only after explicit directory selection. Confirm old Mac A external paths are not accessed and watched-folder consent is cleared. Repeat with a known older recognized export, corrupt copy, missing source folder and insufficient disk. Preserve both previous generations and independent copies until verification completes. Record failures instead of repeatedly attempting destructive recovery. This protocol has not been executed on another Mac.

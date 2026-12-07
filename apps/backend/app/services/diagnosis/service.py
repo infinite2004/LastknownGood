@@ -32,7 +32,7 @@ from app.schemas.contracts import (
     HypothesisStatus,
     RiskLiteral,
 )
-from app.services.diagnosis.actions import compile_action
+from app.services.diagnosis.actions import ActionDecision, compile_action
 from app.services.diagnosis.anthropic_provider import AnthropicDiagnosisProvider
 from app.services.diagnosis.context_builder import build_context_preview
 from app.services.diagnosis.gemini_provider import GeminiDiagnosisProvider
@@ -97,6 +97,56 @@ def _validate_visual_inspection(response: DiagnosisResponse, context: Diagnostic
         )
 
 
+def _validate_grounding(response: DiagnosisResponse, context: DiagnosticContext) -> None:
+    eligible = {
+        int(item["id"])
+        for item in context.evidence_summary
+        if not str(item.get("mime_type", "")).startswith("image/") or item.get("image_attached")
+    }
+    for hypothesis in response.hypotheses:
+        supporting = set(hypothesis.supporting_evidence_ids)
+        contradicting = set(hypothesis.contradicting_evidence_ids)
+        if not (supporting | contradicting).issubset(eligible) or supporting & contradicting:
+            raise DiagnosisProviderError(
+                "Hypothesis evidence references must identify distinct evidence actually included in this diagnosis.",
+                code="invalid_evidence_reference",
+            )
+        if not supporting and not contradicting:
+            hypothesis.uncertainties.append("No file evidence references were supplied; this explanation is not file-grounded.")
+
+
+def _previous_matching_action(
+    db: Session, project: Project, action: DiagnosticAction, fingerprint: str, context: DiagnosticContext
+) -> Experiment | None:
+    previous = (
+        db.query(Experiment)
+        .filter(
+            Experiment.project_id == project.id,
+            Experiment.status == "completed",
+            Experiment.project_revision == project.revision,
+            Experiment.proposal_digest == fingerprint,
+        )
+        .order_by(Experiment.id.desc())
+        .limit(100)
+        .all()
+    )
+    requested = action.model_dump(exclude={"project_revision"})
+    for item in previous:
+        if (
+            item.action_json
+            and DiagnosticAction.model_validate_json(item.action_json).model_dump(exclude={"project_revision"}) == requested
+        ):
+            prior_diagnosis = db.get(Diagnosis, item.diagnosis_id)
+            if prior_diagnosis is None:
+                continue
+            prior_context = json.loads(prior_diagnosis.input_context_json)
+            current = context.model_dump()
+            fields = ("symptom", "serial_excerpt", "evidence_summary", "recent_changes")
+            if all(prior_context.get(field) == current.get(field) for field in fields):
+                return item
+    return None
+
+
 def preview_diagnosis(
     db: Session,
     project: Project,
@@ -142,6 +192,7 @@ async def run_diagnosis(db: Session, project: Project, request: DiagnosisRequest
     try:
         response: DiagnosisResponse = await provider.diagnose(context)
         _validate_visual_inspection(response, context, provider.name)
+        _validate_grounding(response, context)
     except DiagnosisProviderError as error:
         record_event(db, project.id, "diagnosis_failed", "Diagnosis failed", description=str(error))
         raise ApplicationError(
@@ -164,6 +215,17 @@ async def run_diagnosis(db: Session, project: Project, request: DiagnosisRequest
             status_code=422, detail="The safety validator requires a typed action v1; free-text instructions cannot authorize a test."
         )
     decision = compile_action(db, project, response.action)
+    repeated = _previous_matching_action(db, project, response.action, fingerprint, context)
+    if decision.test is not None and repeated is not None:
+        outcome = repeated.result.hypothesis_effect if repeated.result else "unknown"
+        decision = ActionDecision(
+            None,
+            clarification=(
+                f"Supported action already completed in experiment #{repeated.id} ({outcome}). "
+                "Review its result and add new evidence or a new symptom before repeating it.",
+            ),
+        )
+        response.warnings.append("A redundant experiment was withheld; the previous result remains authoritative history.")
     test = decision.test
     verdict = (
         validate_test(test.model_dump(), board_voltage=project.board_profile.voltage_level if project.board_profile else None)
@@ -195,6 +257,13 @@ async def run_diagnosis(db: Session, project: Project, request: DiagnosisRequest
             rank=rank,
             cause=hypothesis.cause,
             confidence=hypothesis.confidence,
+            grounding_json=json.dumps(
+                {
+                    "supporting_evidence_ids": hypothesis.supporting_evidence_ids,
+                    "contradicting_evidence_ids": hypothesis.contradicting_evidence_ids,
+                    "uncertainties": hypothesis.uncertainties,
+                }
+            ),
             supporting_evidence_json=json.dumps(hypothesis.supporting_evidence),
             contradicting_evidence_json=json.dumps(hypothesis.contradicting_evidence),
             status=hypothesis.status,
@@ -258,6 +327,7 @@ def serialize_diagnosis(diagnosis: Diagnosis, *, proposed_experiment_id: int | N
                 rank=h.rank,
                 cause=h.cause,
                 confidence=h.confidence,
+                **json.loads(h.grounding_json or "{}"),
                 status=cast(HypothesisStatus, h.status),
                 supporting_evidence=json.loads(h.supporting_evidence_json or "[]"),
                 contradicting_evidence=json.loads(h.contradicting_evidence_json or "[]"),

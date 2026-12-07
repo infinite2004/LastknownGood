@@ -18,3 +18,5 @@ Existing detailed protocol: [serial-hardware-matrix.md](serial-hardware-matrix.m
 ## December 7 sprint evidence boundary
 
 Typed actions, coordinated recovery, and synthetic Capture Inbox tests are recorded in [the sprint report](next-development-sprint.md). They do not constitute physical board, real glasses/phone transfer, paid-provider, packaged camera permission, human accessibility, or clean-Mac evidence. Existing pending matrix entries remain pending.
+
+The expanded [physical protocol](validation/hardware/protocol.md), four board-specific records and empty results ledger are ready. ESP32-S3/Monoscribe is the first priority. Actual folder, board, wiring and firmware remain owner-confirmation blockers; demo pins must never be substituted.

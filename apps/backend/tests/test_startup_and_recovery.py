@@ -47,8 +47,8 @@ def test_new_install_creates_private_layout_and_migrated_database(tmp_path: Path
 
     assert result.created is True
     assert result.migrated is True
-    assert result.current_revision == result.target_revision == "0006"
-    assert _query(database_path(settings), "SELECT version_num FROM alembic_version") == "0006"
+    assert result.current_revision == result.target_revision == "0007"
+    assert _query(database_path(settings), "SELECT version_num FROM alembic_version") == "0007"
     assert stat.S_IMODE(root.stat().st_mode) == 0o700
     assert stat.S_IMODE((root / "settings").stat().st_mode) == 0o700
 
@@ -72,7 +72,7 @@ def test_existing_current_database_gets_startup_backup_without_data_loss(tmp_pat
     assert _query(path, "SELECT COUNT(*) FROM board_profiles WHERE key='preserved'") == 1
     manifest = read_backup_manifest(result.backup_path)
     assert manifest.kind == "app-start"
-    assert manifest.source_revision == "0006"
+    assert manifest.source_revision == "0007"
 
 
 def test_unversioned_existing_database_is_backed_up_then_migrated(tmp_path: Path) -> None:
@@ -90,7 +90,7 @@ def test_unversioned_existing_database_is_backed_up_then_migrated(tmp_path: Path
     result = prepare_database(settings)
 
     assert result.previous_revision is None
-    assert result.current_revision == "0006"
+    assert result.current_revision == "0007"
     assert result.backup_path is not None
     assert result.backup_path.parent.name == "pre-migration"
     assert _query(path, "SELECT COUNT(*) FROM board_profiles WHERE key='legacy'") == 1
@@ -247,7 +247,7 @@ def test_bootstrap_restores_persisted_watcher_and_shutdown_is_repeatable(tmp_pat
         assert startup_status.snapshot().phase is StartupPhase.READY
         persisted_status = json.loads((settings.data_dir / "settings" / "startup-status.json").read_text(encoding="utf-8"))
         assert persisted_status["phase"] == "ready"
-        assert persisted_status["database_revision"] == "0006"
+        assert persisted_status["database_revision"] == "0007"
     finally:
         asyncio.run(shutdown_application(second))
         asyncio.run(shutdown_application(second))

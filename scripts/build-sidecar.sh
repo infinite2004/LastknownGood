@@ -25,6 +25,14 @@ step "Installing the backend and PyInstaller into the sidecar environment"
 "$BUILD_VENV/bin/python" -m pip install --upgrade pip
 "$BUILD_VENV/bin/python" -m pip install "$LKG_BACKEND" pyinstaller
 
+"$BUILD_VENV/bin/python" "$LKG_ROOT/scripts/build-provenance.py"
+
+"$BUILD_VENV/bin/python" -c 'import app, pathlib, shutil, sys; shutil.copy2(sys.argv[1], pathlib.Path(app.__file__).parent / "build-info.json")' "$LKG_BACKEND/app/build-info.json"
+signing_args=()
+if [[ "${APPLE_SIGNING_IDENTITY:-}" == "Developer ID Application:"* ]]; then
+  signing_args+=(--codesign-identity "$APPLE_SIGNING_IDENTITY")
+fi
+
 step "Building lkg-backend-$TRIPLE"
 mkdir -p "$OUT_DIR" "$LKG_ROOT/.sidecar-build"
 "$BUILD_VENV/bin/pyinstaller" \
@@ -36,6 +44,7 @@ mkdir -p "$OUT_DIR" "$LKG_ROOT/.sidecar-build"
   --workpath "$LKG_ROOT/.sidecar-build/work" \
   --specpath "$LKG_ROOT/.sidecar-build" \
   --collect-all app \
+  ${signing_args[@]+"${signing_args[@]}"} \
   --hidden-import uvicorn.logging \
   --hidden-import uvicorn.loops.auto \
   --hidden-import uvicorn.protocols.http.auto \

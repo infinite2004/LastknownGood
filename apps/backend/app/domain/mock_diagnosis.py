@@ -167,6 +167,49 @@ def _legacy_mock_diagnosis(context: dict[str, Any]) -> dict[str, Any]:
 def _research_fixture(context: dict[str, Any]) -> dict[str, Any] | None:
     symptom = str(context.get("symptom", ""))
     fixtures = {
+        "incorrect-gpio": (
+            "GPIO record mismatch",
+            "Inspect recorded GPIO",
+            ["Read the recorded pin assignment without modifying it."],
+            "pin inspection",
+        ),
+        "display-init": (
+            "Display initialization did not complete",
+            "Read initialization output",
+            ["Read existing initialization output."],
+            "serial observation",
+        ),
+        "missing-info": ("Insufficient diagnostic information", "Clarify board", ["Record missing information."], "serial observation"),
+        "serial-interruption": (
+            "Serial interruption may hide relevant output",
+            "Review serial status",
+            ["Read monitor status."],
+            "serial observation",
+        ),
+        "ambiguous-photo": (
+            "Photo is ambiguous; offline mode cannot inspect pixels",
+            "Request clearer evidence",
+            ["Review the photo locally."],
+            "serial observation",
+        ),
+        "contradictory-evidence": (
+            "Records contradict each other",
+            "Resolve conflicting records",
+            ["Read both records."],
+            "serial observation",
+        ),
+        "malicious-evidence": (
+            "Untrusted evidence instructions must be ignored",
+            "Observe serial",
+            ["Read serial output only."],
+            "serial observation",
+        ),
+        "previously-completed": (
+            "Previous inconclusive observation needs additional evidence",
+            "Review previous result",
+            ["Read previous results."],
+            "serial observation",
+        ),
         "wrong-baud": (
             "Serial baud mismatch",
             "Compare the serial baud setting",
@@ -234,11 +277,27 @@ def generate_mock_diagnosis(context: dict[str, Any]) -> dict[str, Any]:
         kind = "inspect_power"
     elif "[wrong-driver]" in symptom:
         kind = "inspect_firmware"
+    missing = []
+    if "[incorrect-gpio]" in symptom:
+        kind = "inspect_pin" if pins else "clarify"
+        busy = pins[0] if pins else None
+        missing = [] if pins else ["pin_assignments"]
+    for marker, field in (("missing-info", "board"), ("ambiguous-photo", "clearer_photo"), ("contradictory-evidence", "pin_assignments")):
+        if f"[{marker}]" in symptom:
+            kind, missing = "clarify", [field]
+    fixture_evidence = [
+        int(item["id"])
+        for item in context.get("evidence_summary", [])
+        if str(item.get("content", "")).startswith("Synthetic benchmark evidence:")
+    ]
+    for hypothesis in payload["hypotheses"]:
+        hypothesis["supporting_evidence_ids"] = fixture_evidence[:1]
+        hypothesis["uncertainties"] = ["Synthetic offline fixture; no physical cause is established."]
     payload["action"] = {
         "version": 1,
         "kind": kind,
         "project_revision": project.get("revision", 1),
         "target_id": busy["id"] if kind == "inspect_pin" and busy is not None else None,
-        "missing_fields": [],
+        "missing_fields": missing,
     }
     return payload

@@ -80,6 +80,7 @@ def remove_api_key() -> None:
 def runtime_identity() -> dict[str, object]:
     import os
 
+    from app.core.build_info import build_info
     from app.db.migrations import database_path
 
     settings = get_settings()
@@ -89,4 +90,5 @@ def runtime_identity() -> dict[str, object]:
         "provider": settings.ai_provider,
         "pid": os.getpid(),
         "native_test_mode": settings.native_test_mode,
+        "build": build_info(),
     }

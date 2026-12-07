@@ -1,3 +1,4 @@
+import { useDialogFocus } from "../useDialogFocus";
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { DiagnosisContextPreview, Experiment, Hypothesis, ProjectState } from "@shared/api";
@@ -8,8 +9,8 @@ import { describeError } from "../format";
 import { useUiStore } from "../../stores/ui";
 import { CompleteTestDialog, StartTestDialog } from "./TestDialogs";
 
-function HypothesisCard({ hypothesis }: { hypothesis: Hypothesis }) {
-  const pct = Math.round(hypothesis.confidence * 100);
+export function HypothesisCard({ hypothesis }: { hypothesis: Hypothesis }) {
+  const selectEvidence = useUiStore((s) => s.selectEvidence);
   return (
     <article className="hypothesis" aria-label={`Hypothesis ${hypothesis.rank}`}>
       <header>
@@ -19,10 +20,10 @@ function HypothesisCard({ hypothesis }: { hypothesis: Hypothesis }) {
           {hypothesis.status}
         </span>
       </header>
-      <div className="confidence-bar" role="meter" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Confidence">
-        <div style={{ width: `${pct}%` }} />
-      </div>
-      <p className="small dim mono">{pct}% confidence</p>
+      <p className="small dim">Ranked explanation · model scores are not calibrated probabilities.</p>
+      {(hypothesis.supporting_evidence_ids ?? []).map((id) => <button key={`support-${id}`} onClick={() => selectEvidence(id)}>Supporting evidence #{id}</button>)}
+      {(hypothesis.contradicting_evidence_ids ?? []).map((id) => <button key={`contra-${id}`} onClick={() => selectEvidence(id)}>Contradicting evidence #{id}</button>)}
+      {(hypothesis.uncertainties ?? []).map((line, i) => <p key={`unknown-${i}`} className="small">Unknown: {line}</p>)}
       {hypothesis.supporting_evidence.map((line, i) => (
         <p key={`s${i}`} className="evidence-line">
           {line}
@@ -109,6 +110,7 @@ function ContextPreviewDialog({
   projectId: number;
   onClose: () => void;
 }) {
+  const dialogRef = useDialogFocus(onClose);
   const [preview, setPreview] = useState(initial);
   const [approved, setApproved] = useState(false);
   const previewRequest = useDiagnosisPreview(projectId);
@@ -181,7 +183,7 @@ function ContextPreviewDialog({
   };
 
   return (
-    <div className="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="context-preview-title">
+    <div ref={dialogRef} tabIndex={-1} className="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="context-preview-title">
       <div className="dialog context-preview-dialog">
         <h2 id="context-preview-title">Review exact diagnosis context</h2>
         <div className={`callout ${preview.transmission_required ? "" : "info"}`}>
@@ -365,7 +367,7 @@ export function DiagnosisPanel({ state }: { state: ProjectState }) {
               ) : diagnosis.visual_inspection.board_detected ? (
                 <p className="small">
                   <strong>Board:</strong> {diagnosis.visual_inspection.board_name ?? "Development board (exact model unclear)"}
-                  {` · ${Math.round(diagnosis.visual_inspection.board_confidence * 100)}% visual confidence`}
+                  {" · visual estimate; confirm the model label"}
                 </p>
               ) : (
                 <div className="callout warning"><strong>No development board was reliably recognized.</strong></div>
@@ -378,7 +380,7 @@ export function DiagnosisPanel({ state }: { state: ProjectState }) {
                       <li key={`${peripheral.name}-${index}`} className="small">
                         {peripheral.name}{peripheral.model_candidate ? ` (${peripheral.model_candidate})` : ""}
                         {peripheral.connection ? ` — ${peripheral.connection}` : ""}
-                        {` · ${Math.round(peripheral.confidence * 100)}%`}
+                        {" · model estimate"}
                       </li>
                     ))}
                   </ul>

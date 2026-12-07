@@ -100,6 +100,7 @@ export interface DiagnosisContextPreview {
 export interface ExpectedOutcome { outcome: string; meaning: string }
 
 export interface Hypothesis {
+  supporting_evidence_ids?: number[]; contradicting_evidence_ids?: number[]; uncertainties?: string[];
   id: number; rank: number; cause: string; confidence: number;
   status: HypothesisStatus; supporting_evidence: string[]; contradicting_evidence: string[];
 }

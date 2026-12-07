@@ -1630,6 +1630,13 @@
             "title": "Contradicting Evidence",
             "type": "array"
           },
+          "contradicting_evidence_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Contradicting Evidence Ids",
+            "type": "array"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -1653,6 +1660,20 @@
               "type": "string"
             },
             "title": "Supporting Evidence",
+            "type": "array"
+          },
+          "supporting_evidence_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Supporting Evidence Ids",
+            "type": "array"
+          },
+          "uncertainties": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Uncertainties",
             "type": "array"
           }
         },

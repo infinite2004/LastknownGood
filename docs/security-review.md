@@ -39,3 +39,13 @@ Gitleaks history findings point at synthetic redaction-test fixtures; classify o
 The release job now names the `macos-release` environment and scopes write access to that job. Required reviewers, protected tags, secret scope and environment policy remain owner configuration, not something YAML alone proves. No release was published.
 
 New controls include project revision/fingerprint freshness, model/provider/settings-bound approval, cross-project evidence/component validation, stricter ZIP ambiguity/size checks and an offline activation journal. Typed action allowlists, comprehensive prompt-injection/electrical-safety assurance, concurrent export writer coordination and native signed-artifact boundary testing remain open.
+
+## Next-release implementation review
+
+Typed action v1 remains observational only. New hypothesis provenance is explanatory: IDs must be included in approved context, images must actually be attached, and one ID cannot be simultaneously asserted as support and contradiction. Links do not establish that a claim is true. Repeated completed actions at the same project revision and hardware/firmware fingerprint yield clarification instead of another experiment; new evidence/symptoms can legitimately permit a new review.
+
+Confirmed privacy gap fixed: recursive outbound redaction now includes project/component labels, user-authored dictionary keys, previous outcomes and checkpoint fields. No pattern-based redactor guarantees removal of all possible secrets; review the preview.
+
+Packaging now stamps backend source/dependencies, checks runtime source identity, selects exact-version DMGs, stages checksummed assets without overwriting old generations and requires a clean exact tag plus Developer ID verification for trusted-release asset preparation. PyInstaller receives the real Developer ID identity to sign collected native libraries before freezing. Ad-hoc artifacts are rejected by release verification. Signing/notarization is not claimed until credentials are supplied through the protected environment and the signed native runtime/clean-Mac gates pass.
+
+Sources: [PyInstaller macOS signing](https://pyinstaller.org/en/stable/feature-notes.html#macos-binary-code-signing), [Apple distribution](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution), [Apple notarization](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution). No signing credentials were read, changed or placed in source.

@@ -72,3 +72,9 @@ Ask the participant to:
 
 Stop the session if the participant withdraws, unexpected personal/private data appears, the app could alter non-disposable data, or a hardware/electrical safety concern emerges. Record only a safe categorical stop reason.
 
+
+## Next packaged five-user round
+
+Status: preparation only; zero new participant results. Use the exact candidate checksum and existing five controlled synthetic fault scenarios. Record installation success, setup time, independent loop completion, fault-identification time, unnecessary/repeated tests, checkpoint creation, restoration interpretation, offline/cloud distinction, assistance and observed usability issues. Keep raw participant data private and use consented pseudonymous IDs in summaries.
+
+Targets remain 4/5 independent loop completions, 4/5 correct checkpoint/comparison/recovery interpretation, 5/5 simulated-versus-cloud understanding, and no data loss or safety bypass. If comparing ordinary assistant + IDE + serial monitor, counterbalance equivalent scenarios, equalize available evidence and assistance, and record order. Synthetic dry runs are not participant sessions. Resolve demonstrated P0/P1 findings before broader distribution.

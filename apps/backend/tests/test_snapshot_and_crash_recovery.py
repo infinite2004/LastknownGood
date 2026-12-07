@@ -255,12 +255,12 @@ def test_legacy_action_migration_preserves_history_and_upgrades_import_in_stagin
         db.commit()
     legacy_archive = Path(recovery.export_full_data(source)["archive"])
     prepare_database(source)
-    assert current_revision(database_path(source)) == "0006"
+    assert current_revision(database_path(source)) == "0007"
     with closing(sqlite3.connect(database_path(source))) as db:
         statuses = dict(db.execute("SELECT title,status FROM experiments"))
     assert statuses == {"Legacy proposal": "cancelled", "Historical result": "completed"}
     target = dataset(tmp_path / "target", "old")
     result = recovery.import_full_data(target, legacy_archive)
-    assert result["database_revision"] == "0006"
+    assert result["database_revision"] == "0007"
     assert value(target) == "legacy-data"
-    assert current_revision(database_path(target)) == "0006"
+    assert current_revision(database_path(target)) == "0007"

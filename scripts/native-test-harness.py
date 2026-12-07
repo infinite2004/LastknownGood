@@ -14,7 +14,6 @@ import json
 import os
 import secrets
 import signal
-import socket
 import subprocess
 import sys
 import tempfile
@@ -81,7 +80,9 @@ def lock_free(path: Path) -> bool:
             return False
 
 
-def run_case(executable: Path, mode: str, default: Path) -> dict[str, Any]:
+def run_case(
+    executable: Path, mode: str, default: Path, review_seconds: int = 0
+) -> dict[str, Any]:
     root = Path(tempfile.mkdtemp(prefix="lkg-native-sprint-")).resolve()
     root.chmod(0o700)
     marker = root / ".native-test-owner"
@@ -171,6 +172,24 @@ def run_case(executable: Path, mode: str, default: Path) -> dict[str, Any]:
                         or not identity["native_test_mode"]
                     ):
                         raise RuntimeError("Native test runtime is not isolated/mock.")
+                    build = identity.get("build", {})
+                    if not build.get("available"):
+                        raise RuntimeError("Frozen build provenance is missing.")
+                    import importlib.util
+
+                    spec = importlib.util.spec_from_file_location(
+                        "lkg_provenance",
+                        Path(__file__).with_name("build-provenance.py"),
+                    )
+                    assert spec is not None and spec.loader is not None
+                    provenance = importlib.util.module_from_spec(spec)
+                    spec.loader.exec_module(provenance)
+                    if build["backend_source_sha256"] != provenance.backend_digest():
+                        raise RuntimeError(
+                            "The packaged backend differs from current source; rebuild before testing."
+                        )
+                    result["frozen_source_verified"] = True
+                    result["build"] = build
                     result["backend_pid"] = identity["pid"]
                     result["effective_root_verified"] = True
                     break
@@ -206,6 +225,7 @@ def run_case(executable: Path, mode: str, default: Path) -> dict[str, Any]:
         )
         api("/capture-inbox/settings", {"enabled": True, "watch_path": None}, "PUT")
         import io
+
         from PIL import Image
 
         pixels = Image.new("RGB", (120, 80), "blue")
@@ -265,6 +285,13 @@ def run_case(executable: Path, mode: str, default: Path) -> dict[str, Any]:
             hashlib.sha256(export_path.read_bytes()).hexdigest() == exported["sha256"]
         )
         result["full_export_verified"] = True
+        if mode == "normal" and review_seconds:
+            for _ in range(review_seconds):
+                if process.poll() is not None:
+                    raise RuntimeError(
+                        "The supervised app exited during native review."
+                    )
+                time.sleep(1)
         if mode == "normal":
             control = root / ".native-test-control.json"
             control.write_text(json.dumps({"action": "ui_quit", "token": token}))
@@ -305,6 +332,7 @@ def run_case(executable: Path, mode: str, default: Path) -> dict[str, Any]:
                     "IMPORT",
                 ],
                 env=environment,
+                check=False,
                 capture_output=True,
                 text=True,
                 timeout=30,
@@ -373,6 +401,9 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--app", required=True, type=Path)
     parser.add_argument("--mode", choices=("normal", "forced", "both"), default="both")
+    parser.add_argument(
+        "--review-seconds", type=int, choices=range(301), default=0, metavar="0..300"
+    )
     args = parser.parse_args()
     if sys.platform != "darwin":
         raise SystemExit("Native macOS validation requires macOS.")
@@ -388,7 +419,7 @@ def main() -> int:
             "Close the ordinary application before native isolation validation."
         )
     results = [
-        run_case(executable, mode, default)
+        run_case(executable, mode, default, args.review_seconds)
         for mode in (("normal", "forced") if args.mode == "both" else (args.mode,))
     ]
     print(json.dumps(results, indent=2))

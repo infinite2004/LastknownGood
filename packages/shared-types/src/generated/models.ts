@@ -267,6 +267,9 @@ export interface HTTPValidationError {
 }
 
 export interface HypothesisOut {
+  supporting_evidence_ids?: Array<number>;
+  contradicting_evidence_ids?: Array<number>;
+  uncertainties?: Array<string>;
   id: number;
   rank: number;
   cause: string;

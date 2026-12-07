@@ -50,3 +50,17 @@ Publication is not authorized by this checklist. Do not publish or change signin
 - [x] Current packaged synthetic normal UI-command quit, offline import/restart/history and separate forced-termination checks; real-data fingerprints unchanged.
 
 Current results and qualifications supersede earlier counts: [sprint report](next-development-sprint.md). External release gates above remain open.
+
+## Next-release validation round
+
+- [x] Validated supporting/contradicting hypothesis references and uncertainty; qualitative UI ranking.
+- [x] Withhold unchanged repeated completed actions; allow fresh serial/evidence inputs.
+- [x] Recursive outbound redaction includes project labels, history and keys.
+- [x] Ten-case deterministic diagnostic benchmark; mock/live evidence separated.
+- [x] Modal keyboard lifecycle and evidence navigation/error recovery component checks.
+- [x] Owner-run Monoscribe, four-board, ten-photo, camera, cross-Mac and five-user protocols prepared.
+- [x] Preparation-first live runner with exact context approval and one-request cap; zero paid calls during development.
+- [x] Exact-version staged asset manifest/checksums and signing pipeline safeguards implemented.
+- [ ] Alpha.5 version approval, trusted signed artifact and hosted release-commit evidence.
+
+Current authoritative results, defects, artifact identity and external gates: [next-release-audit.md](next-release-audit.md). The ~70% production estimate remains unchanged.

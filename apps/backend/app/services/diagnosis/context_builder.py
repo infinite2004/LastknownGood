@@ -14,7 +14,7 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
-from typing import Literal, cast
+from typing import Any, Literal, cast
 
 from sqlalchemy.orm import Session
 
@@ -164,7 +164,13 @@ def build_context(
     )
     previous_experiments = []
     for experiment in previous:
-        entry: dict[str, object] = {"title": experiment.title, "status": experiment.status, "risk": experiment.risk_level}
+        entry: dict[str, object] = {
+            "id": experiment.id,
+            "title": experiment.title,
+            "status": experiment.status,
+            "risk": experiment.risk_level,
+            "action": json.loads(experiment.action_json) if experiment.action_json else None,
+        }
         if experiment.result is not None:
             entry["outcome"] = experiment.result.outcome
             entry["hypothesis_effect"] = experiment.result.hypothesis_effect
@@ -214,6 +220,23 @@ def build_context(
         last_known_good=last_known_good,
         redactions_applied=redaction_count,
     )
+
+    # Project labels, previous results, checkpoint fields and dictionary keys
+    # are user-authored too; excerpt-only redaction is insufficient.
+    def redact_value(value: Any) -> Any:
+        nonlocal redaction_count
+        if isinstance(value, str):
+            cleaned, count = redact_secrets(value)
+            redaction_count += count
+            return cleaned
+        if isinstance(value, list):
+            return [redact_value(item) for item in value]
+        if isinstance(value, dict):
+            return {redact_value(key): redact_value(item) for key, item in value.items()}
+        return value
+
+    context = DiagnosticContext.model_validate(redact_value(context.model_dump()))
+    context.redactions_applied = redaction_count
     context.image_attachments = image_attachments
     return context
 

@@ -5,7 +5,7 @@ spec's structured-output example exactly and is validated before persistence.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator, model_validator
 
@@ -285,7 +285,13 @@ class ProposedTest(BaseModel):
     requires_confirmation: bool = False
 
 
+EvidenceId = Annotated[int, Field(strict=True, ge=1)]
+
+
 class HypothesisPayload(BaseModel):
+    supporting_evidence_ids: list[EvidenceId] = Field(default_factory=list, max_length=20)
+    contradicting_evidence_ids: list[EvidenceId] = Field(default_factory=list, max_length=20)
+    uncertainties: list[str] = Field(default_factory=list, max_length=10)
     cause: str = Field(min_length=1)
     confidence: float = Field(ge=0.0, le=1.0)
     supporting_evidence: list[str] = Field(default_factory=list)
@@ -416,6 +422,9 @@ class ProviderHealthOut(BaseModel):
 
 
 class HypothesisOut(ORMModel):
+    supporting_evidence_ids: list[int] = Field(default_factory=list)
+    contradicting_evidence_ids: list[int] = Field(default_factory=list)
+    uncertainties: list[str] = Field(default_factory=list)
     id: int
     rank: int
     cause: str
