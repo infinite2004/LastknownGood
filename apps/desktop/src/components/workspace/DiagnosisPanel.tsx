@@ -51,6 +51,8 @@ function NextTestCard({ experiment, projectId }: { experiment: Experiment; proje
         <RiskBadge risk={experiment.risk_level} />
       </div>
       <strong>{experiment.title}</strong>
+      {experiment.action && <p className="small dim">Action contract v{experiment.action.version} · {experiment.action.kind} · backend-defined observation</p>}
+      {experiment.power_disconnected && <p className="callout warning">Disconnect all board and peripheral power first. Inspection only; do not change connections.</p>}
       {experiment.rationale && <p className="small dim">{experiment.rationale}</p>}
 
       <ol>

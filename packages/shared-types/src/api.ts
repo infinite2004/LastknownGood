@@ -133,6 +133,8 @@ export interface Job {
 }
 
 export interface Experiment {
+  action?: import("./generated/models").DiagnosticAction | null;
+  prerequisites?: string[]; power_disconnected?: boolean; reversible?: boolean;
   id: number; project_id: number; diagnosis_id: number | null; hypothesis_id: number | null;
   title: string; rationale: string | null; instructions: string[]; allowed_changes: string[];
   risk_level: RiskLevel; requires_confirmation: boolean;

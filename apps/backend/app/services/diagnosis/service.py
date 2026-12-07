@@ -19,6 +19,7 @@ from app.db.models.entities import Diagnosis, Experiment, Hypothesis, Observatio
 from app.domain.safety import validate_test
 from app.domain.workflow import WorkflowEvent, WorkflowState, can
 from app.prompts.diagnosis_v1 import PROMPT_VERSION
+from app.schemas.actions import DiagnosticAction
 from app.schemas.contracts import (
     DiagnosisContextPreview,
     DiagnosisContextPreviewRequest,
@@ -31,6 +32,7 @@ from app.schemas.contracts import (
     HypothesisStatus,
     RiskLiteral,
 )
+from app.services.diagnosis.actions import compile_action
 from app.services.diagnosis.anthropic_provider import AnthropicDiagnosisProvider
 from app.services.diagnosis.context_builder import build_context_preview
 from app.services.diagnosis.gemini_provider import GeminiDiagnosisProvider
@@ -157,16 +159,19 @@ async def run_diagnosis(db: Session, project: Project, request: DiagnosisRequest
     apply_workflow_event(db, project, WorkflowEvent.DIAGNOSIS_REQUESTED)
     project.status = "broken"
     record_event(db, project.id, "diagnosis_requested", f"Diagnosis requested from {provider.name}/{provider.model}")
-    board_voltage = project.board_profile.voltage_level if project.board_profile else None
-    verdict = validate_test(response.next_test.model_dump(), board_voltage=board_voltage)
-    if not verdict.allowed:
-        record_event(
-            db, project.id, "diagnosis_rejected", "Proposed test rejected by safety validator", description="; ".join(verdict.reasons)
-        )
+    if response.action is None:
         raise ApplicationError(
-            status_code=422,
-            detail="The proposed test was rejected by the safety validator: " + "; ".join(verdict.reasons),
+            status_code=422, detail="The safety validator requires a typed action v1; free-text instructions cannot authorize a test."
         )
+    decision = compile_action(db, project, response.action)
+    test = decision.test
+    verdict = (
+        validate_test(test.model_dump(), board_voltage=project.board_profile.voltage_level if project.board_profile else None)
+        if test
+        else None
+    )
+    if verdict is not None and not verdict.allowed:
+        raise ApplicationError(status_code=422, detail="The backend action failed the safety validator: " + "; ".join(verdict.reasons))
 
     diagnosis = Diagnosis(
         project_id=project.id,
@@ -177,7 +182,7 @@ async def run_diagnosis(db: Session, project: Project, request: DiagnosisRequest
         input_context_json=context.model_dump_json(),
         summary=response.summary,
         visual_inspection_json=response.visual_inspection.model_dump_json(),
-        missing_information_json=json.dumps(response.missing_information),
+        missing_information_json=json.dumps(list(decision.clarification) or response.missing_information),
         warnings_json=json.dumps(response.warnings),
     )
     db.add(diagnosis)
@@ -198,10 +203,15 @@ async def run_diagnosis(db: Session, project: Project, request: DiagnosisRequest
         hypothesis_rows.append(row)
     db.flush()
 
-    test = response.next_test
+    if test is None:
+        project.workflow_state = WorkflowState.OBSERVING.value
+        record_event(db, project.id, "diagnosis_clarification_requested", "More information required; no experiment authorized")
+        return serialize_diagnosis(diagnosis)
+    assert verdict is not None
     experiment = Experiment(
         project_id=project.id,
         diagnosis_id=diagnosis.id,
+        action_json=response.action.model_dump_json(),
         project_revision=project.revision,
         proposal_digest=proposal_digest(db, project),
         hypothesis_id=hypothesis_rows[0].id,
@@ -263,7 +273,13 @@ def serialize_diagnosis(diagnosis: Diagnosis, *, proposed_experiment_id: int | N
 
 
 def serialize_experiment(experiment: Experiment) -> ExperimentOut:
+    action = DiagnosticAction.model_validate_json(experiment.action_json) if experiment.action_json else None
+    power_off = action is not None and action.kind in {"inspect_pin", "inspect_component", "inspect_power"}
     return ExperimentOut(
+        action=action,
+        prerequisites=["Disconnect board and peripheral power before inspection."] if power_off else [],
+        power_disconnected=power_off,
+        reversible=True,
         id=experiment.id,
         project_id=experiment.project_id,
         diagnosis_id=experiment.diagnosis_id,

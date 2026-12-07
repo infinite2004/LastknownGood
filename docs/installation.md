@@ -17,3 +17,7 @@ No official signed release was present in the December 6, 2026 repository audit.
 The official DMG includes the local backend and needs no Python, Node.js, Rust, Tauri, terminal, or repository clone. Intel Macs, Windows, and Linux are not supported.
 
 After creating a project, use **Edit project and hardware** to configure components, pins, power, serial preferences, or relink moved firmware/Git folders. Review expected versus observed behavior before diagnosis.
+
+## Capture Inbox update
+
+The optional [Capture Inbox](capture-inbox.md) accepts local JPEG/PNG transfers with metadata normalization and explicit project attachment. It never uploads automatically. No wearable SDK or phone companion is implemented; [future architecture](wearable-roadmap.md) is design only. Packaged apps include the backend and dependencies; ordinary users do not install Python, Node or Rust. Current production gates are tracked in [the sprint report](next-development-sprint.md).

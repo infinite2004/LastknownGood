@@ -18,3 +18,7 @@ Use a spare supported Mac or appropriate isolated native environment and disposa
 
 
 Final local artifact: `0.1.0-alpha.4`, arm64, macOS 15.3.1, 25,464,297 bytes. SHA-256: `a0fdde4f897c658eaf72fecb0679e3b28ef4113bd0fa0772e2bb6c706457f4fc`. App signature integrity and DMG checksum verification passed with an ad-hoc identity. A supervised native executable launch verified temporary-directory readiness and an unchanged default database, then released its lock on termination. Native GUI quit did not run and a stopped status marker was not observed. This is development-host subprocess evidence, not a clean-machine/Finder/camera pass. The first native inspection exposed an ignored data override; restoration and the tested fix are documented in the completion audit.
+
+## December 7 sprint evidence boundary
+
+Typed actions, coordinated recovery, and synthetic Capture Inbox tests are recorded in [the sprint report](next-development-sprint.md). They do not constitute physical board, real glasses/phone transfer, paid-provider, packaged camera permission, human accessibility, or clean-Mac evidence. Existing pending matrix entries remain pending.

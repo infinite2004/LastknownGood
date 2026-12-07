@@ -9,6 +9,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator, model_validator
 
+from app.schemas.actions import DiagnosticAction
+
 ProjectStatus = Literal["setup", "working", "broken", "testing", "unknown", "archived"]
 RiskLiteral = Literal["low", "caution", "blocked"]
 HypothesisStatus = Literal["unconfirmed", "testing", "confirmed", "rejected"]
@@ -316,7 +318,8 @@ class DiagnosisResponse(BaseModel):
 
     summary: str = Field(min_length=1)
     hypotheses: list[HypothesisPayload] = Field(min_length=1, max_length=5)
-    next_test: ProposedTest
+    action: DiagnosticAction | None = None
+    next_test: ProposedTest | None = None  # legacy explanatory data, never executable authorization
     visual_inspection: VisualInspection = Field(default_factory=VisualInspection)
     missing_information: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
@@ -443,6 +446,10 @@ class DiagnosisOut(ORMModel):
 
 
 class ExperimentOut(ORMModel):
+    action: DiagnosticAction | None = None
+    prerequisites: list[str] = Field(default_factory=list)
+    power_disconnected: bool = False
+    reversible: bool = True
     id: int
     project_id: int
     diagnosis_id: int | None
@@ -584,3 +591,32 @@ class ErrorEnvelope(BaseModel):
 class CheckpointExtractRequest(CheckpointRestoreDryRunRequest):
     archive_file_sha256: str = Field(min_length=64, max_length=64)
     approved: bool = False
+
+
+class CaptureSettingsUpdate(BaseModel):
+    enabled: bool
+    watch_path: str | None = None
+
+
+class CaptureAttachRequest(BaseModel):
+    project_id: int = Field(ge=1)
+    observation_id: int | None = Field(default=None, ge=1)
+    experiment_id: int | None = Field(default=None, ge=1)
+    include_in_ai_context: bool = False
+
+
+class CaptureItemOut(ORMModel):
+    id: int
+    source_sha256: str
+    normalized_sha256: str
+    title: str
+    source: str
+    status: str
+    width: int
+    height: int
+    size_bytes: int
+    project_id: int | None
+    observation_id: int | None
+    experiment_id: int | None
+    evidence_id: int | None
+    created_at: datetime

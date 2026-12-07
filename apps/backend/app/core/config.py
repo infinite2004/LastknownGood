@@ -62,6 +62,12 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     backup_retention: int = Field(default=5, ge=1, le=50)
     app_version: str = "0.1.0-alpha.4"
+    native_test_mode: bool = False
+    capture_inbox_enabled: bool = False
+    capture_watch_path: str | None = None
+    capture_max_pixels: int = Field(default=20_000_000, ge=10000, le=40_000_000)
+    capture_max_items: int = Field(default=100, ge=1, le=1000)
+    capture_max_storage_bytes: int = Field(default=200 * 1024 * 1024, ge=1024 * 1024)
     parent_pid: int | None = Field(default=None, ge=1)
     launch_token: SecretStr | None = Field(default_factory=lambda: SecretStr(secrets.token_urlsafe(32)), repr=False)
 

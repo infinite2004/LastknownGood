@@ -12,6 +12,7 @@ import json
 from datetime import UTC, datetime
 from typing import Any
 
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from app.core.errors import ApplicationError
@@ -19,7 +20,9 @@ from app.db.models.entities import Component, Experiment, ExperimentResult, Hypo
 from app.domain.hashing import hash_firmware_tree
 from app.domain.safety import validate_test
 from app.domain.workflow import WorkflowEvent
+from app.schemas.actions import DiagnosticAction
 from app.schemas.contracts import ExperimentCompleteRequest
+from app.services.diagnosis.actions import compile_action
 from app.services.firmware.git_tracker import get_git_state
 from app.services.projects import apply_workflow_event
 from app.services.timeline import record_event
@@ -75,18 +78,18 @@ def start_experiment(db: Session, experiment_id: int, *, confirm_caution: bool) 
         raise ApplicationError(status_code=409, detail="This proposal is obsolete. Review the project and run diagnosis again.")
     if experiment.proposal_digest != proposal_digest(db, project):
         raise ApplicationError(status_code=409, detail="Hardware or firmware changed. Run diagnosis again before starting this test.")
-    verdict = validate_test(
-        {
-            "title": experiment.title,
-            "rationale": experiment.rationale,
-            "instructions": json.loads(experiment.instructions_json),
-            "allowed_changes": json.loads(experiment.allowed_changes_json),
-            "risk": experiment.risk_level,
-            "requires_confirmation": experiment.requires_confirmation,
-            "expected_outcomes": json.loads(experiment.expected_outcomes_json),
-        },
-        board_voltage=project.board_profile.voltage_level if project.board_profile else None,
-    )
+    if not experiment.action_json:
+        raise ApplicationError(status_code=409, detail="This historical proposal has no typed authorization. Request a new diagnosis.")
+    decision = compile_action(db, project, DiagnosticAction.model_validate_json(experiment.action_json))
+    if decision.test is None:
+        raise ApplicationError(status_code=409, detail="This action needs clarification before a test can start.")
+    plan = decision.test
+    experiment.title = plan.title
+    experiment.instructions_json = json.dumps(plan.instructions)
+    experiment.allowed_changes_json = json.dumps(plan.allowed_changes)
+    experiment.expected_outcomes_json = json.dumps([item.model_dump() for item in plan.expected_outcomes])
+    experiment.risk_level = plan.risk
+    verdict = validate_test(plan.model_dump(), board_voltage=project.board_profile.voltage_level if project.board_profile else None)
     if not verdict.allowed:
         raise ApplicationError(status_code=422, detail="This test no longer passes safety validation: " + "; ".join(verdict.reasons))
     experiment.requires_confirmation = verdict.requires_confirmation
@@ -101,6 +104,15 @@ def start_experiment(db: Session, experiment_id: int, *, confirm_caution: bool) 
             status_code=428,
             detail="This is a caution-level test. Confirm that you have read the power-off instructions before starting.",
         )
+    claimed = db.scalar(
+        update(Experiment)
+        .where(Experiment.id == experiment.id, Experiment.status == "proposed")
+        .values(status="running")
+        .returning(Experiment.id)
+        .execution_options(synchronize_session=False)
+    )
+    if claimed is None:
+        raise ApplicationError(status_code=409, detail="This proposal was already started or invalidated. Refresh the workspace.")
     apply_workflow_event(db, project, WorkflowEvent.TEST_STARTED)
     project.status = "testing"
     experiment.before_state_json = json.dumps(_state_snapshot(db, project))

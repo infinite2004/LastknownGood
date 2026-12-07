@@ -130,3 +130,7 @@ evidence/serial/checkpoints/exports, logs).
 ## License
 
 MIT — see `LICENSE`.
+
+## Optional Capture Inbox
+
+The experimental, disabled-by-default [Capture Inbox](docs/capture-inbox.md) imports locally transferred JPEG/PNG photos, strips image metadata, and requires explicit project attachment. Cloud diagnosis retains its separate context approval. No wearable, direct glasses SDK, phone companion, or remote gateway is required or implemented. See the [sprint report](docs/next-development-sprint.md) for current evidence and remaining production gates.

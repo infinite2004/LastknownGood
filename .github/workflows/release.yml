@@ -56,6 +56,8 @@ jobs:
         run: ./scripts/build-signed-release.sh
       - name: Verify signature, Gatekeeper, and stapled ticket
         run: ./scripts/verify-signed-release.sh
+      - name: Isolated native workflow and shutdown validation
+        run: .venv/bin/python scripts/native-test-harness.py --app "$PWD/apps/desktop/src-tauri/target/release/bundle/macos/LastKnownGood.app" --mode both
       - name: Prepare stable release assets
         run: ./scripts/prepare-release-assets.sh
       - name: Publish GitHub prerelease

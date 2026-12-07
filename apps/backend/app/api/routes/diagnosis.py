@@ -10,6 +10,7 @@ from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadF
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
+from app.core.artifacts import delete_after_commit, register_created_file
 from app.core.config import get_settings
 from app.core.paths import project_dir
 from app.db.models.entities import (
@@ -147,6 +148,8 @@ async def upload_evidence(
         extraction_metadata_json=extraction_metadata_json,
     )
     project_service.revise_project(db, project_service.get_project_or_404(db, project_id), "Evidence added")
+    if file_path:
+        register_created_file(db, Path(file_path))
     db.add(evidence)
     db.flush()
     record_event(
@@ -162,7 +165,7 @@ async def upload_evidence(
         try:
             get_job_manager().create(db, "evidence_extraction", project_id, {"evidence_id": evidence.id})
         except JobQueueError as error:
-            await anyio.Path(file_path).unlink(missing_ok=True)
+            delete_after_commit(db, Path(file_path))
             db.delete(evidence)
             db.commit()
             raise HTTPException(status_code=error.status_code, detail=str(error)) from error
@@ -200,9 +203,14 @@ def delete_evidence(evidence_id: int, db: Session = Depends(get_db)) -> None:
     if evidence.file_path and Path(evidence.file_path).exists():
         base = project_dir(evidence.project_id, "evidence")
         if is_within_directory(str(base), evidence.file_path):
-            Path(evidence.file_path).unlink(missing_ok=True)
+            delete_after_commit(db, Path(evidence.file_path))
     record_event(db, evidence.project_id, "evidence_removed", f"Evidence removed: {evidence.title}")
     project_service.revise_project(db, project_service.get_project_or_404(db, evidence.project_id), "Evidence removed")
+    from app.db.models.entities import CaptureItem
+
+    for capture in db.query(CaptureItem).filter_by(evidence_id=evidence.id).all():
+        capture.evidence_id = None
+        capture.status = "review"
     db.delete(evidence)
 
 

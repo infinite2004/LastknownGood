@@ -33,6 +33,8 @@ jobs:
       - run: ./scripts/package-macos.sh
       - name: Authenticated sidecar readiness and shutdown smoke test
         run: ./scripts/smoke-sidecar.sh
+      - name: Isolated native workflow and shutdown validation
+        run: .venv/bin/python scripts/native-test-harness.py --app "$PWD/apps/desktop/src-tauri/target/release/bundle/macos/LastKnownGood.app" --mode both
       - uses: actions/upload-artifact@v4
         with:
           name: unsigned-macos-arm64-smoke

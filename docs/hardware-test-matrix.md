@@ -14,3 +14,7 @@ Record app version/checksum, macOS version, board/USB adapter identity, cable, p
 For each board, complete symptom → evidence → diagnosis → one reversible test → result → working → checkpoint → restart. Disconnect during the test and confirm its result obligation remains intact. Export logs to compare persisted acquisition with display losses. The app reports measured WebSocket evictions and persistence failures; device/driver acquisition loss remains unknown without an independent reference counter.
 
 Existing detailed protocol: [serial-hardware-matrix.md](serial-hardware-matrix.md).
+
+## December 7 sprint evidence boundary
+
+Typed actions, coordinated recovery, and synthetic Capture Inbox tests are recorded in [the sprint report](next-development-sprint.md). They do not constitute physical board, real glasses/phone transfer, paid-provider, packaged camera permission, human accessibility, or clean-Mac evidence. Existing pending matrix entries remain pending.

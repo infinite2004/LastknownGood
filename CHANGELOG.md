@@ -40,3 +40,11 @@
 - Added generated OpenAPI/TypeScript contracts, CI/security/package/release workflows, and closed-alpha documentation.
 
 External signing, notarization, clean-machine, physical-hardware, live-provider, and five-user evidence remain pending before this version can be published.
+
+### Next development sprint (0.1.0-alpha.4 development)
+
+- Add backend-compiled typed diagnostic actions, clarification and start-time authorization.
+- Coordinate SQLite/artifact snapshots and strengthen journal recovery/legacy import.
+- Add optional local Capture Inbox with bounded metadata-free photo normalization and explicit evidence association.
+- Add independent native test isolation and supervised workflow/shutdown harness.
+- Patch serde_json to 1.0.157; document production gates and deferred wearable architecture.

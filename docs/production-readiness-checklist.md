@@ -1,6 +1,6 @@
 # Production readiness checklist
 
-Updated December 6, 2026. Evidence is in [production-completion-audit.md](production-completion-audit.md). Checked means implemented and tested locally, never an implied hardware/native/live-provider pass.
+Updated December 7, 2026. Evidence is in [production-completion-audit.md](production-completion-audit.md). Checked means implemented and tested locally, never an implied hardware/native/live-provider pass.
 
 ## Product and application boundaries
 
@@ -15,13 +15,15 @@ Updated December 6, 2026. Evidence is in [production-completion-audit.md](produc
 - [x] Import activation journal and restart rollback/commit handling.
 - [x] Background file writes drain during shutdown; operation/job result committed together.
 - [ ] Full accessibility audit and observed ordinary-user native journeys.
-- [ ] Typed allowlisted diagnostic actions beyond existing text/category safety rules.
-- [ ] Complete independent service/transaction review and concurrent export/artifact coordination.
-- [ ] Power-loss fault injection at every import journal boundary, including filesystem durability.
+- [x] Versioned allowlisted observational actions compiled by the backend; ownership/revision/prerequisite/clarification gates.
+- [x] Shared ORM/artifact writer barrier and coordinated SQLite-backup snapshots with concurrent writer tests.
+- [ ] Independent production service/transaction review.
+- [x] Injected process-loss tests at activation and repeated rollback transitions, including preferences and missing-generation failures.
+- [ ] Real power-loss/filesystem durability and clean-machine recovery drills.
 
 ## Verification and distribution
 
-- [x] Final full quality gate on completed work (198 backend, 33 frontend, 2 Rust; domain subset 49).
+- [x] Current automated gates: 262 backend, 36 frontend, 3 Rust; domain subset 49. Native acceptance remains separately pending.
 - [x] Final fresh sidecar/app/DMG build, authenticated smoke, integrity/checksum evidence (ad-hoc local artifact only).
 - [x] Corrected supervised native startup uses temporary data and leaves default DB unchanged; lock released after termination.
 - [ ] Normal native UI quit, visual startup and full native user journeys.
@@ -38,3 +40,12 @@ Updated December 6, 2026. Evidence is in [production-completion-audit.md](produc
 - [ ] All P0/P1 findings resolved before public expansion.
 
 Publication is not authorized by this checklist. Do not publish or change signing credentials automatically.
+
+## December 7 sprint additions
+
+- [x] Optional local Capture Inbox, normalization/metadata stripping, explicit association, retries/quotas, watcher and backup integration.
+- [x] Future wearable architecture documented; no direct SDK or remote sidecar exposure.
+- [x] Independent native isolation guards and authenticated effective-root verification before mutations.
+- [ ] Complete current packaged native normal/forced/recovery checks after the ordinary app is closed.
+
+Current results and qualifications supersede earlier counts: [sprint report](next-development-sprint.md). External release gates above remain open.

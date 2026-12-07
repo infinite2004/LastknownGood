@@ -74,3 +74,19 @@ def remove_api_key() -> None:
     if provider not in {"anthropic", "openai", "gemini"}:
         raise HTTPException(status_code=422, detail="Select a cloud AI provider before removing an API key.")
     delete_api_key(provider)
+
+
+@settings_router.get("/runtime-identity")
+def runtime_identity() -> dict[str, object]:
+    import os
+
+    from app.db.migrations import database_path
+
+    settings = get_settings()
+    return {
+        "data_directory": str(settings.data_dir),
+        "database_path": str(database_path(settings)),
+        "provider": settings.ai_provider,
+        "pid": os.getpid(),
+        "native_test_mode": settings.native_test_mode,
+    }

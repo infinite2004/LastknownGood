@@ -1,6 +1,6 @@
 # LastKnownGood: production status, features, and architecture
 
-Updated December 6, 2026 after starting the Production Completion Directive. Working-tree changes are based on local commit `7080490` (`Address visual diagnosis review feedback`). Current application version: `0.1.0-alpha.4`.
+Updated December 7, 2026. The next development sprint builds on `3e026e5`; see [the sprint report](next-development-sprint.md) for current verification and remaining gates. Current application version: `0.1.0-alpha.4`.
 
 ## 1. Where the project stands
 
@@ -49,9 +49,15 @@ These are engineering estimates, not measured completion statistics, time estima
 
 **User:** Choose a provider in Settings, request diagnosis, review outbound context for cloud use, and approve transmission. Read up to five ranked hypotheses and one proposed test. Start the test, explicitly confirm caution-level work, then record the result or cancel. Repeat until the project works.
 
-**Backend:** A persisted diagnosis job builds bounded context from project state, symptom, evidence, recent serial output, and firmware/Git information. The selected provider returns structured output. Schema checks and independent safety rules run before diagnosis/hypotheses/proposed experiment are persisted. Experiment services capture state and enforce one active test and result recording before another test.
+**Backend:** A persisted diagnosis job builds bounded context from project state, symptom, evidence, recent serial output, and firmware/Git information. The selected provider returns structured output. A versioned typed action specifies a supported kind, owned target and project revision. The backend compiles instructions, prerequisites, risk and expected observations; model prose cannot authorize a test. Missing information returns clarification without an experiment. Start rechecks current state and claims the proposal atomically. Historical results remain readable; migration cancels unstarted legacy proposals. Experiment services capture state and enforce one active test and result recording before another test.
 
 **Limit:** Offline output is deterministic demonstration logic, not general AI reasoning. Cloud adapters exist for Anthropic, OpenAI, and Gemini, but mocked tests do not verify current model availability, credentials, billing, or actual service behavior. Safety rules reduce risk; their keyword/category checks are not an electrical safety certification.
+
+### Experimental Capture Inbox
+
+**User:** Enable the optional feature, choose/drop JPEG/PNG photos transferred from a phone or glasses, or explicitly select a dedicated watched folder. Review each local photo, select a project and optional symptom/experiment, and attach it. Retry failed transfers or remove inbox copies. It works without wearable hardware.
+
+**Backend:** A shared ingestion service verifies actual decoding, byte/pixel/storage limits, orientation, metadata stripping, checksums and duplicates before private staging. Explicit attachment reuses project Evidence and revision rules; no import action triggers cloud transmission. Inbox artifacts participate in coordinated export/import. See [Capture Inbox](capture-inbox.md) for limits and [future wearable design](wearable-roadmap.md) for deferred integrations.
 
 ### Workspace: timeline
 
@@ -97,7 +103,7 @@ These are engineering estimates, not measured completion statistics, time estima
 
 **User:** Select Offline Demo, Anthropic, OpenAI, or Gemini; store/remove provider keys; check provider health; export all app data and diagnostics. In the packaged app, import a full-data export. Startup recovery offers retry, logs/data access, backup recovery, recovery export, and a confirmation-protected reset.
 
-**Backend:** Provider preferences persist locally; keys use the OS keychain, with supported environment-key paths. Full exports contain a consistent SQLite backup and project artifacts with manifest/checksums, excluding credentials and operational logs/caches. Import stops the sidecar, validates/stages data, creates a pre-import safety backup, activates data with rollback support, then restarts. Activation now has a durable recovery journal processed under the instance lock before migrations; interrupted activation rolls back and a committed activation is retained. Full power-loss injection and coordinated concurrent-export testing remain open. Reset preserves previous data rather than deleting it outright.
+**Backend:** Provider preferences persist locally; keys use the OS keychain, with supported environment-key paths. Full exports contain a consistent SQLite backup and project artifacts with manifest/checksums, excluding credentials and operational logs/caches. Import stops the sidecar, validates/stages data, creates a pre-import safety backup, activates data with rollback support, then restarts. Activation now has a durable recovery journal processed under the instance lock before migrations; interrupted activation rolls back and a committed activation is retained. Coordinated snapshot/writer tests and journal-transition crash injection now pass, including repeated rollback and staged legacy migration. Real power loss and clean-machine recovery remain unverified. Reset preserves previous data rather than deleting it outright.
 
 **Limit:** Full import requires the packaged native lifecycle. Exporting a backup does not itself prove successful recovery on another Mac. Paid API access is separate from a ChatGPT subscription.
 

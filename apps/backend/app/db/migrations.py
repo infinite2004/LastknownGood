@@ -6,6 +6,7 @@ import hashlib
 import json
 import shutil
 import sqlite3
+from contextlib import closing
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -83,7 +84,7 @@ def current_revision(path: Path) -> str | None:
     if not path.exists():
         return None
     try:
-        with sqlite3.connect(path) as connection:
+        with closing(sqlite3.connect(path)) as connection, connection:
             row = connection.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='alembic_version'").fetchone()
             if row is None:
                 return None
@@ -97,7 +98,7 @@ def verify_database_integrity(path: Path) -> None:
     if not path.exists():
         return
     try:
-        with sqlite3.connect(path) as connection:
+        with closing(sqlite3.connect(path)) as connection, connection:
             results = [str(row[0]) for row in connection.execute("PRAGMA integrity_check")]
     except sqlite3.DatabaseError as error:
         raise DatabaseStartupError("The database could not be opened for an integrity check.", code="database_corrupt") from error
@@ -138,7 +139,7 @@ def create_database_backup(
     staging_dir.mkdir(mode=0o700)
     try:
         recovery_path = staging_dir / "database.sqlite3"
-        with sqlite3.connect(source_path) as source, sqlite3.connect(recovery_path) as recovery_connection:
+        with closing(sqlite3.connect(source_path)) as source, closing(sqlite3.connect(recovery_path)) as recovery_connection:
             source.backup(recovery_connection)
 
         copied_files: list[Path] = [recovery_path]

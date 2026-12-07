@@ -11,6 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.orm.exc import StaleDataError
 
+from app.core.artifacts import artifact_barrier  # noqa: F401 - registers transaction barrier hooks
 from app.core.config import Settings, get_settings
 from app.core.errors import ApplicationError
 from app.db.base import Base
@@ -26,7 +27,7 @@ def get_engine(settings: Settings | None = None) -> Engine:
         if _engine is None:
             resolved = settings or get_settings()
             _engine = create_engine(resolved.resolved_database_url, connect_args={"check_same_thread": False})
-            _session_factory = sessionmaker(bind=_engine, expire_on_commit=False)
+            _session_factory = sessionmaker(bind=_engine, expire_on_commit=False, info={"lkg_data_root": str(resolved.data_dir)})
         elif settings is not None and str(_engine.url) != settings.resolved_database_url:
             raise RuntimeError("The database engine is already configured for a different application data directory.")
         return _engine

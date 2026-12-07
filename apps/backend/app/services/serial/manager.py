@@ -13,6 +13,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.core.artifacts import artifact_barrier, delete_after_commit
 from app.core.config import Settings, get_settings
 from app.core.paths import project_dir
 from app.db.models.entities import SerialEntry, SerialSession
@@ -65,6 +66,10 @@ class _RotatingLogWriter:
         self.size = path.stat().st_size
 
     def write(self, text: str) -> None:
+        with artifact_barrier().writer():
+            self._write(text)
+
+    def _write(self, text: str) -> None:
         encoded_size = len(text.encode("utf-8"))
         if self.size and self.size + encoded_size > self.max_bytes:
             self.handle.close()
@@ -213,6 +218,7 @@ class SerialManager:
                     log_file_path=str(log_path),
                 )
                 db.add(record)
+                log_path.touch(mode=0o600, exist_ok=False)
                 db.flush()
                 session_id = record.id
                 record_event(
@@ -471,7 +477,8 @@ class SerialManager:
             for index, row in enumerate(rows):
                 size = self._session_file_bytes(row)
                 if index >= keep_count or total > keep_bytes:
-                    self._delete_session_files(row)
+                    for file in self._session_files(row):
+                        delete_after_commit(db, file)
                     total -= size
                     removed.append(row.id)
                     db.delete(row)

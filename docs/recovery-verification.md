@@ -13,3 +13,7 @@ Import activation writes a durable intent before each rename, retains rollback f
 App-managed artifact references are rewritten on import. Unavailable external firmware/Git folders can be relinked in Project settings. A complete portable external-toolchain installation is not bundled by checkpoint restore.
 
 Remaining release gates: coordinate all concurrent artifact writers with export snapshots; stress missing/mutating files and live serial export; inject crashes at every journal/rename/copy step; test migration failure/old-version rollback with packaged artifacts; perform a signed clean-machine export/import/recovery drill and independently verify real device behavior.
+
+## December 7 sprint evidence boundary
+
+Typed actions, coordinated recovery, and synthetic Capture Inbox tests are recorded in [the sprint report](next-development-sprint.md). They do not constitute physical board, real glasses/phone transfer, paid-provider, packaged camera permission, human accessibility, or clean-Mac evidence. Existing pending matrix entries remain pending.

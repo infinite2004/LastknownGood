@@ -191,6 +191,12 @@ def build_context(
     context = DiagnosticContext(
         project={
             "name": project.name,
+            "revision": project.revision,
+            "action_contract_version": 1,
+            "action_targets": {
+                "pins": [{"id": p.id, "signal": p.signal_name} for p in pins],
+                "components": [{"id": c.id, "type": c.type} for c in components],
+            },
             "status": project.status,
             "board": project.board_profile.name if project.board_profile else None,
             "board_voltage": project.board_profile.voltage_level if project.board_profile else None,

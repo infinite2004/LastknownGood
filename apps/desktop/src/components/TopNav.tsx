@@ -53,6 +53,8 @@ export function TopNav() {
             <NavLink to={`/projects/${projectId}/checkpoints`}>Checkpoints</NavLink>
           </>
         )}
+        <NavLink to="/capture-inbox">Capture Inbox</NavLink>
+        {window.__TAURI__ && <button type="button" onClick={() => { void window.__TAURI__?.core.invoke("quit_application"); }}>Quit</button>}
         <NavLink to="/settings">Settings</NavLink>
         <NavLink to="/help">Help</NavLink>
       </nav>

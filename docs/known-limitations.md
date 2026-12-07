@@ -13,3 +13,7 @@
 
 
 Production-completion pass (December 6, 2026): project/hardware editors and revision/fingerprint invalidation now exist. Typed diagnostic action allowlists, fully coordinated concurrent data exports, exhaustive power-loss/crash tests and observed native accessibility remain open. Full imports reject incompatible database revisions; older exports may need an application version that can migrate them. Camera preview policy/entitlement is configured, but native permission-state validation is pending. Developer tooling now requires Node 24; downloaded official apps will remain self-contained.
+
+## Capture Inbox update
+
+The optional [Capture Inbox](capture-inbox.md) accepts local JPEG/PNG transfers with metadata normalization and explicit project attachment. It never uploads automatically. No wearable SDK or phone companion is implemented; [future architecture](wearable-roadmap.md) is design only. Packaged apps include the backend and dependencies; ordinary users do not install Python, Node or Rust. Current production gates are tracked in [the sprint report](next-development-sprint.md).

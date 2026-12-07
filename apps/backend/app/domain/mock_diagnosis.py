@@ -33,7 +33,7 @@ def _offline_visual_inspection(context: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def generate_mock_diagnosis(context: dict[str, Any]) -> dict[str, Any]:
+def _legacy_mock_diagnosis(context: dict[str, Any]) -> dict[str, Any]:
     """Return a strict diagnosis payload derived only from supplied context."""
     fixture = _research_fixture(context)
     if fixture is not None:
@@ -220,3 +220,25 @@ def _research_fixture(context: dict[str, Any]) -> dict[str, Any] | None:
             "warnings": ["Synthetic fixture only; no physical validation performed."],
         }
     return None
+
+
+def generate_mock_diagnosis(context: dict[str, Any]) -> dict[str, Any]:
+    payload = _legacy_mock_diagnosis(context)
+    project = context.get("project", {})
+    targets = project.get("action_targets", {})
+    pins = targets.get("pins", [])
+    busy = next((p for p in pins if str(p.get("signal", "")).lower() == "busy"), None)
+    kind = "inspect_pin" if busy and _busy_pin_scenario(context) else "read_serial"
+    symptom = str(context.get("symptom", ""))
+    if "[servo-power]" in symptom:
+        kind = "inspect_power"
+    elif "[wrong-driver]" in symptom:
+        kind = "inspect_firmware"
+    payload["action"] = {
+        "version": 1,
+        "kind": kind,
+        "project_revision": project.get("revision", 1),
+        "target_id": busy["id"] if kind == "inspect_pin" and busy is not None else None,
+        "missing_fields": [],
+    }
+    return payload

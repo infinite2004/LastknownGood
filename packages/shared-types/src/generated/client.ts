@@ -22,6 +22,14 @@ export function createClient(options: ClientOptions) {
   const { request } = createTransport(options);
   return {
     list_boards_api_v1_boards_get: () => request<Array<Models.BoardProfileOut>>("GET", `/api/v1/boards`),
+    list_captures_api_v1_capture_inbox_items_get: () => request<Array<Models.CaptureItemOut>>("GET", `/api/v1/capture-inbox/items`),
+    import_capture_api_v1_capture_inbox_items_post: () => request<Models.CaptureItemOut>("POST", `/api/v1/capture-inbox/items`),
+    remove_capture_api_v1_capture_inbox_items__item_id__delete: (item_id: number) => request<void>("DELETE", `/api/v1/capture-inbox/items/${encodeURIComponent(String(item_id))}`),
+    attach_api_v1_capture_inbox_items__item_id__attach_post: (item_id: number, body: Models.CaptureAttachRequest) => request<Models.EvidenceOut>("POST", `/api/v1/capture-inbox/items/${encodeURIComponent(String(item_id))}/attach`, body),
+    capture_content_api_v1_capture_inbox_items__item_id__content_get: (item_id: number) => request<void>("GET", `/api/v1/capture-inbox/items/${encodeURIComponent(String(item_id))}/content`),
+    retry_watcher_api_v1_capture_inbox_retry_watch_post: () => request<void>("POST", `/api/v1/capture-inbox/retry-watch`),
+    capture_settings_api_v1_capture_inbox_settings_put: (body: Models.CaptureSettingsUpdate) => request<Record<string, unknown>>("PUT", `/api/v1/capture-inbox/settings`, body),
+    capture_status_api_v1_capture_inbox_status_get: () => request<Record<string, unknown>>("GET", `/api/v1/capture-inbox/status`),
     compare_checkpoints_api_v1_checkpoints_compare_post: (body: Models.CheckpointCompareRequest) => request<Record<string, unknown>>("POST", `/api/v1/checkpoints/compare`, body),
     get_checkpoint_api_v1_checkpoints__checkpoint_id__get: (checkpoint_id: number) => request<Models.CheckpointOut>("GET", `/api/v1/checkpoints/${encodeURIComponent(String(checkpoint_id))}`),
     download_checkpoint_api_v1_checkpoints__checkpoint_id__download_get: (checkpoint_id: number) => request<void>("GET", `/api/v1/checkpoints/${encodeURIComponent(String(checkpoint_id))}/download`),
@@ -91,6 +99,7 @@ export function createClient(options: ClientOptions) {
     store_api_key_api_v1_settings_ai_key_put: (body: Record<string, string>) => request<void>("PUT", `/api/v1/settings/ai/key`, body),
     remove_api_key_api_v1_settings_ai_key_delete: () => request<void>("DELETE", `/api/v1/settings/ai/key`),
     update_ai_mode_api_v1_settings_ai_mode_put: (body: Models.DiagnosisModeUpdate) => request<void>("PUT", `/api/v1/settings/ai/mode`, body),
+    runtime_identity_api_v1_settings_runtime_identity_get: () => request<Record<string, unknown>>("GET", `/api/v1/settings/runtime-identity`),
   };
 }
 
