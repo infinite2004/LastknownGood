@@ -123,6 +123,14 @@ export function useAddComponent(projectId: number) {
     onSuccess: invalidate,
   });
 }
+export function useUpdateComponent(projectId: number) {
+  const invalidate = useInvalidator(projectId);
+  return useMutation({ mutationFn: ({ id, ...body }: Partial<Component> & { id: number }) => patch<Component>(`/components/${id}`, body), onSuccess: invalidate });
+}
+export function useDeleteComponent(projectId: number) {
+  const invalidate = useInvalidator(projectId);
+  return useMutation({ mutationFn: (id: number) => del(`/components/${id}`), onSuccess: invalidate });
+}
 export function useSerialConnect(projectId: number) {
   const invalidate = useInvalidator(projectId);
   return useMutation({

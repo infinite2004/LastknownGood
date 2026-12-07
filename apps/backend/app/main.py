@@ -32,6 +32,7 @@ from app.api.routes.all_routes import (
 from app.core.auth import ALLOWED_ORIGINS, LaunchAuthenticator, LaunchAuthMiddleware
 from app.core.bootstrap import ApplicationContext, bootstrap_application, shutdown_application
 from app.core.config import get_settings
+from app.core.errors import ApplicationError
 from app.services.jobs import shutdown_job_manager, start_job_manager
 
 logger = logging.getLogger(__name__)
@@ -125,6 +126,10 @@ def create_app() -> FastAPI:
         ws_router,
     ):
         app.include_router(router, prefix=api)
+
+    @app.exception_handler(ApplicationError)
+    async def application_error(request: Request, exc: ApplicationError) -> JSONResponse:
+        return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail}, headers=exc.headers)
 
     @app.exception_handler(Exception)
     async def unhandled(request: Request, exc: Exception) -> JSONResponse:

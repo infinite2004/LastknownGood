@@ -167,7 +167,8 @@ export function SerialMonitor({ state }: { state: ProjectState }) {
           <div className="small">You may continue the active experiment without serial; its state is preserved.</div>
         </div>
       )}
-      {paused && droppedPausedLines > 0 && <div className="callout warning">The paused buffer stayed at 5,000 lines; {droppedPausedLines} oldest line(s) were discarded from the display. The persisted session remains available.</div>}
+      <p className="small dim" role="status">Acquired this app run: {connectionState?.acquired_lines ?? 0} lines · WebSocket messages evicted across subscribers: {connectionState?.websocket_messages_dropped ?? 0} · Database write failures: {connectionState?.persistence_failed_lines ?? 0} lines. Device/driver acquisition loss is unknown; display loss does not establish acquisition loss.</p>
+      {droppedPausedLines > 0 && <div className="callout warning">The paused buffer stayed at 5,000 lines; {droppedPausedLines} oldest line(s) were discarded from the display. The persisted session remains available.</div>}
 
       <div className="serial-output" ref={outputRef} aria-label="Serial output" tabIndex={0}>
         {visibleLines.length === 0 && (

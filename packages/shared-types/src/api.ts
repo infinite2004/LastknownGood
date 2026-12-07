@@ -16,7 +16,7 @@ export interface BoardProfile {
 
 export interface Project {
   id: number; name: string; description: string | null;
-  status: ProjectStatus; workflow_state: WorkflowState;
+  status: ProjectStatus; workflow_state: WorkflowState; revision?: number;
   board_profile_id: number | null; board_profile: BoardProfile | null;
   firmware_path: string | null; git_repository_path: string | null;
   active_serial_port: string | null; baud_rate: number | null;
@@ -60,6 +60,7 @@ export interface SerialConnectionState {
   last_error_code: string | null;
   last_error: string | null;
   recovery_action: string | null;
+  acquired_lines?: number; websocket_messages_dropped?: number; persistence_failed_lines?: number; acquisition_loss?: "unknown";
   reconnect_attempt: number;
   reconnect_attempts_max: number;
   available_actions: string[];

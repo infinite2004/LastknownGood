@@ -1,0 +1,307 @@
+"""API routes, /api/v1. Routers are grouped per concern and mounted in main."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import anyio
+from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse
+from sqlalchemy.orm import Session
+
+from app.core.config import get_settings
+from app.core.paths import project_dir
+from app.db.models.entities import (
+    Diagnosis,
+    Evidence,
+    Job,
+    Observation,
+)
+from app.db.session import get_db
+from app.domain.redaction import is_within_directory
+from app.domain.workflow import WorkflowEvent, WorkflowState, can
+from app.schemas.contracts import (
+    DiagnosisContextPreview,
+    DiagnosisContextPreviewRequest,
+    DiagnosisOut,
+    DiagnosisRequest,
+    EvidenceOut,
+    EvidenceUpdate,
+    JobOut,
+    ObservationCreate,
+    ObservationOut,
+)
+from app.services import projects as project_service
+from app.services.diagnosis.service import preview_diagnosis, run_diagnosis, serialize_diagnosis
+from app.services.evidence_extraction import EvidenceExtractionError, store_and_extract_upload
+from app.services.jobs import JobQueueError, get_job_manager, serialize_job
+from app.services.timeline import record_event
+
+diagnosis_router = APIRouter(tags=["diagnosis"])
+
+
+@diagnosis_router.get("/projects/{project_id}/observations", response_model=list[ObservationOut])
+def list_observations(project_id: int, db: Session = Depends(get_db)) -> list[Observation]:
+    project_service.get_project_or_404(db, project_id)
+    return db.query(Observation).filter(Observation.project_id == project_id).order_by(Observation.created_at.desc()).all()
+
+
+@diagnosis_router.post("/projects/{project_id}/observations", response_model=ObservationOut, status_code=201)
+def create_observation(project_id: int, payload: ObservationCreate, db: Session = Depends(get_db)) -> Observation:
+    project = project_service.get_project_or_404(db, project_id)
+    observation = Observation(project_id=project_id, type=payload.type, content=payload.content)
+    db.add(observation)
+    db.flush()
+    if payload.type == "symptom":
+        project_service.revise_project(db, project, "New symptom recorded")
+        project_service.apply_workflow_event(db, project, WorkflowEvent.SYMPTOM_RECORDED)
+        if project.status in ("setup", "unknown", "working"):
+            project.status = "broken"
+        record_event(
+            db,
+            project_id,
+            "symptom_recorded",
+            f"Symptom recorded: {payload.content[:120]}",
+            related_entity_type="observation",
+            related_entity_id=observation.id,
+        )
+    else:
+        record_event(
+            db,
+            project_id,
+            "observation_added",
+            f"{payload.type.title()} recorded",
+            related_entity_type="observation",
+            related_entity_id=observation.id,
+        )
+    return observation
+
+
+_ALLOWED_EVIDENCE_TYPES = {
+    "wiring_photo",
+    "component_photo",
+    "serial_log",
+    "firmware_diff",
+    "firmware_snapshot",
+    "user_observation",
+    "error_message",
+    "screenshot",
+    "notes",
+    "external_file",
+}
+
+
+@diagnosis_router.get("/projects/{project_id}/evidence", response_model=list[EvidenceOut])
+def list_evidence(project_id: int, db: Session = Depends(get_db)) -> list[Evidence]:
+    project_service.get_project_or_404(db, project_id)
+    return db.query(Evidence).filter(Evidence.project_id == project_id).order_by(Evidence.created_at.desc()).all()
+
+
+@diagnosis_router.post("/projects/{project_id}/evidence", response_model=EvidenceOut, status_code=201)
+async def upload_evidence(
+    project_id: int,
+    type: str = Form(...),
+    title: str = Form(...),
+    background: bool = Form(default=False),
+    file: UploadFile | None = File(default=None),
+    db: Session = Depends(get_db),
+) -> Evidence:
+    project_service.get_project_or_404(db, project_id)
+    if type not in _ALLOWED_EVIDENCE_TYPES:
+        raise HTTPException(status_code=422, detail=f"Evidence type must be one of: {', '.join(sorted(_ALLOWED_EVIDENCE_TYPES))}.")
+    file_path: str | None = None
+    checksum: str | None = None
+    mime: str | None = None
+    extracted_text: str | None = None
+    extraction_status = "complete"
+    extraction_metadata_json: str | None = None
+    if file is not None:
+        evidence_dir = project_dir(project_id, "evidence")
+        try:
+            stored = await store_and_extract_upload(file, evidence_dir, get_settings(), defer_extraction=background)
+        except EvidenceExtractionError as error:
+            raise HTTPException(status_code=error.status_code, detail=str(error)) from error
+        file_path = str(stored.path)
+        checksum = stored.checksum
+        mime = stored.detected_mime_type
+        extracted_text = stored.extracted_text
+        extraction_status = stored.extraction_status
+        extraction_metadata_json = json.dumps(stored.metadata, sort_keys=True)
+        duplicate = (
+            db.query(Evidence).filter(Evidence.project_id == project_id, Evidence.checksum == checksum).order_by(Evidence.id).first()
+        )
+        if duplicate is not None:
+            stored.path.unlink(missing_ok=True)
+            raise HTTPException(status_code=409, detail=f"This file already exists as evidence #{duplicate.id} ({duplicate.title}).")
+    evidence = Evidence(
+        project_id=project_id,
+        type=type,
+        title=title,
+        file_path=file_path,
+        mime_type=mime,
+        checksum=checksum,
+        source="user",
+        extracted_text=extracted_text,
+        extraction_status=extraction_status,
+        extraction_metadata_json=extraction_metadata_json,
+    )
+    project_service.revise_project(db, project_service.get_project_or_404(db, project_id), "Evidence added")
+    db.add(evidence)
+    db.flush()
+    record_event(
+        db, project_id, "evidence_added", f"Evidence added: {title}", related_entity_type="evidence", related_entity_id=evidence.id
+    )
+    try:
+        db.commit()
+    except Exception:
+        if file_path:
+            await anyio.Path(file_path).unlink(missing_ok=True)
+        raise
+    if background and file_path:
+        try:
+            get_job_manager().create(db, "evidence_extraction", project_id, {"evidence_id": evidence.id})
+        except JobQueueError as error:
+            await anyio.Path(file_path).unlink(missing_ok=True)
+            db.delete(evidence)
+            db.commit()
+            raise HTTPException(status_code=error.status_code, detail=str(error)) from error
+    return evidence
+
+
+@diagnosis_router.get("/evidence/{evidence_id}/content")
+def evidence_content(evidence_id: int, db: Session = Depends(get_db)) -> FileResponse:
+    evidence = db.get(Evidence, evidence_id)
+    if evidence is None or not evidence.file_path:
+        raise HTTPException(status_code=404, detail="Evidence file not found.")
+    base = project_dir(evidence.project_id, "evidence")
+    path = Path(evidence.file_path)
+    if not is_within_directory(str(base), str(path)) or path.is_symlink() or not path.is_file():
+        raise HTTPException(status_code=404, detail="Evidence file not found.")
+    return FileResponse(path, media_type=evidence.mime_type, filename=path.name)
+
+
+@diagnosis_router.patch("/evidence/{evidence_id}", response_model=EvidenceOut)
+def update_evidence(evidence_id: int, payload: EvidenceUpdate, db: Session = Depends(get_db)) -> Evidence:
+    evidence = db.get(Evidence, evidence_id)
+    if evidence is None:
+        raise HTTPException(status_code=404, detail="Evidence not found.")
+    project_service.revise_project(db, project_service.get_project_or_404(db, evidence.project_id), "Evidence selection updated")
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(evidence, field, value)
+    return evidence
+
+
+@diagnosis_router.delete("/evidence/{evidence_id}", status_code=204)
+def delete_evidence(evidence_id: int, db: Session = Depends(get_db)) -> None:
+    evidence = db.get(Evidence, evidence_id)
+    if evidence is None:
+        raise HTTPException(status_code=404, detail="Evidence not found.")
+    if evidence.file_path and Path(evidence.file_path).exists():
+        base = project_dir(evidence.project_id, "evidence")
+        if is_within_directory(str(base), evidence.file_path):
+            Path(evidence.file_path).unlink(missing_ok=True)
+    record_event(db, evidence.project_id, "evidence_removed", f"Evidence removed: {evidence.title}")
+    project_service.revise_project(db, project_service.get_project_or_404(db, evidence.project_id), "Evidence removed")
+    db.delete(evidence)
+
+
+@diagnosis_router.post("/projects/{project_id}/diagnosis-context-preview", response_model=DiagnosisContextPreview)
+def diagnosis_context_preview(
+    project_id: int,
+    payload: DiagnosisContextPreviewRequest | None = Body(default=None),
+    db: Session = Depends(get_db),
+) -> DiagnosisContextPreview:
+    project = project_service.get_project_or_404(db, project_id)
+    return preview_diagnosis(db, project, payload)
+
+
+@diagnosis_router.post("/projects/{project_id}/diagnoses", response_model=DiagnosisOut, status_code=201)
+async def create_diagnosis(
+    project_id: int, payload: DiagnosisRequest | None = Body(default=None), db: Session = Depends(get_db)
+) -> DiagnosisOut:
+    project = project_service.get_project_or_404(db, project_id)
+    return await run_diagnosis(db, project, payload)
+
+
+@diagnosis_router.post("/projects/{project_id}/diagnosis-jobs", response_model=JobOut, status_code=202)
+def create_diagnosis_job(project_id: int, payload: DiagnosisRequest | None = Body(default=None), db: Session = Depends(get_db)) -> JobOut:
+    project = project_service.get_project_or_404(db, project_id)
+    if not can(WorkflowState(project.workflow_state), WorkflowEvent.DIAGNOSIS_REQUESTED):
+        if project.workflow_state == WorkflowState.CHECKPOINT_SAVED.value:
+            detail = "This project is saved as known good. Record a new symptom to reopen it before requesting another diagnosis."
+        else:
+            detail = "The project is not ready for diagnosis. Complete or cancel the current workflow step first."
+        raise HTTPException(status_code=409, detail=detail)
+    try:
+        job = get_job_manager().create(db, "diagnosis", project_id, (payload or DiagnosisRequest()).model_dump())
+    except JobQueueError as error:
+        raise HTTPException(status_code=error.status_code, detail=str(error)) from error
+    return serialize_job(job)
+
+
+@diagnosis_router.get("/projects/{project_id}/jobs", response_model=list[JobOut])
+def list_project_jobs(project_id: int, db: Session = Depends(get_db)) -> list[JobOut]:
+    project_service.get_project_or_404(db, project_id)
+    jobs = db.query(Job).filter(Job.project_id == project_id).order_by(Job.id.desc()).limit(50).all()
+    return [serialize_job(job) for job in jobs]
+
+
+@diagnosis_router.get("/jobs/{job_id}", response_model=JobOut)
+def get_job(job_id: int, db: Session = Depends(get_db)) -> JobOut:
+    job = db.get(Job, job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Job not found.")
+    return serialize_job(job)
+
+
+@diagnosis_router.post("/jobs/{job_id}/cancel", response_model=JobOut)
+def cancel_job(job_id: int, db: Session = Depends(get_db)) -> JobOut:
+    job = db.get(Job, job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Job not found.")
+    try:
+        return serialize_job(get_job_manager().cancel(db, job))
+    except JobQueueError as error:
+        raise HTTPException(status_code=error.status_code, detail=str(error)) from error
+
+
+@diagnosis_router.post("/jobs/{job_id}/retry", response_model=JobOut, status_code=202)
+def retry_job(job_id: int, db: Session = Depends(get_db)) -> JobOut:
+    job = db.get(Job, job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Job not found.")
+    try:
+        return serialize_job(get_job_manager().retry(db, job))
+    except JobQueueError as error:
+        raise HTTPException(status_code=error.status_code, detail=str(error)) from error
+
+
+@diagnosis_router.get("/projects/{project_id}/diagnoses", response_model=list[DiagnosisOut])
+def list_diagnoses(project_id: int, db: Session = Depends(get_db)) -> list[DiagnosisOut]:
+    project_service.get_project_or_404(db, project_id)
+    rows = db.query(Diagnosis).filter(Diagnosis.project_id == project_id).order_by(Diagnosis.created_at.desc()).all()
+    return [serialize_diagnosis(row) for row in rows]
+
+
+@diagnosis_router.get("/diagnoses/{diagnosis_id}", response_model=DiagnosisOut)
+def get_diagnosis(diagnosis_id: int, db: Session = Depends(get_db)) -> DiagnosisOut:
+    diagnosis = db.get(Diagnosis, diagnosis_id)
+    if diagnosis is None:
+        raise HTTPException(status_code=404, detail="Diagnosis not found.")
+    return serialize_diagnosis(diagnosis, include_context=True)
+
+
+@diagnosis_router.post("/diagnoses/{diagnosis_id}/regenerate", response_model=DiagnosisOut, status_code=201)
+async def regenerate_diagnosis(
+    diagnosis_id: int,
+    payload: DiagnosisRequest | None = Body(default=None),
+    db: Session = Depends(get_db),
+) -> DiagnosisOut:
+    diagnosis = db.get(Diagnosis, diagnosis_id)
+    if diagnosis is None:
+        raise HTTPException(status_code=404, detail="Diagnosis not found.")
+    project = project_service.get_project_or_404(db, diagnosis.project_id)
+    diagnosis.status = "superseded"
+    request = payload or DiagnosisRequest(symptom_observation_id=diagnosis.symptom_observation_id)
+    return await run_diagnosis(db, project, request)

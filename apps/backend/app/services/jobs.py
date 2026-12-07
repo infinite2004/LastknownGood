@@ -9,10 +9,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal, cast
 
-from fastapi import HTTPException
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import Settings, get_settings
+from app.core.errors import ApplicationError
 from app.db.migrations import database_path, verify_database_integrity
 from app.db.models.entities import Evidence, Job, Project
 from app.schemas.contracts import CheckpointCreate, DiagnosisRequest, JobOut
@@ -63,14 +63,16 @@ class JobManager:
         with self.factory() as db:
             running = db.query(Job).filter(Job.status == "running").all()
             for job in running:
-                if job.attempts < job.max_attempts:
+                if job.kind in {"diagnosis", "evidence_extraction", "integrity_check"} and job.attempts < job.max_attempts:
                     job.status = "queued"
                     job.error_code = "interrupted"
                     job.error_message = "The app stopped while this job was running; it was queued again."
                 else:
                     job.status = "failed"
                     job.error_code = "attempts_exhausted"
-                    job.error_message = "The job was interrupted and exhausted its bounded attempts."
+                    job.error_message = (
+                        "This operation was interrupted. Review its artifacts before retrying; automatic duplicate writes were prevented."
+                    )
                     job.completed_at = datetime.now(UTC)
             db.commit()
             queued = db.query(Job.id).filter(Job.status == "queued").order_by(Job.id).limit(self.settings.job_queue_capacity).all()
@@ -128,6 +130,10 @@ class JobManager:
     def cancel(self, db: Session, job: Job) -> Job:
         if job.status in TERMINAL_STATES:
             raise JobQueueError("Only queued or running jobs can be cancelled.")
+        if job.status == "running" and job.kind != "diagnosis":
+            raise JobQueueError(
+                "This file operation is already writing verified data. Wait for it to finish; it cannot be safely cancelled mid-write."
+            )
         active = self.active.get(job.id)
         if active and self.loop:
             self.loop.call_soon_threadsafe(active.cancel)
@@ -145,6 +151,13 @@ class JobManager:
             raise JobQueueError("Only failed or cancelled jobs can be retried.")
         if job.attempts >= job.max_attempts:
             raise JobQueueError("This job exhausted its bounded retry attempts.")
+        duplicate = (
+            db.query(Job)
+            .filter(Job.project_id == job.project_id, Job.kind == job.kind, Job.id != job.id, Job.status.in_(["queued", "running"]))
+            .first()
+        )
+        if duplicate or db.query(Job).filter(Job.status.in_(["queued", "running"])).count() >= self.settings.job_queue_capacity:
+            raise JobQueueError("Another matching job is active or the local queue is full. Wait and retry.")
         job.status = "queued"
         job.progress = 0
         job.cancel_requested = False
@@ -193,9 +206,15 @@ class JobManager:
                 project_id = job.project_id
                 payload = json.loads(job.payload_json)
             if kind == "diagnosis":
-                result = await self._diagnosis(project_id, payload)
+                result = await self._diagnosis(project_id, payload, job_id=job_id)
             else:
-                result = await asyncio.to_thread(self._sync_work, kind, project_id, payload)
+                work = asyncio.create_task(asyncio.to_thread(self._sync_work, kind, project_id, {**payload, "_job_id": job_id}))
+                try:
+                    result = await asyncio.shield(work)
+                except asyncio.CancelledError:
+                    # Cancelling to_thread never stops the underlying writer.
+                    # Drain it before closing SQLite or changing job state.
+                    result = await work
             with self.factory() as db:
                 job = db.get(Job, job_id)
                 if job is not None:
@@ -218,7 +237,7 @@ class JobManager:
         except Exception as error:
             code = "job_failed"
             message = "The local job failed. Retry it or review the application log."
-            if isinstance(error, HTTPException):
+            if isinstance(error, ApplicationError):
                 code = (error.headers or {}).get("X-LKG-Error-Code", f"http_{error.status_code}")
                 message = str(error.detail)
             logger.warning("Job %s failed (%s)", job_id, code)
@@ -237,7 +256,7 @@ class JobManager:
                     db.commit()
             return {}
 
-    async def _diagnosis(self, project_id: int | None, payload: dict[str, Any]) -> dict[str, Any]:
+    async def _diagnosis(self, project_id: int | None, payload: dict[str, Any], *, job_id: int | None = None) -> dict[str, Any]:
         if project_id is None:
             raise JobQueueError("Diagnosis jobs require a project.")
         from app.services.diagnosis.service import run_diagnosis
@@ -245,10 +264,11 @@ class JobManager:
         with self.factory() as db:
             project = db.get(Project, project_id)
             if project is None:
-                raise HTTPException(status_code=404, detail="Project not found.")
+                raise ApplicationError(status_code=404, detail="Project not found.")
             result = await run_diagnosis(db, project, DiagnosisRequest.model_validate(payload))
-            db.commit()
-            return {"diagnosis_id": result.id, "proposed_experiment_id": result.proposed_experiment_id}
+            result_data = {"diagnosis_id": result.id, "proposed_experiment_id": result.proposed_experiment_id}
+            self._commit_result(db, job_id, result_data)
+            return result_data
 
     def _sync_work(self, kind: str, project_id: int | None, payload: dict[str, Any]) -> dict[str, Any]:
         if kind == "integrity_check":
@@ -261,7 +281,7 @@ class JobManager:
             with self.factory() as db:
                 evidence = db.get(Evidence, evidence_id)
                 if evidence is None or not evidence.file_path:
-                    raise HTTPException(status_code=404, detail="Evidence file not found.")
+                    raise ApplicationError(status_code=404, detail="Evidence file not found.")
                 path = Path(evidence.file_path)
                 detected, text, status, metadata = extract_evidence(path, path.name, evidence.mime_type, self.settings)
                 validate_evidence_extension(path.name, detected)
@@ -290,20 +310,35 @@ class JobManager:
         with self.factory() as db:
             project = db.get(Project, project_id)
             if project is None:
-                raise HTTPException(status_code=404, detail="Project not found.")
+                raise ApplicationError(status_code=404, detail="Project not found.")
             if kind == "checkpoint_archive":
                 from app.services.checkpoints import create_checkpoint
 
                 checkpoint = create_checkpoint(db, project, CheckpointCreate.model_validate(payload))
-                db.commit()
-                return {"checkpoint_id": checkpoint.id}
+                result_data = {"checkpoint_id": checkpoint.id}
+                self._commit_result(db, payload.get("_job_id"), result_data)
+                return result_data
             if kind == "report_export":
                 from app.services.reports import create_reports
 
                 reports = create_reports(db, project, str(payload["format"]))
-                db.commit()
-                return {"report_ids": [report.id for report in reports]}
+                report_data = {"report_ids": [report.id for report in reports]}
+                self._commit_result(db, payload.get("_job_id"), report_data)
+                return report_data
         raise JobQueueError("Unsupported job kind.")
+
+    @staticmethod
+    def _commit_result(db: Session, job_id: int | None, result: dict[str, Any]) -> None:
+        # Operation rows and durable job result are one SQLite transaction.
+        # A crash cannot leave a committed checkpoint/diagnosis with a running
+        # job that later repeats that operation automatically.
+        job = db.get(Job, job_id) if job_id is not None else None
+        if job is not None:
+            job.status = "completed"
+            job.progress = 100
+            job.result_json = json.dumps(result, sort_keys=True)
+            job.completed_at = datetime.now(UTC)
+        db.commit()
 
 
 _manager: JobManager | None = None

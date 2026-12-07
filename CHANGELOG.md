@@ -2,6 +2,16 @@
 
 ## 0.1.0-alpha.4 — unreleased
 
+- Added accessible project, component and pin editors, folder relinking, expected/observed symptom capture, onboarding and activity filtering.
+- Added project revisions, obsolete-proposal cancellation, firmware freshness checks and a database active-test constraint (migration 0005).
+- Split feature routes and introduced transport-independent application failures.
+- Bound cloud approval to provider/model/settings/revision; hardened evidence references and archive validation.
+- Added read-only checkpoint preview, separately approved extraction and import activation recovery journaling.
+- Hardened job shutdown/operation-result persistence; exposed serial delivery/persistence statistics and stopped deliberate reset/input flushing on connect.
+- Added five synthetic research fixtures and explicit external validation matrices.
+- Updated vulnerable frontend/Python/Rust dependencies; development and CI now use Node 24.
+- Official signing, clean-machine, physical-hardware, live-provider and participant validation remain pending.
+
 - Added OpenAI (ChatGPT) and Google Gemini cloud diagnosis modes.
 - Added provider-specific OS keychain/environment key handling and health checks.
 - Enforced strict structured diagnosis output for OpenAI and Gemini before the independent safety validator.

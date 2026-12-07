@@ -21,7 +21,8 @@ dependencies = [
     "httpx>=0.27",
     "python-multipart>=0.0.9",
     "keyring>=25.0",
-    "pypdf>=5.0",
+    "pypdf>=6.21.4",
+    "certifi>=2026.10.18",
 ]
 
 [project.optional-dependencies]

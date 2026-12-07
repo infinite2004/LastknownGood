@@ -13,10 +13,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
+from app.core.archive_safety import safe_zip_members
 from app.core.config import get_settings
+from app.core.errors import ApplicationError
 from app.core.paths import project_dir
 from app.db.models.entities import Checkpoint, Component, Evidence, PinAssignment, Project, SerialEntry, SerialSession
 from app.domain.comparison import compare_snapshots
@@ -173,13 +174,7 @@ def _inventory(root: Path | None, budget: int) -> tuple[list[tuple[Path, dict[st
 
 
 def _safe_members(archive: zipfile.ZipFile) -> list[zipfile.ZipInfo]:
-    members = archive.infolist()
-    for member in members:
-        path = Path(member.filename)
-        mode = member.external_attr >> 16
-        if path.is_absolute() or ".." in path.parts or (mode & 0o170000) == 0o120000:
-            raise ValueError(f"Unsafe checkpoint member: {member.filename}")
-    return members
+    return safe_zip_members(archive, max_bytes=get_settings().max_firmware_archive_bytes + 4 * 1024 * 1024)
 
 
 def verify_checkpoint_archive(path: Path) -> dict[str, Any]:
@@ -188,11 +183,17 @@ def verify_checkpoint_archive(path: Path) -> dict[str, Any]:
         names = {member.filename for member in members}
         if "manifest.json" not in names:
             raise ValueError("Checkpoint manifest.json is missing")
+        if archive.getinfo("manifest.json").file_size > 4 * 1024 * 1024:
+            raise ValueError("Checkpoint manifest is too large")
         manifest = json.loads(archive.read("manifest.json"))
         if manifest.get("manifest_version") != MANIFEST_VERSION:
             raise ValueError("Unsupported checkpoint manifest version")
         expected = {str(item["relative_path"]): item for item in manifest.get("firmware_files", [])}
-        if not set(expected).issubset(names):
+        if len(expected) != len(manifest.get("firmware_files", [])):
+            raise ValueError("Duplicate manifest payload paths")
+        if any(not name.startswith("firmware/") for name in expected):
+            raise ValueError("Unexpected checkpoint payload layout")
+        if names != set(expected) | {"manifest.json"}:
             raise ValueError("Checkpoint payload is incomplete")
         with tempfile.TemporaryDirectory(prefix="lkg-checkpoint-verify-") as temporary:
             root = Path(temporary)
@@ -218,6 +219,7 @@ def _build_archive(db: Session, project: Project, checkpoint: Checkpoint, snapsh
         "application_version": get_settings().app_version,
         "completeness": completeness,
         "archive_sha256": _payload_digest([item for _, item in included]),
+        "payload_sha256": _payload_digest([item for _, item in included]),
         "archive_sha256_scope": "all payload entries listed in firmware_files; manifest excluded",
         "sections": {
             "firmware": "complete" if completeness == "complete" else "partial" if included else "missing",
@@ -257,7 +259,7 @@ def _build_archive(db: Session, project: Project, checkpoint: Checkpoint, snapsh
 
 def create_checkpoint(db: Session, project: Project, payload: CheckpointCreate) -> Checkpoint:
     if project.status != "working":
-        raise HTTPException(status_code=409, detail="Mark the project Working before saving a known-good checkpoint.")
+        raise ApplicationError(status_code=409, detail="Mark the project Working before saving a known-good checkpoint.")
     snapshot = build_snapshot(db, project)
     git = snapshot.get("git") or {}
     checkpoint = Checkpoint(
@@ -276,7 +278,7 @@ def create_checkpoint(db: Session, project: Project, payload: CheckpointCreate) 
         archive_path, manifest = _build_archive(db, project, checkpoint, snapshot)
     except Exception as error:
         checkpoint.status = "verification_failed"
-        raise HTTPException(status_code=422, detail=f"Checkpoint verification failed: {error}") from error
+        raise ApplicationError(status_code=422, detail=f"Checkpoint verification failed: {error}") from error
     snapshot["checkpoint_manifest"] = manifest
     snapshot["archive_file_sha256"] = _sha256(archive_path)
     checkpoint.snapshot_json = json.dumps(snapshot)
@@ -319,25 +321,28 @@ def compare(db: Session, left_id: int, right_id: int) -> dict[str, Any]:
     left = db.get(Checkpoint, left_id)
     right = db.get(Checkpoint, right_id)
     if left is None or right is None:
-        raise HTTPException(status_code=404, detail="One or both checkpoints were not found.")
+        raise ApplicationError(status_code=404, detail="One or both checkpoints were not found.")
     diff = compare_snapshots(json.loads(left.snapshot_json), json.loads(right.snapshot_json))
     return {"left": serialize_checkpoint(left).model_dump(), "right": serialize_checkpoint(right).model_dump(), "differences": diff}
 
 
 def restore_dry_run(db: Session, checkpoint: Checkpoint, destination: Path) -> dict[str, Any]:
     if not checkpoint.firmware_archive_path:
-        raise HTTPException(status_code=409, detail="This checkpoint has no verified archive.")
+        raise ApplicationError(status_code=409, detail="This checkpoint has no verified archive.")
     archive_path = Path(checkpoint.firmware_archive_path)
     if not archive_path.is_file():
-        raise HTTPException(status_code=404, detail="The checkpoint archive is missing from disk.")
-    destination = destination.expanduser().resolve()
+        raise ApplicationError(status_code=404, detail="The checkpoint archive is missing from disk.")
+    destination = destination.expanduser()
+    if any(parent.is_symlink() for parent in (destination, *destination.parents)):
+        raise ApplicationError(status_code=422, detail="The extraction destination cannot contain symbolic links.")
+    destination = destination.resolve()
     if destination.exists() and any(destination.iterdir()):
-        raise HTTPException(status_code=409, detail="Choose a new or empty destination folder; restore dry run never overwrites files.")
+        raise ApplicationError(status_code=409, detail="Choose a new or empty destination folder; restore dry run never overwrites files.")
     parent = destination if destination.exists() else destination.parent
     if not parent.exists() or not os.access(parent, os.W_OK):
-        raise HTTPException(status_code=422, detail="The destination is not writable.")
+        raise ApplicationError(status_code=422, detail="The destination is not writable.")
     if shutil.disk_usage(parent).free < archive_path.stat().st_size * 3:
-        raise HTTPException(status_code=507, detail="There is not enough free space for verified extraction.")
+        raise ApplicationError(status_code=507, detail="There is not enough free space for verified extraction.")
     manifest = verify_checkpoint_archive(archive_path)
     created = not destination.exists()
     destination.mkdir(parents=False, exist_ok=True)
@@ -348,7 +353,7 @@ def restore_dry_run(db: Session, checkpoint: Checkpoint, destination: Path) -> d
                 relative = Path(member.filename.removeprefix("firmware/"))
                 target = destination / relative
                 target.parent.mkdir(parents=True, exist_ok=True)
-                with archive.open(member, "r") as source, target.open("wb") as output:
+                with archive.open(member, "r") as source, target.open("xb") as output:
                     shutil.copyfileobj(source, output)
         for item in manifest["firmware_files"]:
             restored_relative = str(item["relative_path"]).removeprefix("firmware/")
@@ -358,7 +363,7 @@ def restore_dry_run(db: Session, checkpoint: Checkpoint, destination: Path) -> d
     except Exception as error:
         if created:
             shutil.rmtree(destination, ignore_errors=True)
-        raise HTTPException(status_code=422, detail=f"Restore verification failed: {error}") from error
+        raise ApplicationError(status_code=422, detail=f"Restore verification failed: {error}") from error
     project = db.get(Project, checkpoint.project_id)
     current = build_snapshot(db, project) if project else {}
     checkpoint_snapshot = json.loads(checkpoint.snapshot_json)
@@ -378,4 +383,30 @@ def restore_dry_run(db: Session, checkpoint: Checkpoint, destination: Path) -> d
         "conflicts": [],
         "differences": differences,
         "restoration_instructions": instructions,
+    }
+
+
+def preview_restore(db: Session, checkpoint: Checkpoint, destination: Path) -> dict[str, Any]:
+    if not checkpoint.firmware_archive_path:
+        raise ApplicationError(status_code=409, detail="This checkpoint has no archive.")
+    archive = Path(checkpoint.firmware_archive_path)
+    try:
+        manifest = verify_checkpoint_archive(archive)
+    except (OSError, ValueError, zipfile.BadZipFile) as error:
+        raise ApplicationError(status_code=422, detail=f"Archive verification failed: {error}") from error
+    destination = destination.expanduser()
+    if destination.is_symlink() or (destination.exists() and (not destination.is_dir() or any(destination.iterdir()))):
+        raise ApplicationError(status_code=409, detail="Choose a new or empty destination directory.")
+    project = db.get(Project, checkpoint.project_id)
+    return {
+        "checkpoint_id": checkpoint.id,
+        "destination": str(destination),
+        "writes_performed": False,
+        "archive_file_sha256": _sha256(archive),
+        "archive_integrity": "passed",
+        "restoration_completeness": manifest["completeness"],
+        "physical_functionality": "not_verified",
+        "files": manifest["firmware_files"],
+        "exclusions": manifest["excluded_files"],
+        "differences": compare_snapshots(json.loads(checkpoint.snapshot_json), build_snapshot(db, project)) if project else {},
     }

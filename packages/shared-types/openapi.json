@@ -149,6 +149,32 @@
         "title": "CheckpointCreate",
         "type": "object"
       },
+      "CheckpointExtractRequest": {
+        "properties": {
+          "approved": {
+            "default": false,
+            "title": "Approved",
+            "type": "boolean"
+          },
+          "archive_file_sha256": {
+            "maxLength": 64,
+            "minLength": 64,
+            "title": "Archive File Sha256",
+            "type": "string"
+          },
+          "destination": {
+            "minLength": 1,
+            "title": "Destination",
+            "type": "string"
+          }
+        },
+        "required": [
+          "destination",
+          "archive_file_sha256"
+        ],
+        "title": "CheckpointExtractRequest",
+        "type": "object"
+      },
       "CheckpointOut": {
         "properties": {
           "archive_file_sha256": {
@@ -475,6 +501,8 @@
           "type": {
             "anyOf": [
               {
+                "maxLength": 60,
+                "minLength": 1,
                 "type": "string"
               },
               {
@@ -1731,6 +1759,8 @@
           "board_pin": {
             "anyOf": [
               {
+                "maxLength": 30,
+                "minLength": 1,
                 "type": "string"
               },
               {
@@ -1780,6 +1810,8 @@
           "signal_name": {
             "anyOf": [
               {
+                "maxLength": 60,
+                "minLength": 1,
                 "type": "string"
               },
               {
@@ -1999,6 +2031,10 @@
             ],
             "title": "Power Source"
           },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
           "status": {
             "enum": [
               "setup",
@@ -2027,6 +2063,7 @@
           "description",
           "status",
           "workflow_state",
+          "revision",
           "board_profile_id",
           "firmware_path",
           "git_repository_path",
@@ -2368,6 +2405,17 @@
       },
       "SerialConnectionStateOut": {
         "properties": {
+          "acquired_lines": {
+            "default": 0,
+            "title": "Acquired Lines",
+            "type": "integer"
+          },
+          "acquisition_loss": {
+            "const": "unknown",
+            "default": "unknown",
+            "title": "Acquisition Loss",
+            "type": "string"
+          },
           "active_session_id": {
             "anyOf": [
               {
@@ -2443,6 +2491,11 @@
             ],
             "title": "Last Successful Connection"
           },
+          "persistence_failed_lines": {
+            "default": 0,
+            "title": "Persistence Failed Lines",
+            "type": "integer"
+          },
           "reconnect_attempt": {
             "default": 0,
             "title": "Reconnect Attempt",
@@ -2488,6 +2541,11 @@
             ],
             "title": "State",
             "type": "string"
+          },
+          "websocket_messages_dropped": {
+            "default": 0,
+            "title": "Websocket Messages Dropped",
+            "type": "integer"
           }
         },
         "required": [
@@ -3108,6 +3166,114 @@
           }
         },
         "summary": "Restore Checkpoint Dry Run",
+        "tags": [
+          "checkpoints"
+        ]
+      }
+    },
+    "/api/v1/checkpoints/{checkpoint_id}/restore-extract": {
+      "post": {
+        "operationId": "checkpoint_restore_extract_api_v1_checkpoints__checkpoint_id__restore_extract_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "checkpoint_id",
+            "required": true,
+            "schema": {
+              "title": "Checkpoint Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckpointExtractRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Checkpoint Restore Extract Api V1 Checkpoints  Checkpoint Id  Restore Extract Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Checkpoint Restore Extract",
+        "tags": [
+          "checkpoints"
+        ]
+      }
+    },
+    "/api/v1/checkpoints/{checkpoint_id}/restore-preview": {
+      "post": {
+        "operationId": "checkpoint_restore_preview_api_v1_checkpoints__checkpoint_id__restore_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "checkpoint_id",
+            "required": true,
+            "schema": {
+              "title": "Checkpoint Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckpointRestoreDryRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Checkpoint Restore Preview Api V1 Checkpoints  Checkpoint Id  Restore Preview Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Checkpoint Restore Preview",
         "tags": [
           "checkpoints"
         ]

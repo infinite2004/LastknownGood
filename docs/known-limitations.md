@@ -10,3 +10,6 @@
 - Checkpoint restore extracts into a new/empty folder and never flashes firmware or changes the active project automatically.
 - Full-data import is packaged-macOS-only because it must stop and restart the backend.
 - Apple-silicon macOS only; Intel, Windows, and Linux are unsupported.
+
+
+Production-completion pass (December 6, 2026): project/hardware editors and revision/fingerprint invalidation now exist. Typed diagnostic action allowlists, fully coordinated concurrent data exports, exhaustive power-loss/crash tests and observed native accessibility remain open. Full imports reject incompatible database revisions; older exports may need an application version that can migrate them. Camera preview policy/entitlement is configured, but native permission-state validation is pending. Developer tooling now requires Node 24; downloaded official apps will remain self-contained.

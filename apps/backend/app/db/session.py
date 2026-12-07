@@ -7,9 +7,12 @@ from collections.abc import Iterator
 
 from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm.exc import StaleDataError
 
 from app.core.config import Settings, get_settings
+from app.core.errors import ApplicationError
 from app.db.base import Base
 
 _engine: Engine | None = None
@@ -59,6 +62,9 @@ def get_db() -> Iterator[Session]:
     try:
         yield session
         session.commit()
+    except (IntegrityError, StaleDataError) as error:
+        session.rollback()
+        raise ApplicationError(status_code=409, detail="This change conflicts with current project data. Refresh and retry.") from error
     except Exception:
         session.rollback()
         raise

@@ -80,6 +80,9 @@ def bootstrap_application(settings: Settings | None = None) -> ApplicationContex
     try:
         startup_status.update(StartupPhase.ACQUIRING_INSTANCE_LOCK, "Checking for another running backend.")
         instance_lock.acquire()
+        from app.services.full_recovery import recover_pending_import
+
+        recover_pending_import(resolved)
         startup_status.update(StartupPhase.CHECKING_DATABASE, "Checking database integrity and migration state.")
         database = prepare_database(resolved, report_database_status)
         session_factory = configure_engine(resolved)

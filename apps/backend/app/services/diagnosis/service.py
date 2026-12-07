@@ -11,13 +11,13 @@ from __future__ import annotations
 import json
 from typing import cast
 
-from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.errors import ApplicationError
 from app.db.models.entities import Diagnosis, Experiment, Hypothesis, Observation, Project
 from app.domain.safety import validate_test
-from app.domain.workflow import WorkflowEvent
+from app.domain.workflow import WorkflowEvent, WorkflowState, can
 from app.prompts.diagnosis_v1 import PROMPT_VERSION
 from app.schemas.contracts import (
     DiagnosisContextPreview,
@@ -37,6 +37,7 @@ from app.services.diagnosis.gemini_provider import GeminiDiagnosisProvider
 from app.services.diagnosis.mock_provider import MockDiagnosisProvider
 from app.services.diagnosis.openai_provider import OpenAIDiagnosisProvider
 from app.services.diagnosis.provider import DiagnosisProvider, DiagnosisProviderError
+from app.services.experiments import proposal_digest
 from app.services.projects import apply_workflow_event
 from app.services.timeline import record_event
 
@@ -67,7 +68,7 @@ def _latest_symptom(db: Session, project_id: int, observation_id: int | None) ->
         query.filter(Observation.id == observation_id).first() if observation_id else query.order_by(Observation.created_at.desc()).first()
     )
     if symptom is None:
-        raise HTTPException(status_code=409, detail="Record a symptom before requesting a diagnosis.")
+        raise ApplicationError(status_code=409, detail="Record a symptom before requesting a diagnosis.")
     return symptom
 
 
@@ -110,9 +111,9 @@ def preview_diagnosis(
 
 
 async def run_diagnosis(db: Session, project: Project, request: DiagnosisRequest | None) -> DiagnosisOut:
+    if not can(WorkflowState(project.workflow_state), WorkflowEvent.DIAGNOSIS_REQUESTED):
+        raise ApplicationError(status_code=409, detail="Finish the active workflow or report a new symptom before diagnosis.")
     symptom = _latest_symptom(db, project.id, request.symptom_observation_id if request else None)
-    apply_workflow_event(db, project, WorkflowEvent.DIAGNOSIS_REQUESTED)
-    project.status = "broken" if project.status in ("setup", "unknown", "working") else project.status
 
     preview = build_context_preview(
         db,
@@ -123,19 +124,25 @@ async def run_diagnosis(db: Session, project: Project, request: DiagnosisRequest
     )
     if preview.transmission_required:
         if request is None or not request.approved_for_cloud:
-            raise HTTPException(status_code=409, detail="Review and explicitly approve the exact outbound context before cloud diagnosis.")
+            raise ApplicationError(
+                status_code=409, detail="Review and explicitly approve the exact outbound context before cloud diagnosis."
+            )
         if request.preview_digest != preview.preview_digest:
-            raise HTTPException(status_code=409, detail="The diagnosis context changed after preview. Review it again before sending.")
+            raise ApplicationError(status_code=409, detail="The diagnosis context changed after preview. Review it again before sending.")
     context = preview.context
     provider = get_provider()
-    record_event(db, project.id, "diagnosis_requested", f"Diagnosis requested from {provider.name}/{provider.model}")
+    revision = project.revision
+    fingerprint = proposal_digest(db, project)
+    # Release the read transaction before external I/O; another request may edit
+    # the project while inference is pending. Compare again before persistence.
+    db.rollback()
 
     try:
         response: DiagnosisResponse = await provider.diagnose(context)
         _validate_visual_inspection(response, context, provider.name)
     except DiagnosisProviderError as error:
         record_event(db, project.id, "diagnosis_failed", "Diagnosis failed", description=str(error))
-        raise HTTPException(
+        raise ApplicationError(
             status_code=502,
             detail=str(error),
             headers={
@@ -144,13 +151,19 @@ async def run_diagnosis(db: Session, project: Project, request: DiagnosisRequest
             },
         ) from error
 
+    db.refresh(project)
+    if project.revision != revision or proposal_digest(db, project) != fingerprint:
+        raise ApplicationError(status_code=409, detail="The project changed during diagnosis. Review it and request a fresh diagnosis.")
+    apply_workflow_event(db, project, WorkflowEvent.DIAGNOSIS_REQUESTED)
+    project.status = "broken"
+    record_event(db, project.id, "diagnosis_requested", f"Diagnosis requested from {provider.name}/{provider.model}")
     board_voltage = project.board_profile.voltage_level if project.board_profile else None
     verdict = validate_test(response.next_test.model_dump(), board_voltage=board_voltage)
     if not verdict.allowed:
         record_event(
             db, project.id, "diagnosis_rejected", "Proposed test rejected by safety validator", description="; ".join(verdict.reasons)
         )
-        raise HTTPException(
+        raise ApplicationError(
             status_code=422,
             detail="The proposed test was rejected by the safety validator: " + "; ".join(verdict.reasons),
         )
@@ -189,6 +202,8 @@ async def run_diagnosis(db: Session, project: Project, request: DiagnosisRequest
     experiment = Experiment(
         project_id=project.id,
         diagnosis_id=diagnosis.id,
+        project_revision=project.revision,
+        proposal_digest=proposal_digest(db, project),
         hypothesis_id=hypothesis_rows[0].id,
         title=test.title,
         rationale=test.rationale,

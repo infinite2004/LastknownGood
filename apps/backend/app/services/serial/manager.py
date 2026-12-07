@@ -31,6 +31,7 @@ class WebSocketHub:
     """Fan-out to bounded queues; slow subscribers never block device reads."""
 
     def __init__(self) -> None:
+        self.dropped: dict[int, int] = {}
         self._subscribers: dict[int, set[asyncio.Queue[dict[str, Any]]]] = {}
 
     def subscribe(self, project_id: int) -> asyncio.Queue[dict[str, Any]]:
@@ -46,11 +47,13 @@ class WebSocketHub:
             if queue.full():
                 with contextlib.suppress(asyncio.QueueEmpty):
                     queue.get_nowait()
+                    self.dropped[project_id] = self.dropped.get(project_id, 0) + 1
             with contextlib.suppress(asyncio.QueueFull):
                 queue.put_nowait(message)
 
     def clear(self) -> None:
         self._subscribers.clear()
+        self.dropped.clear()
 
 
 class _RotatingLogWriter:
@@ -132,9 +135,11 @@ class SerialManager:
         return ports
 
     def status(self, project_id: int) -> SerialConnectionStateOut:
-        return self._states.get(
+        state = self._states.get(
             project_id, SerialConnectionStateOut(state="disconnected", reconnect_attempts_max=self._settings.serial_reconnect_attempts)
         )
+
+        return state.model_copy(update={"websocket_messages_dropped": self._hub.dropped.get(project_id, 0)})
 
     def is_connected(self, project_id: int) -> bool:
         return self.status(project_id).state == "connected"
@@ -300,12 +305,25 @@ class SerialManager:
             if not connection.pending:
                 return
             batch, connection.pending = connection.pending, []
-        with self._session_factory() as db:
-            db.add_all(
-                SerialEntry(session_id=connection.session_id, timestamp=timestamp, direction="output", content=line)
-                for timestamp, line in batch
-            )
-            db.commit()
+        try:
+            with self._session_factory() as db:
+                db.add_all(
+                    SerialEntry(session_id=connection.session_id, timestamp=timestamp, direction="output", content=line)
+                    for timestamp, line in batch
+                )
+                db.commit()
+        except Exception:
+            for project_id, active in self._connections.items():
+                if active is connection:
+                    current = self.status(project_id)
+                    self._set_state(
+                        project_id,
+                        persistence_failed_lines=current.persistence_failed_lines + len(batch),
+                        state="error",
+                        last_error_code="SERIAL_PERSISTENCE_FAILED",
+                        last_error="Serial database persistence failed; inspect exported logs before continuing.",
+                    )
+            raise
 
     async def _pump(self, project_id: int, connection: _Connection) -> None:
         log_path: Path | None = None
@@ -320,6 +338,8 @@ class SerialManager:
                     async for line in connection.adapter.read_lines():
                         if connection.stopping:
                             break
+                        current = self.status(project_id)
+                        self._states[project_id] = current.model_copy(update={"acquired_lines": current.acquired_lines + 1})
                         timestamp = datetime.now(UTC)
                         await self._append(connection, timestamp, line)
                         if writer:
@@ -373,8 +393,18 @@ class SerialManager:
                 await self._sleep(RECONNECT_DELAYS[index])
             immediate = False
             available = self.list_ports()
-            match = next((item for item in available if self._matches(connection.identity, item)), None)
-            target_port = match.device if match else connection.port
+            matches = [item for item in available if self._matches(connection.identity, item)]
+            if len(matches) > 1:
+                self._set_error(
+                    project_id,
+                    SerialConnectionError("SERIAL_AMBIGUOUS_DEVICE", "Multiple devices match; select a port manually"),
+                    state="error",
+                )
+                return False
+            match = matches[0] if matches else None
+            if match is None:
+                continue
+            target_port = match.device
             adapter = self._adapter_factory(target_port)
             try:
                 await adapter.connect(target_port, connection.baud_rate)

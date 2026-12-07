@@ -28,6 +28,12 @@ export interface CheckpointCreate {
   description?: string | null;
 }
 
+export interface CheckpointExtractRequest {
+  destination: string;
+  archive_file_sha256: string;
+  approved?: boolean;
+}
+
 export interface CheckpointOut {
   id: number;
   project_id: number;
@@ -305,6 +311,7 @@ export interface ProjectOut {
   description: string | null;
   status: "setup" | "working" | "broken" | "testing" | "unknown" | "archived";
   workflow_state: string;
+  revision: number;
   board_profile_id: number | null;
   board_profile?: BoardProfileOut | null;
   firmware_path: string | null;
@@ -377,6 +384,10 @@ export interface SerialConnectionStateOut {
   last_error_code?: string | null;
   last_error?: string | null;
   recovery_action?: string | null;
+  acquired_lines?: number;
+  websocket_messages_dropped?: number;
+  persistence_failed_lines?: number;
+  acquisition_loss?: "unknown";
   reconnect_attempt?: number;
   reconnect_attempts_max?: number;
   available_actions?: Array<string>;

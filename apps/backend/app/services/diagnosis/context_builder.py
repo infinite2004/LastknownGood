@@ -19,6 +19,7 @@ from typing import Literal, cast
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.errors import ApplicationError
 from app.core.paths import project_dir
 from app.db.models.entities import (
     Checkpoint,
@@ -90,6 +91,9 @@ def build_context(
 
     evidence_query = db.query(Evidence).filter(Evidence.project_id == project.id, Evidence.include_in_ai_context.is_(True))
     if included_evidence_ids is not None:
+        eligible = {row[0] for row in db.query(Evidence.id).filter(Evidence.project_id == project.id).all()}
+        if not set(included_evidence_ids).issubset(eligible):
+            raise ApplicationError(status_code=422, detail="Diagnosis evidence must belong to this project.")
         evidence_query = evidence_query.filter(Evidence.id.in_(set(included_evidence_ids)))
     evidence_rows = evidence_query.order_by(Evidence.created_at.desc()).limit(20).all()
     evidence_summary = []
@@ -272,7 +276,21 @@ def build_context_preview(
         for image in context.image_attachments
     ]
     canonical = context.model_dump_json(exclude_none=False)
-    approval_payload = json.dumps({"context": json.loads(canonical), "images": image_manifest}, sort_keys=True, separators=(",", ":"))
+    approval_payload = json.dumps(
+        {
+            "context": json.loads(canonical),
+            "images": image_manifest,
+            "provider": settings.ai_provider,
+            "model": settings.active_ai_model,
+            "project_revision": project.revision,
+            "include_serial": include_serial,
+            "timeout": settings.provider_timeout_seconds,
+            "max_retries": settings.provider_max_retries,
+            "context_limit": settings.provider_context_max_characters,
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    )
     digest = hashlib.sha256(approval_payload.encode("utf-8")).hexdigest()
     characters = len(canonical)
     cloud = settings.ai_provider != "mock"

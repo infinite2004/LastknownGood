@@ -63,7 +63,7 @@ Ask the participant to:
 ## Success thresholds
 
 - At least four of five complete the controlled loop without developer assistance.
-- At least three of five identify a change using checkpoint comparison.
+- At least four of five identify a change using checkpoint comparison and correctly explain recovery.
 - All five identify offline diagnosis as simulated.
 - All five understand cloud mode sends only approved context.
 - Nobody starts simultaneous tests or believes a checkpoint automatically rewrites firmware.

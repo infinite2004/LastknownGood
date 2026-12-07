@@ -10,7 +10,7 @@ the result → repeat → save a known-good checkpoint.**
 
 ## Download LastKnownGood
 
-[Download the latest signed macOS alpha from GitHub Releases](https://github.com/infinite2004/LastknownGood/releases/latest).
+[View macOS alpha releases from GitHub Releases](https://github.com/infinite2004/LastknownGood/releases).
 
 **Supported**
 
@@ -55,7 +55,7 @@ docs/               architecture notes and decisions
 
 ## Quick start (development)
 
-Requirements: Python 3.12+, Node 20+, and (for the packaged app only) Rust.
+Requirements: Python 3.12+, Node 24, and (for the packaged app only) Rust.
 
 ```bash
 scripts/setup.sh   # backend venv + pip install -e "apps/backend[dev]", npm install

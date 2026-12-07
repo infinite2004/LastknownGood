@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime
-from typing import cast
+from typing import Any, cast
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -23,6 +23,7 @@ class Project(Base):
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     description: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(20), default="setup")  # setup|working|broken|testing|unknown|archived
+    revision: Mapped[int] = mapped_column(Integer, default=1, server_default="1", nullable=False)
     workflow_state: Mapped[str] = mapped_column(String(30), default="project_ready")
     board_profile_id: Mapped[int | None] = mapped_column(ForeignKey("board_profiles.id"))
     firmware_path: Mapped[str | None] = mapped_column(Text)
@@ -33,6 +34,8 @@ class Project(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    __mapper_args__: dict[str, Any] = {"version_id_col": revision, "version_id_generator": False}  # noqa: RUF012 - SQLAlchemy mapper config
 
     board_profile: Mapped[BoardProfile | None] = relationship()
     components: Mapped[list[Component]] = relationship(back_populates="project", cascade="all, delete-orphan")
@@ -192,9 +195,14 @@ class Hypothesis(Base):
 
 class Experiment(Base):
     __tablename__ = "experiments"
+    __table_args__ = (
+        Index("uq_active_experiment_per_project", "project_id", unique=True, sqlite_where=text("status IN ('running', 'result_required')")),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    proposal_digest: Mapped[str | None] = mapped_column(String(64))
+    project_revision: Mapped[int | None] = mapped_column(Integer)
     diagnosis_id: Mapped[int | None] = mapped_column(ForeignKey("diagnoses.id"))
     hypothesis_id: Mapped[int | None] = mapped_column(ForeignKey("hypotheses.id"))
     title: Mapped[str] = mapped_column(String(300))

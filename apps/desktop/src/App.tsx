@@ -6,6 +6,7 @@ import { NewProject } from "./screens/NewProject";
 import { Workspace } from "./screens/Workspace";
 import { Checkpoints } from "./screens/Checkpoints";
 import { Settings } from "./screens/Settings";
+import { ProjectSettings } from "./screens/ProjectSettings";
 import { Help } from "./screens/Help";
 
 export default function App() {
@@ -17,6 +18,7 @@ export default function App() {
         <Route path="/projects/new" element={<NewProject />} />
         <Route path="/projects/:projectId" element={<Workspace />} />
         <Route path="/projects/:projectId/checkpoints" element={<Checkpoints />} />
+        <Route path="/projects/:projectId/settings" element={<ProjectSettings />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/help" element={<Help />} />
       </Routes>

@@ -114,6 +114,7 @@ export function Settings() {
 
       <section className="panel-section">
         <h3>AI diagnosis</h3>
+        <p className="callout warning">Cloud providers and photo analysis are experimental and have not completed live-account verification. Health checks test connectivity, not diagnostic accuracy. Review every outbound request; photos cannot verify voltage or electrical continuity.</p>
         <fieldset className="form-grid" disabled={!ai || setMode.isPending}>
           <legend>Diagnosis mode</legend>
           <label className="check">

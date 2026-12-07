@@ -35,6 +35,9 @@ def _offline_visual_inspection(context: dict[str, Any]) -> dict[str, Any]:
 
 def generate_mock_diagnosis(context: dict[str, Any]) -> dict[str, Any]:
     """Return a strict diagnosis payload derived only from supplied context."""
+    fixture = _research_fixture(context)
+    if fixture is not None:
+        return fixture
     if _busy_pin_scenario(context):
         pins = context.get("pin_assignments", {}) or {}
         busy_pin = pins.get("busy", pins.get("BUSY", "the assigned BUSY GPIO"))
@@ -159,3 +162,61 @@ def generate_mock_diagnosis(context: dict[str, Any]) -> dict[str, Any]:
         "missing_information": missing,
         "warnings": [],
     }
+
+
+def _research_fixture(context: dict[str, Any]) -> dict[str, Any] | None:
+    symptom = str(context.get("symptom", ""))
+    fixtures = {
+        "wrong-baud": (
+            "Serial baud mismatch",
+            "Compare the serial baud setting",
+            ["Read the saved baud rate.", "Change only the serial baud rate to the documented 115200."],
+            "serial baud",
+        ),
+        "missing-ground": (
+            "Missing shared ground",
+            "Inspect the shared ground",
+            ["Disconnect power from the board.", "Inspect the single shared ground connection against the documented wiring."],
+            "ground wire",
+        ),
+        "wrong-driver": (
+            "Display driver does not match the component",
+            "Inspect the configured driver",
+            ["Read the configured display driver.", "Compare its name with the documented component model; do not edit firmware."],
+            "firmware driver inspection",
+        ),
+        "servo-power": (
+            "Supply limitation under servo load",
+            "Inspect the documented supply",
+            [
+                "Disconnect power from the board.",
+                "Read the documented supply rating and compare it with the component specification; do not change supply or wiring.",
+            ],
+            "power supply inspection",
+        ),
+    }
+    for key, (cause, title, instructions, allowed_change) in fixtures.items():
+        if f"Simulated fault [{key}]" not in symptom:
+            continue
+        return {
+            "summary": f"Simulated research fixture: {cause}. This is not live hardware diagnosis.",
+            "visual_inspection": _offline_visual_inspection(context),
+            "hypotheses": [
+                {"cause": cause, "confidence": 0.7, "supporting_evidence": [symptom], "contradicting_evidence": [], "status": "unconfirmed"}
+            ],
+            "next_test": {
+                "title": title,
+                "rationale": "Inspect one documented variable in the synthetic fixture.",
+                "instructions": instructions,
+                "allowed_changes": [allowed_change],
+                "risk": "low",
+                "expected_outcomes": [
+                    {"outcome": "Mismatch found", "meaning": "The simulated hypothesis is supported."},
+                    {"outcome": "No mismatch", "meaning": "Record the result and request another diagnosis."},
+                ],
+                "requires_confirmation": False,
+            },
+            "missing_information": [],
+            "warnings": ["Synthetic fixture only; no physical validation performed."],
+        }
+    return None

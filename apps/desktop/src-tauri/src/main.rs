@@ -19,6 +19,25 @@ struct BackendRuntime {
 
 struct BackendProcess(Mutex<BackendRuntime>);
 
+fn resolve_data_dir(
+    home: &Path,
+    override_path: Option<std::ffi::OsString>,
+) -> std::io::Result<PathBuf> {
+    match override_path {
+        Some(value) => {
+            let path = PathBuf::from(value);
+            if !path.is_absolute() {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    "LKG_DATA_DIR must be an absolute directory path; refusing default-data fallback",
+                ));
+            }
+            Ok(path)
+        }
+        None => Ok(home.join("Library/Application Support/LastKnownGood")),
+    }
+}
+
 fn free_port() -> u16 {
     TcpListener::bind("127.0.0.1:0")
         .and_then(|listener| listener.local_addr())
@@ -407,10 +426,8 @@ fn main() {
             run_recovery_action
         ])
         .setup(|app| {
-            let data_dir = app
-                .path()
-                .home_dir()?
-                .join("Library/Application Support/LastKnownGood");
+            let data_dir =
+                resolve_data_dir(&app.path().home_dir()?, std::env::var_os("LKG_DATA_DIR"))?;
             app.manage(BackendProcess(Mutex::new(BackendRuntime {
                 child: None,
                 data_dir,
@@ -439,6 +456,21 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::launch_token;
+
+    #[test]
+    fn explicit_data_directory_never_falls_back_to_real_user_data() {
+        let home = std::path::Path::new("/synthetic/home");
+        assert_eq!(
+            super::resolve_data_dir(home, Some("/tmp/lkg-isolated-data".into())).unwrap(),
+            std::path::PathBuf::from("/tmp/lkg-isolated-data")
+        );
+        assert!(super::resolve_data_dir(home, Some("relative-data".into())).is_err());
+        assert!(super::resolve_data_dir(home, Some("".into())).is_err());
+        assert_eq!(
+            super::resolve_data_dir(home, None).unwrap(),
+            home.join("Library/Application Support/LastKnownGood")
+        );
+    }
 
     #[test]
     fn launch_tokens_are_random_and_256_bits() {
