@@ -3,11 +3,11 @@
   "timezone": "America/New_York",
   "artifact": {
     "name": "LastKnownGood-v0.1.0-alpha.5-macos-arm64.dmg",
-    "size_bytes": 29679612,
-    "sha256": "cafc385823d5555af84d72accbd93d04115026dd040414b0ffe981dea1687c2e",
-    "source_commit": "ed9a4f4f1a5355fb9845059e0f806c8c12fa504c",
+    "size_bytes": 29681805,
+    "sha256": "7d87bf90096ba40e415f06fb5602916ea3772379f9cca1d7c60b6662f305e5e5",
+    "source_commit": "2f40d0898311b428d0dde913edf3b2965013b86a",
     "backend_build": {
-      "backend_source_sha256": "b59f5516f7d00fe371b9caa4b0f095122fd6abb64ea81cd30bbd47f85bf5a0b9",
+      "backend_source_sha256": "6007b4a54b35776dfa5b121065f078708d4c0d3b41a634afeccf3e3f795ad054",
       "dependencies": {
         "Pillow": "13.0.0",
         "fastapi": "0.141.1",
@@ -17,7 +17,7 @@
         "uvicorn": "0.52.1"
       },
       "schema_version": 1,
-      "source_commit": "ed9a4f4f1a5355fb9845059e0f806c8c12fa504c",
+      "source_commit": "2f40d0898311b428d0dde913edf3b2965013b86a",
       "source_dirty": false
     },
     "distribution_verified": false
@@ -58,7 +58,7 @@
       "frozen_source_verified": true,
       "build": {
         "available": true,
-        "backend_source_sha256": "b59f5516f7d00fe371b9caa4b0f095122fd6abb64ea81cd30bbd47f85bf5a0b9",
+        "backend_source_sha256": "6007b4a54b35776dfa5b121065f078708d4c0d3b41a634afeccf3e3f795ad054",
         "dependencies": {
           "Pillow": "13.0.0",
           "fastapi": "0.141.1",
@@ -68,7 +68,7 @@
           "uvicorn": "0.52.1"
         },
         "schema_version": 1,
-        "source_commit": "ed9a4f4f1a5355fb9845059e0f806c8c12fa504c",
+        "source_commit": "2f40d0898311b428d0dde913edf3b2965013b86a",
         "source_dirty": false
       },
       "synthetic_capture_review_and_context_passed": true,
@@ -87,7 +87,7 @@
       "frozen_source_verified": true,
       "build": {
         "available": true,
-        "backend_source_sha256": "b59f5516f7d00fe371b9caa4b0f095122fd6abb64ea81cd30bbd47f85bf5a0b9",
+        "backend_source_sha256": "6007b4a54b35776dfa5b121065f078708d4c0d3b41a634afeccf3e3f795ad054",
         "dependencies": {
           "Pillow": "13.0.0",
           "fastapi": "0.141.1",
@@ -97,7 +97,7 @@
           "uvicorn": "0.52.1"
         },
         "schema_version": 1,
-        "source_commit": "ed9a4f4f1a5355fb9845059e0f806c8c12fa504c",
+        "source_commit": "2f40d0898311b428d0dde913edf3b2965013b86a",
         "source_dirty": false
       },
       "synthetic_capture_review_and_context_passed": true,
@@ -107,20 +107,31 @@
     }
   ],
   "hosted": {
-    "source_commit": "ed9a4f4f1a5355fb9845059e0f806c8c12fa504c",
+    "source_commit": "2f40d0898311b428d0dde913edf3b2965013b86a",
     "quality": {
-      "run_id": 48081844674,
-      "status": "in_progress"
+      "run_id": 48082905895,
+      "status": "completed",
+      "conclusion": "success",
+      "event": "pull_request"
     },
     "package": {
-      "run_id": 48081844670,
-      "status": "in_progress"
+      "run_id": 48082887966,
+      "event": "push",
+      "status": "completed",
+      "conclusion": "success"
     },
     "security": {
-      "run_id": 48082324568,
-      "status": "in_progress",
-      "owner_approved_reenabled": true
-    }
+      "run_id": 48082905770,
+      "status": "completed",
+      "owner_approved_reenabled": true,
+      "conclusion": "success",
+      "event": "pull_request"
+    },
+    "pr_package": {
+      "run_id": 48082905817,
+      "status": "in_progress_at_evidence_freeze"
+    },
+    "note": "All three workflows passed for artifact source 2f40d08. Final documentation commits are separate from frozen artifact source and trigger their own checks."
   },
   "external_pending": [
     "owner-confirmed hardware configuration and physical tests",
@@ -131,5 +142,76 @@
     "clean and cross-Mac acceptance",
     "finite-budget live-provider tests",
     "five actual user sessions"
-  ]
+  ],
+  "changed_files": [
+    ".github/workflows/package-macos.yml",
+    ".github/workflows/publish.yml",
+    ".github/workflows/quality.yml",
+    ".github/workflows/release.yml",
+    ".github/workflows/security.yml",
+    "README.md",
+    "apps/backend/app/api/routes/capture.py",
+    "apps/backend/app/api/routes/checkpoints.py",
+    "apps/backend/app/api/routes/diagnosis.py",
+    "apps/backend/app/api/routes/projects.py",
+    "apps/backend/app/api/routes/serial.py",
+    "apps/backend/app/api/routes/settings.py",
+    "apps/backend/app/core/config.py",
+    "apps/backend/app/db/models/entities.py",
+    "apps/backend/app/domain/reporting.py",
+    "apps/backend/app/main.py",
+    "apps/backend/app/migrations/versions/0008_endpoint_hardening.py",
+    "apps/backend/app/schemas/contracts.py",
+    "apps/backend/app/services/capture_inbox.py",
+    "apps/backend/app/services/checkpoints.py",
+    "apps/backend/app/services/diagnosis/context_builder.py",
+    "apps/backend/app/services/diagnosis/service.py",
+    "apps/backend/app/services/diagnostics.py",
+    "apps/backend/app/services/downloads.py",
+    "apps/backend/app/services/experiments.py",
+    "apps/backend/app/services/jobs.py",
+    "apps/backend/app/services/reports.py",
+    "apps/backend/app/services/serial/manager.py",
+    "apps/backend/app/services/serial/pyserial_adapter.py",
+    "apps/backend/pyproject.toml",
+    "apps/backend/tests/test_diagnosis_request_receipts.py",
+    "apps/backend/tests/test_downloads_and_provenance.py",
+    "apps/backend/tests/test_endpoint_contracts.py",
+    "apps/backend/tests/test_evidence_extraction_and_preview.py",
+    "apps/backend/tests/test_serial_endpoint_hardening.py",
+    "apps/backend/tests/test_snapshot_and_crash_recovery.py",
+    "apps/backend/tests/test_snapshot_producers.py",
+    "apps/backend/tests/test_startup_and_recovery.py",
+    "apps/desktop/package-lock.json",
+    "apps/desktop/package.json",
+    "apps/desktop/src-tauri/Cargo.lock",
+    "apps/desktop/src-tauri/Cargo.toml",
+    "apps/desktop/src-tauri/tauri.conf.json",
+    "apps/desktop/src/api/__tests__/serialStream.test.tsx",
+    "apps/desktop/src/api/hooks.ts",
+    "apps/desktop/src/api/serialStream.ts",
+    "apps/desktop/src/components/workspace/DiagnosisPanel.tsx",
+    "apps/desktop/src/components/workspace/SerialMonitor.tsx",
+    "apps/desktop/src/screens/CaptureInbox.tsx",
+    "apps/desktop/src/screens/Settings.tsx",
+    "docs/api-endpoint-audit.md",
+    "docs/api-endpoint-inventory.json",
+    "docs/endpoint-hardening-sprint.md",
+    "docs/next-release-audit.md",
+    "docs/production-readiness-audit.md",
+    "docs/production-readiness-checklist.md",
+    "docs/release-notes.md",
+    "docs/release-process.md",
+    "docs/validation/2026-12-08-endpoint-hardening-results.json",
+    "packages/shared-types/openapi.json",
+    "packages/shared-types/src/api.ts",
+    "packages/shared-types/src/generated/client.ts",
+    "packages/shared-types/src/generated/models.ts",
+    "scripts/audit-endpoints.py",
+    "scripts/check-versions.py",
+    "scripts/check-workflows.py",
+    "scripts/prepare-release-assets.py",
+    "scripts/verify-release-assets.py"
+  ],
+  "changed_files_scope": "All committed sprint files through final artifact source plus its evidence documentation; includes generated files."
 }

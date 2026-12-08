@@ -52,11 +52,11 @@ Implementation commit `3b0d9d377e23b9e9c0498c83d524793e6228316c` was pushed and 
 
 ### Local alpha.5 artifact
 
-Built from clean source `ed9a4f4f1a5355fb9845059e0f806c8c12fa504c`. DMG: `release-assets/LastKnownGood-v0.1.0-alpha.5-macos-arm64.dmg`, 29,679,612 bytes, SHA-256 `cafc385823d5555af84d72accbd93d04115026dd040414b0ffe981dea1687c2e`. Backend source SHA-256: `b59f5516f7d00fe371b9caa4b0f095122fd6abb64ea81cd30bbd47f85bf5a0b9`. The previous release asset generation was preserved before staging this one. App deep/strict signature integrity, DMG verification, asset manifest and all checksums passed. Trusted-distribution verification correctly rejected the ad-hoc identity; no notarization or publication is claimed.
+Final rebuild from clean source `2f40d0898311b428d0dde913edf3b2965013b86a`. DMG: `release-assets/LastKnownGood-v0.1.0-alpha.5-macos-arm64.dmg`, 29,681,805 bytes, SHA-256 `7d87bf90096ba40e415f06fb5602916ea3772379f9cca1d7c60b6662f305e5e5`. Backend source SHA-256: `6007b4a54b35776dfa5b121065f078708d4c0d3b41a634afeccf3e3f795ad054`. The previous release asset generation was preserved before staging this one. App deep/strict signature integrity, DMG verification, asset manifest and all checksums passed. Trusted-distribution verification correctly rejected the ad-hoc identity; no notarization or publication is claimed.
 
 The initial local smoke guard safely refused while ordinary LastKnownGood was running. After the owner quit it, fresh alpha.5 sidecar smoke and both native cases passed. Normal UI Quit, forced-stop cleanup, synthetic capture review/context, full export, offline import and restart history passed. The effective private root and frozen source were verified; ordinary data fingerprints were unchanged in both cases. Release Clippy passed with warnings denied. These are synthetic isolated workflows, not human/native-camera/physical-hardware certification.
 
-[Hosted Quality](https://github.com/infinite2004/LastknownGood/actions/runs/48081844674) and [hosted packaging](https://github.com/infinite2004/LastknownGood/actions/runs/48081844670) for the frozen artifact source were still running at this checkpoint. PR merge-ref runs are separate. See the [structured validation record](validation/2026-12-08-endpoint-hardening-results.json).
+[Hosted Quality](https://github.com/infinite2004/LastknownGood/actions/runs/48082905895) and [hosted packaging](https://github.com/infinite2004/LastknownGood/actions/runs/48082887966) for the frozen artifact source both passed. PR merge-ref runs are separate. See the [structured validation record](validation/2026-12-08-endpoint-hardening-results.json).
 
 To launch the local candidate after testing, use:
 
@@ -71,8 +71,18 @@ To repeat isolated checks after quitting the ordinary app:
 .venv/bin/python scripts/native-test-harness.py --app "$PWD/apps/desktop/src-tauri/target/release/bundle/macos/LastKnownGood.app" --mode both
 ```
 
-Security was re-enabled with explicit owner approval and [dispatched for the artifact source](https://github.com/infinite2004/LastknownGood/actions/runs/48082324568). Its workflow-dispatch dependency-review job is correctly skipped; PR dependency review requires a subsequent PR-triggered Security run.
+Security was re-enabled with explicit owner approval and [dispatched for the artifact source](https://github.com/infinite2004/LastknownGood/actions/runs/48082324568). The earlier dispatch passed; the final source also received a PR-triggered Security run.
 
 ### Clean-runner contract correction
 
-Hosted PR Quality passed its full test/build gate but then detected OpenAPI drift: the fresh resolver selected FastAPI 0.165.2/Pydantic 2.14.4 while the validated local bundle used 0.141.1/2.13.4. The schema-producing dependencies are now explicitly pinned to the validated versions. This prevents clean-runner contract drift; updates require regenerated contracts and review. A fresh clean-source bundle supersedes the earlier artifact identity below when rebuilt.
+Hosted PR Quality passed its full test/build gate but then detected OpenAPI drift: the fresh resolver selected FastAPI 0.165.2/Pydantic 2.14.4 while the validated local bundle used 0.141.1/2.13.4. The schema-producing dependencies are now explicitly pinned to the validated versions. This prevents clean-runner contract drift; updates require regenerated contracts and review. The final clean-source bundle above supersedes the earlier ed9a4f4 artifact. Its smoke and both native workflows were rerun successfully; ordinary data remained unchanged.
+
+Final-source [Security run](https://github.com/infinite2004/LastknownGood/actions/runs/48082905770): secrets/static analysis, JavaScript/Rust audit and PR dependency review all passed. Final-source hosted Quality passed, including the full gate and OpenAPI/version/inventory checks. Push-triggered macOS packaging also passed build, authenticated smoke, isolated normal/forced native validation and artifact upload.
+
+The structured validation record includes the complete changed-file list. Main remains unmerged, no tag exists for this candidate, and no GitHub release was published. The next real-world task is the owner-confirmed ESP32-S3 first session, followed by ten genuine photo imports; signing environment setup can proceed independently.
+
+### Final hosted decision
+
+For artifact source `2f40d0898311b428d0dde913edf3b2965013b86a`, [Quality passed](https://github.com/infinite2004/LastknownGood/actions/runs/48082905895), [Security passed](https://github.com/infinite2004/LastknownGood/actions/runs/48082905770), and [macOS packaging passed](https://github.com/infinite2004/LastknownGood/actions/runs/48082887966). The separate PR package run was still finishing at the evidence freeze. The final documentation commit is separate from the frozen artifact source; its newly triggered checks are not evidence for a different DMG. GitHub Actions provides a seven-day unsigned smoke artifact, not a published trusted release.
+
+No remaining independently executable code task is blocked on a known automated failure. The pending phases require the owner's actual devices/photos, secure signing setup, supported Macs and participants. Readiness remains approximately 70%; local and hosted automated success do not complete those gates.
