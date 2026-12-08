@@ -47,7 +47,7 @@ export function useSerialStatus(projectId: number) {
   return useQuery({ queryKey: ["projects", projectId, "serial-status"], queryFn: () => get<SerialConnectionState>(`/projects/${projectId}/serial/status`), refetchInterval: 1000 });
 }
 export function useObservations(projectId: number) {
-  return useQuery({ queryKey: keys.observations(projectId), queryFn: () => get<Observation[]>(`/projects/${projectId}/observations`) });
+  return useQuery({ queryKey: keys.observations(projectId), enabled: projectId > 0, queryFn: () => get<Observation[]>(`/projects/${projectId}/observations`) });
 }
 export function useEvidence(projectId: number) {
   return useQuery({
@@ -67,7 +67,7 @@ export function useDiagnoses(projectId: number) {
   return useQuery({ queryKey: keys.diagnoses(projectId), queryFn: () => get<Diagnosis[]>(`/projects/${projectId}/diagnoses`) });
 }
 export function useExperiments(projectId: number) {
-  return useQuery({ queryKey: keys.experiments(projectId), queryFn: () => get<Experiment[]>(`/projects/${projectId}/experiments`) });
+  return useQuery({ queryKey: keys.experiments(projectId), enabled: projectId > 0, queryFn: () => get<Experiment[]>(`/projects/${projectId}/experiments`) });
 }
 export function useCheckpoints(projectId: number) {
   return useQuery({ queryKey: keys.checkpoints(projectId), queryFn: () => get<Checkpoint[]>(`/projects/${projectId}/checkpoints`) });
@@ -123,6 +123,14 @@ export function useAddComponent(projectId: number) {
     onSuccess: invalidate,
   });
 }
+export function useUpdateComponent(projectId: number) {
+  const invalidate = useInvalidator(projectId);
+  return useMutation({ mutationFn: ({ id, ...body }: Partial<Component> & { id: number }) => patch<Component>(`/components/${id}`, body), onSuccess: invalidate });
+}
+export function useDeleteComponent(projectId: number) {
+  const invalidate = useInvalidator(projectId);
+  return useMutation({ mutationFn: (id: number) => del(`/components/${id}`), onSuccess: invalidate });
+}
 export function useSerialConnect(projectId: number) {
   const invalidate = useInvalidator(projectId);
   return useMutation({
@@ -163,6 +171,7 @@ export function useToggleEvidenceAi(projectId: number) {
 export function useRequestDiagnosis(projectId: number) {
   return useMutation({
     mutationFn: (body: {
+      request_id?: string;
       included_evidence_ids: number[];
       include_serial: boolean;
       preview_digest: string;

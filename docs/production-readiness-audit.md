@@ -1,5 +1,7 @@
 # LastKnownGood — Production Readiness Audit
 
+Current December 8 update: [endpoint hardening sprint](endpoint-hardening-sprint.md). Local alpha.5 preparation is owner-approved; historical evidence below retains its original version and scope.
+
 **Date:** 2026-08-04
 **Auditor:** lead full-stack / desktop engineer pass
 **Spec under audit:** `LastKnownGood_Production_Buildout_Spec.md`

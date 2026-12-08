@@ -15,6 +15,7 @@ export function ProjectList() {
         </Link>
       </div>
 
+      <div className="callout info"><strong>Start with one problem.</strong> Open the simulated Frozen E-Ink project or create your own. Record hardware in Project settings, describe expected versus observed behavior, collect evidence, and run one reversible test. <Link to="/help">Read the debugging guide</Link>.</div>
       {error && (
         <div className="callout error" role="alert">
           {describeError(error)}

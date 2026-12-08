@@ -5,9 +5,11 @@ spec's structured-output example exactly and is validated before persistence.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, SecretStr, field_validator, model_validator
+
+from app.schemas.actions import DiagnosticAction
 
 ProjectStatus = Literal["setup", "working", "broken", "testing", "unknown", "archived"]
 RiskLiteral = Literal["low", "caution", "blocked"]
@@ -43,6 +45,13 @@ class ProjectUpdate(BaseModel):
     baud_rate: int | None = Field(default=None, ge=300, le=4_000_000)
     power_source: str | None = None
 
+    @model_validator(mode="before")
+    @classmethod
+    def reject_required_nulls(cls, value: Any) -> Any:
+        if isinstance(value, dict) and any(field in value and value[field] is None for field in ["name", "status"]):
+            raise ValueError("Required fields cannot be null.")
+        return value
+
 
 class BoardProfileOut(ORMModel):
     id: int
@@ -61,6 +70,7 @@ class ProjectOut(ORMModel):
     description: str | None
     status: ProjectStatus
     workflow_state: str
+    revision: int
     board_profile_id: int | None
     board_profile: BoardProfileOut | None = None
     firmware_path: str | None
@@ -85,12 +95,19 @@ class ComponentCreate(BaseModel):
 
 
 class ComponentUpdate(BaseModel):
-    type: str | None = None
+    type: str | None = Field(default=None, min_length=1, max_length=60)
     manufacturer: str | None = None
     model: str | None = None
     quantity: int | None = Field(default=None, ge=1, le=1000)
     voltage: float | None = None
     notes: str | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def reject_required_nulls(cls, value: Any) -> Any:
+        if isinstance(value, dict) and any(field in value and value[field] is None for field in ["type", "quantity"]):
+            raise ValueError("Required fields cannot be null.")
+        return value
 
 
 class ComponentOut(ORMModel):
@@ -115,13 +132,20 @@ class PinCreate(BaseModel):
 
 
 class PinUpdate(BaseModel):
-    signal_name: str | None = None
-    board_pin: str | None = None
+    signal_name: str | None = Field(default=None, min_length=1, max_length=60)
+    board_pin: str | None = Field(default=None, min_length=1, max_length=30)
     component_id: int | None = None
     direction: Literal["input", "output", "bidirectional"] | None = None
     voltage: float | None = None
     notes: str | None = None
     verified: bool | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def reject_required_nulls(cls, value: Any) -> Any:
+        if isinstance(value, dict) and any(field in value and value[field] is None for field in ["signal_name", "board_pin", "verified"]):
+            raise ValueError("Required fields cannot be null.")
+        return value
 
 
 class PinOut(ORMModel):
@@ -187,6 +211,10 @@ class SerialConnectionStateOut(BaseModel):
     last_error_code: str | None = None
     last_error: str | None = None
     recovery_action: str | None = None
+    acquired_lines: int = 0
+    websocket_messages_dropped: int = 0
+    persistence_failed_lines: int = 0
+    acquisition_loss: Literal["unknown"] = "unknown"
     reconnect_attempt: int = 0
     reconnect_attempts_max: int = 4
     available_actions: list[str] = Field(default_factory=list)
@@ -219,6 +247,7 @@ class ObservationOut(ORMModel):
 
 
 class EvidenceOut(ORMModel):
+    deleted_at: datetime | None = None
     id: int
     project_id: int
     type: str
@@ -257,7 +286,13 @@ class ProposedTest(BaseModel):
     requires_confirmation: bool = False
 
 
+EvidenceId = Annotated[int, Field(strict=True, ge=1)]
+
+
 class HypothesisPayload(BaseModel):
+    supporting_evidence_ids: list[EvidenceId] = Field(default_factory=list, max_length=20)
+    contradicting_evidence_ids: list[EvidenceId] = Field(default_factory=list, max_length=20)
+    uncertainties: list[str] = Field(default_factory=list, max_length=10)
     cause: str = Field(min_length=1)
     confidence: float = Field(ge=0.0, le=1.0)
     supporting_evidence: list[str] = Field(default_factory=list)
@@ -290,7 +325,8 @@ class DiagnosisResponse(BaseModel):
 
     summary: str = Field(min_length=1)
     hypotheses: list[HypothesisPayload] = Field(min_length=1, max_length=5)
-    next_test: ProposedTest
+    action: DiagnosticAction | None = None
+    next_test: ProposedTest | None = None  # legacy explanatory data, never executable authorization
     visual_inspection: VisualInspection = Field(default_factory=VisualInspection)
     missing_information: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
@@ -335,6 +371,7 @@ class DiagnosticContext(BaseModel):
 
 
 class DiagnosisRequest(BaseModel):
+    request_id: str | None = Field(default=None, min_length=16, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")
     symptom_observation_id: int | None = None
     included_evidence_ids: list[int] | None = None
     include_serial: bool = True
@@ -387,6 +424,9 @@ class ProviderHealthOut(BaseModel):
 
 
 class HypothesisOut(ORMModel):
+    supporting_evidence_ids: list[int] = Field(default_factory=list)
+    contradicting_evidence_ids: list[int] = Field(default_factory=list)
+    uncertainties: list[str] = Field(default_factory=list)
     id: int
     rank: int
     cause: str
@@ -417,6 +457,10 @@ class DiagnosisOut(ORMModel):
 
 
 class ExperimentOut(ORMModel):
+    action: DiagnosticAction | None = None
+    prerequisites: list[str] = Field(default_factory=list)
+    power_disconnected: bool = False
+    reversible: bool = True
     id: int
     project_id: int
     diagnosis_id: int | None
@@ -553,3 +597,44 @@ class ProjectStateOut(BaseModel):
 class ErrorEnvelope(BaseModel):
     detail: str
     suggestion: str | None = None
+
+
+class CheckpointExtractRequest(CheckpointRestoreDryRunRequest):
+    archive_file_sha256: str = Field(min_length=64, max_length=64)
+    approved: bool = False
+
+
+class CaptureSettingsUpdate(BaseModel):
+    enabled: bool
+    watch_path: str | None = None
+
+
+class CaptureAttachRequest(BaseModel):
+    project_id: int = Field(ge=1)
+    observation_id: int | None = Field(default=None, ge=1)
+    experiment_id: int | None = Field(default=None, ge=1)
+    include_in_ai_context: bool = False
+
+
+class CaptureItemOut(ORMModel):
+    provenance: str = "unknown"
+    id: int
+    source_sha256: str
+    normalized_sha256: str
+    title: str
+    source: str
+    status: str
+    width: int
+    height: int
+    size_bytes: int
+    project_id: int | None
+    observation_id: int | None
+    experiment_id: int | None
+    evidence_id: int | None
+    created_at: datetime
+
+
+class ProviderKeyUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    provider: Literal["anthropic", "openai", "gemini"] | None = None
+    api_key: SecretStr = Field(min_length=8, max_length=4096)

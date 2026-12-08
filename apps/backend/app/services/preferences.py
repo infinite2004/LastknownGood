@@ -8,6 +8,7 @@ import uuid
 from pathlib import Path
 from typing import Literal
 
+from app.core.artifacts import artifact_barrier
 from app.core.config import Settings
 
 DiagnosisMode = Literal["offline_demo", "anthropic_cloud", "openai_cloud", "gemini_cloud"]
@@ -27,29 +28,45 @@ def _preferences_path(settings: Settings) -> Path:
 
 def load_preferences(settings: Settings) -> None:
     """Load non-secret preferences unless an environment override is explicit."""
-    if "LKG_AI_PROVIDER" in os.environ:
-        return
     path = _preferences_path(settings)
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
     except (FileNotFoundError, OSError, json.JSONDecodeError):
         return
     mode = payload.get("diagnosis_mode")
-    if mode in _MODE_TO_PROVIDER:
+    if "LKG_AI_PROVIDER" not in os.environ and mode in _MODE_TO_PROVIDER:
         settings.ai_provider = _MODE_TO_PROVIDER[mode]  # type: ignore[assignment]
+    if "LKG_CAPTURE_INBOX_ENABLED" not in os.environ:
+        settings.capture_inbox_enabled = payload.get("capture_inbox_enabled") is True
+    if "LKG_CAPTURE_WATCH_PATH" not in os.environ:
+        settings.capture_watch_path = payload.get("capture_watch_path") if isinstance(payload.get("capture_watch_path"), str) else None
 
 
 def set_diagnosis_mode(settings: Settings, mode: DiagnosisMode) -> None:
     """Persist one validated mode with an atomic, owner-readable replacement."""
+    save_preferences(settings, {"diagnosis_mode": mode})
+    settings.ai_provider = _MODE_TO_PROVIDER[mode]  # type: ignore[assignment]
+
+
+def save_preferences(settings: Settings, changes: dict[str, object]) -> None:
+    with artifact_barrier(settings.data_dir).writer():
+        _save_preferences(settings, changes)
+
+
+def _save_preferences(settings: Settings, changes: dict[str, object]) -> None:
     settings_dir = settings.data_dir / "settings"
     settings_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
-    settings_dir.chmod(0o700)
     path = _preferences_path(settings)
+    try:
+        prior = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        prior = {}
+    payload = {**prior, **changes}
     staging = settings_dir / f".preferences.{uuid.uuid4().hex}.tmp"
     descriptor = os.open(staging, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
     try:
         with os.fdopen(descriptor, "w", encoding="utf-8") as output:
-            json.dump({"diagnosis_mode": mode}, output, sort_keys=True)
+            json.dump(payload, output, sort_keys=True)
             output.write("\n")
             output.flush()
             os.fsync(output.fileno())
@@ -58,7 +75,6 @@ def set_diagnosis_mode(settings: Settings, mode: DiagnosisMode) -> None:
     except Exception:
         staging.unlink(missing_ok=True)
         raise
-    settings.ai_provider = _MODE_TO_PROVIDER[mode]  # type: ignore[assignment]
 
 
 def diagnosis_mode(settings: Settings) -> DiagnosisMode:

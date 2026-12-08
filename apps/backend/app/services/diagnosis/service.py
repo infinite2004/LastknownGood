@@ -8,17 +8,22 @@ Invalid or unsafe provider output is rejected and recorded, never shown as a tes
 
 from __future__ import annotations
 
+import asyncio
+import hashlib
 import json
+import weakref
 from typing import cast
 
-from fastapi import HTTPException
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.db.models.entities import Diagnosis, Experiment, Hypothesis, Observation, Project
+from app.core.errors import ApplicationError
+from app.db.models.entities import Diagnosis, DiagnosisRequestReceipt, Experiment, Hypothesis, Observation, Project
 from app.domain.safety import validate_test
-from app.domain.workflow import WorkflowEvent
+from app.domain.workflow import WorkflowEvent, WorkflowState, can
 from app.prompts.diagnosis_v1 import PROMPT_VERSION
+from app.schemas.actions import DiagnosticAction
 from app.schemas.contracts import (
     DiagnosisContextPreview,
     DiagnosisContextPreviewRequest,
@@ -31,12 +36,14 @@ from app.schemas.contracts import (
     HypothesisStatus,
     RiskLiteral,
 )
+from app.services.diagnosis.actions import ActionDecision, compile_action
 from app.services.diagnosis.anthropic_provider import AnthropicDiagnosisProvider
 from app.services.diagnosis.context_builder import build_context_preview
 from app.services.diagnosis.gemini_provider import GeminiDiagnosisProvider
 from app.services.diagnosis.mock_provider import MockDiagnosisProvider
 from app.services.diagnosis.openai_provider import OpenAIDiagnosisProvider
 from app.services.diagnosis.provider import DiagnosisProvider, DiagnosisProviderError
+from app.services.experiments import proposal_digest
 from app.services.projects import apply_workflow_event
 from app.services.timeline import record_event
 
@@ -67,7 +74,7 @@ def _latest_symptom(db: Session, project_id: int, observation_id: int | None) ->
         query.filter(Observation.id == observation_id).first() if observation_id else query.order_by(Observation.created_at.desc()).first()
     )
     if symptom is None:
-        raise HTTPException(status_code=409, detail="Record a symptom before requesting a diagnosis.")
+        raise ApplicationError(status_code=409, detail="Record a symptom before requesting a diagnosis.")
     return symptom
 
 
@@ -94,6 +101,56 @@ def _validate_visual_inspection(response: DiagnosisResponse, context: Diagnostic
         )
 
 
+def _validate_grounding(response: DiagnosisResponse, context: DiagnosticContext) -> None:
+    eligible = {
+        int(item["id"])
+        for item in context.evidence_summary
+        if not str(item.get("mime_type", "")).startswith("image/") or item.get("image_attached")
+    }
+    for hypothesis in response.hypotheses:
+        supporting = set(hypothesis.supporting_evidence_ids)
+        contradicting = set(hypothesis.contradicting_evidence_ids)
+        if not (supporting | contradicting).issubset(eligible) or supporting & contradicting:
+            raise DiagnosisProviderError(
+                "Hypothesis evidence references must identify distinct evidence actually included in this diagnosis.",
+                code="invalid_evidence_reference",
+            )
+        if not supporting and not contradicting:
+            hypothesis.uncertainties.append("No file evidence references were supplied; this explanation is not file-grounded.")
+
+
+def _previous_matching_action(
+    db: Session, project: Project, action: DiagnosticAction, fingerprint: str, context: DiagnosticContext
+) -> Experiment | None:
+    previous = (
+        db.query(Experiment)
+        .filter(
+            Experiment.project_id == project.id,
+            Experiment.status == "completed",
+            Experiment.project_revision == project.revision,
+            Experiment.proposal_digest == fingerprint,
+        )
+        .order_by(Experiment.id.desc())
+        .limit(100)
+        .all()
+    )
+    requested = action.model_dump(exclude={"project_revision"})
+    for item in previous:
+        if (
+            item.action_json
+            and DiagnosticAction.model_validate_json(item.action_json).model_dump(exclude={"project_revision"}) == requested
+        ):
+            prior_diagnosis = db.get(Diagnosis, item.diagnosis_id)
+            if prior_diagnosis is None:
+                continue
+            prior_context = json.loads(prior_diagnosis.input_context_json)
+            current = context.model_dump()
+            fields = ("symptom", "serial_excerpt", "evidence_summary", "recent_changes")
+            if all(prior_context.get(field) == current.get(field) for field in fields):
+                return item
+    return None
+
+
 def preview_diagnosis(
     db: Session,
     project: Project,
@@ -109,10 +166,27 @@ def preview_diagnosis(
     )
 
 
+_inflight: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, set[tuple[str, int]]] = weakref.WeakKeyDictionary()
+
+
 async def run_diagnosis(db: Session, project: Project, request: DiagnosisRequest | None) -> DiagnosisOut:
+    active = _inflight.setdefault(asyncio.get_running_loop(), set())
+    key = (str(get_settings().data_dir.resolve()), project.id)
+    if key in active:
+        raise ApplicationError(status_code=409, detail="A diagnosis is already in progress for this project.")
+    active.add(key)
+    try:
+        return await _run_diagnosis(db, project, request)
+    finally:
+        active.discard(key)
+
+
+async def _run_diagnosis(db: Session, project: Project, request: DiagnosisRequest | None) -> DiagnosisOut:
+    if project.archived_at is not None:
+        raise ApplicationError(status_code=409, detail="Archived projects cannot request diagnosis.")
+    if not can(WorkflowState(project.workflow_state), WorkflowEvent.DIAGNOSIS_REQUESTED):
+        raise ApplicationError(status_code=409, detail="Finish the active workflow or report a new symptom before diagnosis.")
     symptom = _latest_symptom(db, project.id, request.symptom_observation_id if request else None)
-    apply_workflow_event(db, project, WorkflowEvent.DIAGNOSIS_REQUESTED)
-    project.status = "broken" if project.status in ("setup", "unknown", "working") else project.status
 
     preview = build_context_preview(
         db,
@@ -123,19 +197,50 @@ async def run_diagnosis(db: Session, project: Project, request: DiagnosisRequest
     )
     if preview.transmission_required:
         if request is None or not request.approved_for_cloud:
-            raise HTTPException(status_code=409, detail="Review and explicitly approve the exact outbound context before cloud diagnosis.")
+            raise ApplicationError(
+                status_code=409, detail="Review and explicitly approve the exact outbound context before cloud diagnosis."
+            )
         if request.preview_digest != preview.preview_digest:
-            raise HTTPException(status_code=409, detail="The diagnosis context changed after preview. Review it again before sending.")
+            raise ApplicationError(status_code=409, detail="The diagnosis context changed after preview. Review it again before sending.")
     context = preview.context
     provider = get_provider()
-    record_event(db, project.id, "diagnosis_requested", f"Diagnosis requested from {provider.name}/{provider.model}")
-
+    revision = project.revision
+    fingerprint = proposal_digest(db, project)
+    # Release the read transaction before external I/O; another request may edit
+    # the project while inference is pending. Compare again before persistence.
+    db.rollback()
+    receipt_key: str | None = None
+    settings = get_settings()
+    binding = (
+        settings.ai_provider,
+        settings.active_ai_model,
+        settings.provider_timeout_seconds,
+        settings.provider_max_retries,
+        settings.provider_context_max_characters,
+    )
+    if preview.transmission_required:
+        assert request is not None
+        if _provider_override is None and (provider.name != preview.provider or provider.model != preview.model):
+            raise ApplicationError(status_code=409, detail="Provider changed after approval. Review context again.")
+        receipt_key = hashlib.sha256(f"{project.id}:{request.request_id or preview.preview_digest}".encode()).hexdigest()
+        db.add(DiagnosisRequestReceipt(request_key=receipt_key, project_id=project.id, context_digest=preview.preview_digest))
+        try:
+            db.commit()  # durable BEFORE external I/O: an interrupted request is not silently replayed
+        except IntegrityError as error:
+            db.rollback()
+            raise ApplicationError(
+                status_code=409,
+                detail=(
+                    "This approved request was already submitted. Review a fresh preview with a new request ID before another paid request."
+                ),
+            ) from error
     try:
         response: DiagnosisResponse = await provider.diagnose(context)
         _validate_visual_inspection(response, context, provider.name)
+        _validate_grounding(response, context)
     except DiagnosisProviderError as error:
         record_event(db, project.id, "diagnosis_failed", "Diagnosis failed", description=str(error))
-        raise HTTPException(
+        raise ApplicationError(
             status_code=502,
             detail=str(error),
             headers={
@@ -144,16 +249,46 @@ async def run_diagnosis(db: Session, project: Project, request: DiagnosisRequest
             },
         ) from error
 
-    board_voltage = project.board_profile.voltage_level if project.board_profile else None
-    verdict = validate_test(response.next_test.model_dump(), board_voltage=board_voltage)
-    if not verdict.allowed:
-        record_event(
-            db, project.id, "diagnosis_rejected", "Proposed test rejected by safety validator", description="; ".join(verdict.reasons)
+    if binding != (
+        settings.ai_provider,
+        settings.active_ai_model,
+        settings.provider_timeout_seconds,
+        settings.provider_max_retries,
+        settings.provider_context_max_characters,
+    ):
+        raise ApplicationError(
+            status_code=409, detail="Provider settings changed during diagnosis; the result was withheld. Review before any new request."
         )
-        raise HTTPException(
-            status_code=422,
-            detail="The proposed test was rejected by the safety validator: " + "; ".join(verdict.reasons),
+    db.refresh(project)
+    if project.revision != revision or proposal_digest(db, project) != fingerprint:
+        raise ApplicationError(status_code=409, detail="The project changed during diagnosis. Review it and request a fresh diagnosis.")
+    apply_workflow_event(db, project, WorkflowEvent.DIAGNOSIS_REQUESTED)
+    project.status = "broken"
+    record_event(db, project.id, "diagnosis_requested", f"Diagnosis requested from {provider.name}/{provider.model}")
+    if response.action is None:
+        raise ApplicationError(
+            status_code=422, detail="The safety validator requires a typed action v1; free-text instructions cannot authorize a test."
         )
+    decision = compile_action(db, project, response.action)
+    repeated = _previous_matching_action(db, project, response.action, fingerprint, context)
+    if decision.test is not None and repeated is not None:
+        outcome = repeated.result.hypothesis_effect if repeated.result else "unknown"
+        decision = ActionDecision(
+            None,
+            clarification=(
+                f"Supported action already completed in experiment #{repeated.id} ({outcome}). "
+                "Review its result and add new evidence or a new symptom before repeating it.",
+            ),
+        )
+        response.warnings.append("A redundant experiment was withheld; the previous result remains authoritative history.")
+    test = decision.test
+    verdict = (
+        validate_test(test.model_dump(), board_voltage=project.board_profile.voltage_level if project.board_profile else None)
+        if test
+        else None
+    )
+    if verdict is not None and not verdict.allowed:
+        raise ApplicationError(status_code=422, detail="The backend action failed the safety validator: " + "; ".join(verdict.reasons))
 
     diagnosis = Diagnosis(
         project_id=project.id,
@@ -164,12 +299,16 @@ async def run_diagnosis(db: Session, project: Project, request: DiagnosisRequest
         input_context_json=context.model_dump_json(),
         summary=response.summary,
         visual_inspection_json=response.visual_inspection.model_dump_json(),
-        missing_information_json=json.dumps(response.missing_information),
+        missing_information_json=json.dumps(list(decision.clarification) or response.missing_information),
         warnings_json=json.dumps(response.warnings),
     )
     db.add(diagnosis)
     db.flush()
 
+    if receipt_key is not None:
+        receipt = db.get(DiagnosisRequestReceipt, receipt_key)
+        if receipt is not None:
+            receipt.diagnosis_id = diagnosis.id
     hypothesis_rows: list[Hypothesis] = []
     for rank, hypothesis in enumerate(response.hypotheses, start=1):
         row = Hypothesis(
@@ -177,18 +316,32 @@ async def run_diagnosis(db: Session, project: Project, request: DiagnosisRequest
             rank=rank,
             cause=hypothesis.cause,
             confidence=hypothesis.confidence,
+            grounding_json=json.dumps(
+                {
+                    "supporting_evidence_ids": hypothesis.supporting_evidence_ids,
+                    "contradicting_evidence_ids": hypothesis.contradicting_evidence_ids,
+                    "uncertainties": hypothesis.uncertainties,
+                }
+            ),
             supporting_evidence_json=json.dumps(hypothesis.supporting_evidence),
             contradicting_evidence_json=json.dumps(hypothesis.contradicting_evidence),
-            status=hypothesis.status,
+            status="unconfirmed",  # Only recorded experiment results can confirm/reject a hypothesis.
         )
         db.add(row)
         hypothesis_rows.append(row)
     db.flush()
 
-    test = response.next_test
+    if test is None:
+        project.workflow_state = WorkflowState.OBSERVING.value
+        record_event(db, project.id, "diagnosis_clarification_requested", "More information required; no experiment authorized")
+        return serialize_diagnosis(diagnosis)
+    assert verdict is not None
     experiment = Experiment(
         project_id=project.id,
         diagnosis_id=diagnosis.id,
+        action_json=response.action.model_dump_json(),
+        project_revision=project.revision,
+        proposal_digest=proposal_digest(db, project),
         hypothesis_id=hypothesis_rows[0].id,
         title=test.title,
         rationale=test.rationale,
@@ -233,6 +386,7 @@ def serialize_diagnosis(diagnosis: Diagnosis, *, proposed_experiment_id: int | N
                 rank=h.rank,
                 cause=h.cause,
                 confidence=h.confidence,
+                **json.loads(h.grounding_json or "{}"),
                 status=cast(HypothesisStatus, h.status),
                 supporting_evidence=json.loads(h.supporting_evidence_json or "[]"),
                 contradicting_evidence=json.loads(h.contradicting_evidence_json or "[]"),
@@ -248,7 +402,13 @@ def serialize_diagnosis(diagnosis: Diagnosis, *, proposed_experiment_id: int | N
 
 
 def serialize_experiment(experiment: Experiment) -> ExperimentOut:
+    action = DiagnosticAction.model_validate_json(experiment.action_json) if experiment.action_json else None
+    power_off = action is not None and action.kind in {"inspect_pin", "inspect_component", "inspect_power"}
     return ExperimentOut(
+        action=action,
+        prerequisites=["Disconnect board and peripheral power before inspection."] if power_off else [],
+        power_disconnected=power_off,
+        reversible=True,
         id=experiment.id,
         project_id=experiment.project_id,
         diagnosis_id=experiment.diagnosis_id,

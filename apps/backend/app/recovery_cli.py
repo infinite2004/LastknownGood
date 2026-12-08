@@ -76,6 +76,9 @@ def recovery_main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--archive", default="")
     args = parser.parse_args(argv)
     settings = get_settings()
+    from app.core.native_testing import validate_native_test
+
+    validate_native_test(settings)
     try:
         if args.recovery_action == "restore-latest":
             result = restore_latest(settings)

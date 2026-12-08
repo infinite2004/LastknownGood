@@ -29,9 +29,12 @@ from app.api.routes.all_routes import (
     settings_router,
     ws_router,
 )
+from app.api.routes.capture import capture_router
 from app.core.auth import ALLOWED_ORIGINS, LaunchAuthenticator, LaunchAuthMiddleware
 from app.core.bootstrap import ApplicationContext, bootstrap_application, shutdown_application
 from app.core.config import get_settings
+from app.core.errors import ApplicationError
+from app.services.capture_inbox import watcher as capture_watcher
 from app.services.jobs import shutdown_job_manager, start_job_manager
 
 logger = logging.getLogger(__name__)
@@ -79,6 +82,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     context: ApplicationContext = bootstrap_application()
     app.state.application_context = context
     await start_job_manager(context.session_factory, context.settings)
+    with capture_watcher.guard:
+        capture_watcher.seen.clear()
+        capture_watcher.attempted.clear()
+        capture_watcher.error = None
+        capture_watcher.path = None
+    capture_watcher.task = asyncio.create_task(capture_watcher.run(), name="capture-inbox-watcher")
     owner_monitor: asyncio.Task[None] | None = None
     if context.settings.parent_pid is not None:
         owner_pids = {context.settings.parent_pid, os.getppid()}
@@ -93,6 +102,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             owner_monitor.cancel()
             with suppress(asyncio.CancelledError):
                 await owner_monitor
+        if capture_watcher.task is not None:
+            capture_watcher.task.cancel()
+            with suppress(asyncio.CancelledError):
+                await capture_watcher.task
+            capture_watcher.task = None
         await shutdown_job_manager()
         await shutdown_application(context)
         app.state.launch_authenticator.clear()
@@ -115,6 +129,7 @@ def create_app() -> FastAPI:
     api = "/api/v1"
     for router in (
         health_router,
+        capture_router,
         projects_router,
         hardware_router,
         serial_router,
@@ -125,6 +140,10 @@ def create_app() -> FastAPI:
         ws_router,
     ):
         app.include_router(router, prefix=api)
+
+    @app.exception_handler(ApplicationError)
+    async def application_error(request: Request, exc: ApplicationError) -> JSONResponse:
+        return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail}, headers=exc.headers)
 
     @app.exception_handler(Exception)
     async def unhandled(request: Request, exc: Exception) -> JSONResponse:
@@ -137,6 +156,14 @@ def create_app() -> FastAPI:
             },
         )
 
+    schema = app.openapi()
+    schema.setdefault("components", {}).setdefault("securitySchemes", {})["LaunchBearer"] = {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Per-launch local token; never a phone/wearable credential.",
+    }
+    schema["security"] = [{"LaunchBearer": []}]
+    schema["paths"]["/api/v1/health"]["get"]["security"] = []
     return app
 
 

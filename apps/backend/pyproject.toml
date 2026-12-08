@@ -4,15 +4,16 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "last-known-good-backend"
-version = "0.1.0-alpha.4"
+version = "0.1.0-alpha.5"
 description = "Local FastAPI backend for the LastKnownGood desktop app"
 # Development is locked to 3.12 (see ../../.python-version). The upper bound is
 # deliberate: 3.14 support is not claimed until the full suite passes on it.
 requires-python = ">=3.12,<3.14"
 dependencies = [
-    "fastapi>=0.115",
+    # Schema-producing dependencies are pinned so clean CI and bundled contracts agree.
+    "fastapi==0.141.1",
     "uvicorn[standard]>=0.30",
-    "pydantic>=2.8",
+    "pydantic==2.13.4",
     "pydantic-settings>=2.4",
     "sqlalchemy>=2.0",
     "alembic>=1.13",
@@ -21,7 +22,9 @@ dependencies = [
     "httpx>=0.27",
     "python-multipart>=0.0.9",
     "keyring>=25.0",
-    "pypdf>=5.0",
+    "Pillow>=13,<14",
+    "pypdf>=6.21.4",
+    "certifi>=2026.10.18",
 ]
 
 [project.optional-dependencies]
@@ -31,6 +34,8 @@ dev = [
     "ruff>=0.5",
     "mypy>=1.10",
     "types-pyserial>=3.5",
+    "PyYAML>=6,<7",
+    "types-PyYAML>=6",
 ]
 
 # --- Packaging -------------------------------------------------------------

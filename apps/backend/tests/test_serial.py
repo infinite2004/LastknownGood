@@ -21,7 +21,7 @@ async def test_fake_adapter_emits_boot_script():
 
 
 @pytest.mark.asyncio
-async def test_real_adapter_releases_control_lines_and_resets_esp32(monkeypatch):
+async def test_real_adapter_releases_control_lines_without_resetting_or_discarding_input(monkeypatch):
     events: list[tuple[str, object]] = []
 
     class Handle:
@@ -52,12 +52,7 @@ async def test_real_adapter_releases_control_lines_and_resets_esp32(monkeypatch)
     open_index = events.index(("open", "/dev/cu.esp32"))
     assert ("dtr", False) in events[:open_index]
     assert ("rts", False) in events[:open_index]
-    assert events[open_index + 1 :] == [
-        ("reset_input_buffer", True),
-        ("dtr", False),
-        ("rts", True),
-        ("rts", False),
-    ]
+    assert events[open_index + 1 :] == []
     await adapter.disconnect()
 
 

@@ -1,6 +1,8 @@
 name: Package macOS smoke build
 
 on:
+  push:
+    branches: [main, "agent/**"]
   pull_request:
   workflow_dispatch:
 
@@ -9,17 +11,19 @@ permissions:
 
 jobs:
   unsigned-arm64:
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      - name: Require Apple-silicon runner
+        run: test "$(uname -m)" = arm64
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "24"
           cache: npm
           cache-dependency-path: apps/desktop/package-lock.json
       - uses: dtolnay/rust-toolchain@stable
@@ -28,11 +32,15 @@ jobs:
           workspaces: apps/desktop/src-tauri
       - run: python -m venv .venv
       - run: .venv/bin/pip install -e "apps/backend[dev]"
+      - run: .venv/bin/python scripts/check-workflows.py
       - run: npm ci --prefix apps/desktop
+      - run: .venv/bin/python scripts/audit-endpoints.py --check
       - run: ./scripts/test.sh
       - run: ./scripts/package-macos.sh
       - name: Authenticated sidecar readiness and shutdown smoke test
         run: ./scripts/smoke-sidecar.sh
+      - name: Isolated native workflow and shutdown validation
+        run: .venv/bin/python scripts/native-test-harness.py --app "$PWD/apps/desktop/src-tauri/target/release/bundle/macos/LastKnownGood.app" --mode both
       - uses: actions/upload-artifact@v4
         with:
           name: unsigned-macos-arm64-smoke

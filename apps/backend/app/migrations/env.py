@@ -16,8 +16,8 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-ensure_data_dirs()
 if not config.get_main_option("sqlalchemy.url"):
+    ensure_data_dirs()
     config.set_main_option("sqlalchemy.url", get_settings().resolved_database_url)
 target_metadata = Base.metadata
 

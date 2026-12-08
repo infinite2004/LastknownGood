@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 import { useCancelJob, useEvidence, useProjectJobs, useRetryJob, useToggleEvidenceAi, useUploadEvidence } from "../../api/hooks";
 import { fetchObjectUrl } from "../../api/client";
@@ -17,6 +18,7 @@ const EVIDENCE_TYPES = [
 
 function EvidenceThumbnail({ item }: { item: Evidence }) {
   const [source, setSource] = useState<string>();
+  const [error, setError] = useState(false);
   const isImage = item.mime_type?.startsWith("image/") === true;
   useEffect(() => {
     if (!isImage) return;
@@ -26,17 +28,25 @@ function EvidenceThumbnail({ item }: { item: Evidence }) {
       objectUrl = url;
       if (active) setSource(url);
       else URL.revokeObjectURL(url);
-    });
+    }).catch(() => { if (active) setError(true); });
     return () => {
       active = false;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [isImage, item.id]);
+  if (error) return <p role="status" className="small">Preview unavailable. The local evidence may have been removed or changed.</p>;
   return source ? <img className="evidence-thumbnail" src={source} alt={`Local preview of ${item.title}`} /> : null;
 }
 
 export function EvidenceTab({ projectId }: { projectId: number }) {
   const { data: evidence } = useEvidence(projectId);
+  const selectedId = useUiStore((s) => s.selectedEvidenceId);
+  useEffect(() => {
+    if (selectedId === null) return;
+    const card = document.getElementById(`evidence-${selectedId}`);
+    card?.focus();
+    card?.scrollIntoView?.({ block: "nearest" });
+  }, [selectedId, evidence]);
   const upload = useUploadEvidence(projectId);
   const { data: jobs } = useProjectJobs(projectId);
   const cancelJob = useCancelJob();
@@ -71,6 +81,8 @@ export function EvidenceTab({ projectId }: { projectId: number }) {
 
   return (
     <div>
+      <p className="small"><Link to="/capture-inbox">Review transferred photos in Capture Inbox</Link> and attach them to this project.</p>
+      {selectedId !== null && evidence && !evidence.some((item) => item.id === selectedId) && <p role="status">Referenced evidence #{selectedId} is no longer available in this project.</p>}
       <div className="serial-toolbar">
         <input ref={fileRef} type="file" aria-label="Evidence file" />
         <select aria-label="Evidence type" value={type} onChange={(e) => setType(e.target.value)}>
@@ -117,7 +129,7 @@ export function EvidenceTab({ projectId }: { projectId: number }) {
       ) : (
         <div className="evidence-grid">
           {evidence.map((item) => (
-            <div key={item.id} className="evidence-card">
+            <div key={item.id} id={`evidence-${item.id}`} tabIndex={-1} aria-label={`Evidence ${item.id}: ${item.title}`} className="evidence-card">
               <EvidenceThumbnail item={item} />
               <div className="row-between">
                 <strong className="small">{item.title}</strong>

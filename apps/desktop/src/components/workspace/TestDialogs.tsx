@@ -1,3 +1,4 @@
+import { useDialogFocus } from "../useDialogFocus";
 import { useState } from "react";
 import type { Experiment, HypothesisEffect } from "@shared/api";
 import { useCancelExperiment, useCompleteExperiment, useStartExperiment } from "../../api/hooks";
@@ -14,6 +15,7 @@ export function StartTestDialog({
   projectId: number;
   onClose: () => void;
 }) {
+  const dialogRef = useDialogFocus(onClose);
   const [confirmed, setConfirmed] = useState(false);
   const startExperiment = useStartExperiment(projectId);
   const pushToast = useUiStore((s) => s.pushToast);
@@ -31,7 +33,7 @@ export function StartTestDialog({
   };
 
   return (
-    <div className="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="start-title">
+    <div ref={dialogRef} tabIndex={-1} className="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="start-title">
       <div className="dialog">
         <div className="row-between">
           <h2 id="start-title">Start test</h2>
@@ -90,6 +92,7 @@ export function CompleteTestDialog({
   projectId: number;
   onClose: () => void;
 }) {
+  const dialogRef = useDialogFocus(onClose);
   const [outcome, setOutcome] = useState("");
   const [notes, setNotes] = useState("");
   const [effect, setEffect] = useState<HypothesisEffect>("inconclusive");
@@ -124,7 +127,7 @@ export function CompleteTestDialog({
   };
 
   return (
-    <div className="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="complete-title">
+    <div ref={dialogRef} tabIndex={-1} className="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="complete-title">
       <div className="dialog">
         <h2 id="complete-title">Record test result</h2>
         <p className="small dim">

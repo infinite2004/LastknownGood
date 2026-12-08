@@ -11,11 +11,46 @@ export interface BoardProfileOut {
   supported: boolean;
 }
 
+export interface Body_import_capture_api_v1_capture_inbox_items_post {
+  file: string;
+  source?: string;
+}
+
 export interface Body_upload_evidence_api_v1_projects__project_id__evidence_post {
   type: string;
   title: string;
   background?: boolean;
   file?: string | null;
+}
+
+export interface CaptureAttachRequest {
+  project_id: number;
+  observation_id?: number | null;
+  experiment_id?: number | null;
+  include_in_ai_context?: boolean;
+}
+
+export interface CaptureItemOut {
+  provenance?: string;
+  id: number;
+  source_sha256: string;
+  normalized_sha256: string;
+  title: string;
+  source: string;
+  status: string;
+  width: number;
+  height: number;
+  size_bytes: number;
+  project_id: number | null;
+  observation_id: number | null;
+  experiment_id: number | null;
+  evidence_id: number | null;
+  created_at: string;
+}
+
+export interface CaptureSettingsUpdate {
+  enabled: boolean;
+  watch_path?: string | null;
 }
 
 export interface CheckpointCompareRequest {
@@ -26,6 +61,12 @@ export interface CheckpointCompareRequest {
 export interface CheckpointCreate {
   name: string;
   description?: string | null;
+}
+
+export interface CheckpointExtractRequest {
+  destination: string;
+  archive_file_sha256: string;
+  approved?: boolean;
 }
 
 export interface CheckpointOut {
@@ -125,11 +166,20 @@ export interface DiagnosisOut {
 }
 
 export interface DiagnosisRequest {
+  request_id?: string | null;
   symptom_observation_id?: number | null;
   included_evidence_ids?: Array<number> | null;
   include_serial?: boolean;
   preview_digest?: string | null;
   approved_for_cloud?: boolean;
+}
+
+export interface DiagnosticAction {
+  version?: 1;
+  kind: "inspect_pin" | "inspect_component" | "inspect_power" | "inspect_firmware" | "read_serial" | "clarify";
+  project_revision: number;
+  target_id?: number | null;
+  missing_fields?: Array<"board" | "pin_assignments" | "component_model" | "power_source" | "firmware_folder" | "serial_log" | "clearer_photo">;
 }
 
 export interface DiagnosticContext {
@@ -145,6 +195,7 @@ export interface DiagnosticContext {
 }
 
 export interface EvidenceOut {
+  deleted_at?: string | null;
   id: number;
   project_id: number;
   type: string;
@@ -188,6 +239,10 @@ export interface ExperimentCompleteRequest {
 }
 
 export interface ExperimentOut {
+  action?: DiagnosticAction | null;
+  prerequisites?: Array<string>;
+  power_disconnected?: boolean;
+  reversible?: boolean;
   id: number;
   project_id: number;
   diagnosis_id: number | null;
@@ -215,6 +270,9 @@ export interface HTTPValidationError {
 }
 
 export interface HypothesisOut {
+  supporting_evidence_ids?: Array<number>;
+  contradicting_evidence_ids?: Array<number>;
+  uncertainties?: Array<string>;
   id: number;
   rank: number;
   cause: string;
@@ -305,6 +363,7 @@ export interface ProjectOut {
   description: string | null;
   status: "setup" | "working" | "broken" | "testing" | "unknown" | "archived";
   workflow_state: string;
+  revision: number;
   board_profile_id: number | null;
   board_profile?: BoardProfileOut | null;
   firmware_path: string | null;
@@ -350,6 +409,11 @@ export interface ProviderHealthOut {
   model: string;
 }
 
+export interface ProviderKeyUpdate {
+  provider?: "anthropic" | "openai" | "gemini" | null;
+  api_key: string;
+}
+
 export interface ReportCreateRequest {
   format?: "markdown" | "json" | "both";
 }
@@ -377,6 +441,10 @@ export interface SerialConnectionStateOut {
   last_error_code?: string | null;
   last_error?: string | null;
   recovery_action?: string | null;
+  acquired_lines?: number;
+  websocket_messages_dropped?: number;
+  persistence_failed_lines?: number;
+  acquisition_loss?: "unknown";
   reconnect_attempt?: number;
   reconnect_attempts_max?: number;
   available_actions?: Array<string>;

@@ -65,7 +65,9 @@ def build_markdown_report(payload: dict[str, Any]) -> str:
     lines += _section("Evidence")
     evidence = payload.get("evidence", [])
     if evidence:
-        lines += [f"- **{e.get('type', '')}** — {e.get('title', '')} (`{e.get('file_path') or 'inline'}`)" for e in evidence]
+        for item in evidence:
+            location = "removed by owner; historical ID/checksum retained" if item.get("deleted_at") else item.get("file_path") or "inline"
+            lines.append(f"- **{item.get('type', '')}** — {item.get('title', '')} (`{location}`)")
     else:
         lines.append("_No evidence attached._")
 

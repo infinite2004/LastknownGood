@@ -47,8 +47,9 @@ export function SerialMonitor({ state }: { state: ProjectState }) {
   const [baud, setBaud] = useState(state.project.baud_rate ?? state.project.board_profile?.default_baud_rate ?? 115200);
   const [showTimestamps, setShowTimestamps] = useState(true);
 
-  const { lines, setLines, connected: streamConnected, droppedPausedLines } = useSerialStream(projectId, paused);
-  const connected = connectionState?.state === "connected" || streamConnected;
+  const { lines, setLines, transportState, serverDropped, historyStatus, droppedPausedLines } = useSerialStream(projectId, paused);
+  const connected = connectionState?.state === "connected";
+  const transportNote = transportState === "connected" ? "Live transport connected" : transportState === "unauthorized" ? "Live authentication expired; relaunch the app" : `Live transport ${transportState}`;
   const outputRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -58,8 +59,9 @@ export function SerialMonitor({ state }: { state: ProjectState }) {
   }, [lines, autoScroll]);
 
   useEffect(() => {
-    if (!port && ports && ports.length > 0) setPort(ports[0].device);
-  }, [ports, port]);
+    setPort(state.project.active_serial_port ?? "");
+    setBaud(state.project.baud_rate ?? state.project.board_profile?.default_baud_rate ?? 115200);
+  }, [projectId, state.project.active_serial_port, state.project.baud_rate, state.project.board_profile?.default_baud_rate]);
 
   const visibleLines = useMemo(
     () => (filter ? lines.filter((l) => l.content.toLowerCase().includes(filter.toLowerCase())) : lines),
@@ -103,6 +105,9 @@ export function SerialMonitor({ state }: { state: ProjectState }) {
 
   return (
     <div>
+      <p role="status" className="small">{transportNote} · device {connectionState?.state ?? "unknown"}. Device/driver acquisition loss is unknown.</p>
+      {historyStatus && <p className="small">{historyStatus}</p>}
+      {serverDropped > 0 && <p role="status">Server subscriber queues have dropped {serverDropped} messages; reconnect to reconcile persisted history.</p>}
       <div className="serial-toolbar">
         <span className={`serial-state serial-state-${connectionState?.state ?? "disconnected"}`} role="status">
           {(connectionState?.state ?? "disconnected").replaceAll("_", " ")}
@@ -167,7 +172,8 @@ export function SerialMonitor({ state }: { state: ProjectState }) {
           <div className="small">You may continue the active experiment without serial; its state is preserved.</div>
         </div>
       )}
-      {paused && droppedPausedLines > 0 && <div className="callout warning">The paused buffer stayed at 5,000 lines; {droppedPausedLines} oldest line(s) were discarded from the display. The persisted session remains available.</div>}
+      <p className="small dim" role="status">Acquired this app run: {connectionState?.acquired_lines ?? 0} lines · WebSocket messages evicted across subscribers: {connectionState?.websocket_messages_dropped ?? 0} · Database write failures: {connectionState?.persistence_failed_lines ?? 0} lines. Device/driver acquisition loss is unknown; display loss does not establish acquisition loss.</p>
+      {droppedPausedLines > 0 && <div className="callout warning">The paused buffer stayed at 5,000 lines; {droppedPausedLines} oldest line(s) were discarded from the display. The persisted session remains available.</div>}
 
       <div className="serial-output" ref={outputRef} aria-label="Serial output" tabIndex={0}>
         {visibleLines.length === 0 && (

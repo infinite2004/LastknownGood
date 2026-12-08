@@ -22,10 +22,20 @@ export function createClient(options: ClientOptions) {
   const { request } = createTransport(options);
   return {
     list_boards_api_v1_boards_get: () => request<Array<Models.BoardProfileOut>>("GET", `/api/v1/boards`),
+    list_captures_api_v1_capture_inbox_items_get: () => request<Array<Models.CaptureItemOut>>("GET", `/api/v1/capture-inbox/items`),
+    import_capture_api_v1_capture_inbox_items_post: () => request<Models.CaptureItemOut>("POST", `/api/v1/capture-inbox/items`),
+    remove_capture_api_v1_capture_inbox_items__item_id__delete: (item_id: number) => request<void>("DELETE", `/api/v1/capture-inbox/items/${encodeURIComponent(String(item_id))}`),
+    attach_api_v1_capture_inbox_items__item_id__attach_post: (item_id: number, body: Models.CaptureAttachRequest) => request<Models.EvidenceOut>("POST", `/api/v1/capture-inbox/items/${encodeURIComponent(String(item_id))}/attach`, body),
+    capture_content_api_v1_capture_inbox_items__item_id__content_get: (item_id: number) => request<void>("GET", `/api/v1/capture-inbox/items/${encodeURIComponent(String(item_id))}/content`),
+    retry_watcher_api_v1_capture_inbox_retry_watch_post: () => request<void>("POST", `/api/v1/capture-inbox/retry-watch`),
+    capture_settings_api_v1_capture_inbox_settings_put: (body: Models.CaptureSettingsUpdate) => request<Record<string, unknown>>("PUT", `/api/v1/capture-inbox/settings`, body),
+    capture_status_api_v1_capture_inbox_status_get: () => request<Record<string, unknown>>("GET", `/api/v1/capture-inbox/status`),
     compare_checkpoints_api_v1_checkpoints_compare_post: (body: Models.CheckpointCompareRequest) => request<Record<string, unknown>>("POST", `/api/v1/checkpoints/compare`, body),
     get_checkpoint_api_v1_checkpoints__checkpoint_id__get: (checkpoint_id: number) => request<Models.CheckpointOut>("GET", `/api/v1/checkpoints/${encodeURIComponent(String(checkpoint_id))}`),
     download_checkpoint_api_v1_checkpoints__checkpoint_id__download_get: (checkpoint_id: number) => request<void>("GET", `/api/v1/checkpoints/${encodeURIComponent(String(checkpoint_id))}/download`),
     restore_checkpoint_dry_run_api_v1_checkpoints__checkpoint_id__restore_dry_run_post: (checkpoint_id: number, body: Models.CheckpointRestoreDryRunRequest) => request<Record<string, unknown>>("POST", `/api/v1/checkpoints/${encodeURIComponent(String(checkpoint_id))}/restore-dry-run`, body),
+    checkpoint_restore_extract_api_v1_checkpoints__checkpoint_id__restore_extract_post: (checkpoint_id: number, body: Models.CheckpointExtractRequest) => request<Record<string, unknown>>("POST", `/api/v1/checkpoints/${encodeURIComponent(String(checkpoint_id))}/restore-extract`, body),
+    checkpoint_restore_preview_api_v1_checkpoints__checkpoint_id__restore_preview_post: (checkpoint_id: number, body: Models.CheckpointRestoreDryRunRequest) => request<Record<string, unknown>>("POST", `/api/v1/checkpoints/${encodeURIComponent(String(checkpoint_id))}/restore-preview`, body),
     update_component_api_v1_components__component_id__patch: (component_id: number, body: Models.ComponentUpdate) => request<Models.ComponentOut>("PATCH", `/api/v1/components/${encodeURIComponent(String(component_id))}`, body),
     delete_component_api_v1_components__component_id__delete: (component_id: number) => request<void>("DELETE", `/api/v1/components/${encodeURIComponent(String(component_id))}`),
     create_full_data_export_api_v1_data_exports_post: () => request<Record<string, unknown>>("POST", `/api/v1/data-exports`),
@@ -35,6 +45,7 @@ export function createClient(options: ClientOptions) {
     regenerate_diagnosis_api_v1_diagnoses__diagnosis_id__regenerate_post: (diagnosis_id: number, body: Models.DiagnosisRequest | null) => request<Models.DiagnosisOut>("POST", `/api/v1/diagnoses/${encodeURIComponent(String(diagnosis_id))}/regenerate`, body),
     create_diagnostics_api_v1_diagnostics_post: () => request<Record<string, unknown>>("POST", `/api/v1/diagnostics`),
     download_diagnostics_api_v1_diagnostics__filename__download_get: (filename: string) => request<void>("GET", `/api/v1/diagnostics/${encodeURIComponent(String(filename))}/download`),
+    evidence_metadata_api_v1_evidence__evidence_id__get: (evidence_id: number) => request<Models.EvidenceOut>("GET", `/api/v1/evidence/${encodeURIComponent(String(evidence_id))}`),
     update_evidence_api_v1_evidence__evidence_id__patch: (evidence_id: number, body: Models.EvidenceUpdate) => request<Models.EvidenceOut>("PATCH", `/api/v1/evidence/${encodeURIComponent(String(evidence_id))}`, body),
     delete_evidence_api_v1_evidence__evidence_id__delete: (evidence_id: number) => request<void>("DELETE", `/api/v1/evidence/${encodeURIComponent(String(evidence_id))}`),
     evidence_content_api_v1_evidence__evidence_id__content_get: (evidence_id: number) => request<void>("GET", `/api/v1/evidence/${encodeURIComponent(String(evidence_id))}/content`),
@@ -86,9 +97,10 @@ export function createClient(options: ClientOptions) {
     export_serial_session_api_v1_serial_sessions__session_id__export_get: (session_id: number) => request<void>("GET", `/api/v1/serial/sessions/${encodeURIComponent(String(session_id))}/export`),
     ai_settings_api_v1_settings_ai_get: () => request<Record<string, unknown>>("GET", `/api/v1/settings/ai`),
     check_ai_health_api_v1_settings_ai_health_post: () => request<Models.ProviderHealthOut>("POST", `/api/v1/settings/ai/health`),
-    store_api_key_api_v1_settings_ai_key_put: (body: Record<string, string>) => request<void>("PUT", `/api/v1/settings/ai/key`, body),
+    store_api_key_api_v1_settings_ai_key_put: (body: Models.ProviderKeyUpdate) => request<void>("PUT", `/api/v1/settings/ai/key`, body),
     remove_api_key_api_v1_settings_ai_key_delete: () => request<void>("DELETE", `/api/v1/settings/ai/key`),
     update_ai_mode_api_v1_settings_ai_mode_put: (body: Models.DiagnosisModeUpdate) => request<void>("PUT", `/api/v1/settings/ai/mode`, body),
+    runtime_identity_api_v1_settings_runtime_identity_get: () => request<Record<string, unknown>>("GET", `/api/v1/settings/runtime-identity`),
   };
 }
 

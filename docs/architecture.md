@@ -76,16 +76,15 @@ Packaged: the Rust shell binds port 0 to find a free port, passes it via
 `LKG_PORT`, health-polls with a raw-TCP HTTP GET (no extra crate), and kills
 the child on `RunEvent::Exit`. CSP restricts `connect-src` to localhost.
 
-## Authoring-environment caveat
+## Current implementation and verification
 
-This repository was produced in a sandbox without network access:
+The original authoring-environment limitations below no longer describe current validation. See [the release audit](next-release-audit.md) for current observed tests and artifact identity. Three cloud adapters (Anthropic/OpenAI/Gemini) share bounded context, exact provider/model/image-bound approval and structured contracts; live-account capability remains experimental.
 
-- The pure-domain test suite (49 tests) and the git tracker tests were
-  **executed there and pass** (`scripts/run_domain_tests.py`).
-- Every backend file compiles (`py_compile` sweep), but FastAPI/SQLAlchemy/
-  pytest and the npm toolchain could not be installed, so the pytest and
-  vitest suites — though complete — must be run after `scripts/setup.sh` on a
-  networked machine.
+Typed action v1 is the authorization boundary: models select a supported observational kind and owned parameters; the backend compiles and revalidates instructions, risk and prerequisites. Hypothesis text and supporting/contradicting evidence IDs are explanatory only. Included-context checks validate provenance; links open the existing Evidence tab. Scores are uncalibrated ranking inputs. Completed unchanged actions yield clarification, while fresh diagnostic inputs can support a new observation.
+
+ORM transactions and standalone artifact writers participate in one per-root snapshot barrier. Export uses SQLite backup and staged matching artifacts. Offline import verifies, migrates old recognized schemas in staging and activates through a durable repeatable rollback journal. Capture Inbox normalizes bounded local images and explicitly attaches them through existing Evidence; no auto cloud upload or direct wearable SDK exists. Migration 0007 adds nullable hypothesis grounding history.
+
+Frozen builds expose an authenticated source/dependency stamp, independently checked by supervised disposable native/smoke runners before mutation. Local ad-hoc packaging and Developer ID/notarized distribution are separate evidence classes.
 
 ## Design language (frontend)
 
