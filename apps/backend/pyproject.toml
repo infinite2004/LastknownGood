@@ -10,9 +10,10 @@ description = "Local FastAPI backend for the LastKnownGood desktop app"
 # deliberate: 3.14 support is not claimed until the full suite passes on it.
 requires-python = ">=3.12,<3.14"
 dependencies = [
-    "fastapi>=0.121,<1",
+    # Schema-producing dependencies are pinned so clean CI and bundled contracts agree.
+    "fastapi==0.141.1",
     "uvicorn[standard]>=0.30",
-    "pydantic>=2.8",
+    "pydantic==2.13.4",
     "pydantic-settings>=2.4",
     "sqlalchemy>=2.0",
     "alembic>=1.13",

@@ -72,3 +72,7 @@ To repeat isolated checks after quitting the ordinary app:
 ```
 
 Security was re-enabled with explicit owner approval and [dispatched for the artifact source](https://github.com/infinite2004/LastknownGood/actions/runs/48082324568). Its workflow-dispatch dependency-review job is correctly skipped; PR dependency review requires a subsequent PR-triggered Security run.
+
+### Clean-runner contract correction
+
+Hosted PR Quality passed its full test/build gate but then detected OpenAPI drift: the fresh resolver selected FastAPI 0.165.2/Pydantic 2.14.4 while the validated local bundle used 0.141.1/2.13.4. The schema-producing dependencies are now explicitly pinned to the validated versions. This prevents clean-runner contract drift; updates require regenerated contracts and review. A fresh clean-source bundle supersedes the earlier artifact identity below when rebuilt.
