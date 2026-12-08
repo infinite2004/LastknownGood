@@ -1,0 +1,105 @@
+{
+  "date": "2026-12-07",
+  "timezone": "America/New_York",
+  "artifact": {
+    "name": "LastKnownGood-v0.1.0-alpha.4-macos-arm64.dmg",
+    "size_bytes": 29654775,
+    "sha256": "706315e9f7fec1d9fd739a90c3c296cc81c95e369bdba1f07aa7ad03786f4528",
+    "source_commit": "592f674efb209494a56de9a4e4cab72fb3332eea",
+    "backend_build": {
+      "backend_source_sha256": "81c2757a25da5f5e277656f72769b1374dd74f0bc5958bab956c4ffdb67c9d7f",
+      "dependencies": {
+        "Pillow": "13.0.0",
+        "fastapi": "0.141.1",
+        "pydantic": "2.13.4",
+        "pypdf": "7.3.0",
+        "sqlalchemy": "2.0.51",
+        "uvicorn": "0.52.1"
+      },
+      "schema_version": 1,
+      "source_commit": "592f674efb209494a56de9a4e4cab72fb3332eea",
+      "source_dirty": false
+    },
+    "distribution_verified": false
+  },
+  "tests": {
+    "backend": 288,
+    "frontend": 38,
+    "rust": 3,
+    "domain_overlapping": 49,
+    "recovery_faults_included": 41,
+    "diagnostic_benchmark_included": 10,
+    "actual_producer_races_included": 4
+  },
+  "native": [
+    {
+      "mode": "normal",
+      "effective_root_verified": true,
+      "workflow_passed": true,
+      "normal_ui_command_quit": true,
+      "forced_termination": false,
+      "frozen_source_verified": true,
+      "build": {
+        "available": true,
+        "backend_source_sha256": "81c2757a25da5f5e277656f72769b1374dd74f0bc5958bab956c4ffdb67c9d7f",
+        "dependencies": {
+          "Pillow": "13.0.0",
+          "fastapi": "0.141.1",
+          "pydantic": "2.13.4",
+          "pypdf": "7.3.0",
+          "sqlalchemy": "2.0.51",
+          "uvicorn": "0.52.1"
+        },
+        "schema_version": 1,
+        "source_commit": "592f674efb209494a56de9a4e4cab72fb3332eea",
+        "source_dirty": false
+      },
+      "synthetic_capture_review_and_context_passed": true,
+      "full_export_verified": true,
+      "sidecar_lock_released": true,
+      "offline_import_passed": true,
+      "restart_history_and_capture_passed": true,
+      "real_data_unchanged": true
+    },
+    {
+      "mode": "forced",
+      "effective_root_verified": true,
+      "workflow_passed": true,
+      "normal_ui_command_quit": false,
+      "forced_termination": true,
+      "frozen_source_verified": true,
+      "build": {
+        "available": true,
+        "backend_source_sha256": "81c2757a25da5f5e277656f72769b1374dd74f0bc5958bab956c4ffdb67c9d7f",
+        "dependencies": {
+          "Pillow": "13.0.0",
+          "fastapi": "0.141.1",
+          "pydantic": "2.13.4",
+          "pypdf": "7.3.0",
+          "sqlalchemy": "2.0.51",
+          "uvicorn": "0.52.1"
+        },
+        "schema_version": 1,
+        "source_commit": "592f674efb209494a56de9a4e4cab72fb3332eea",
+        "source_dirty": false
+      },
+      "synthetic_capture_review_and_context_passed": true,
+      "full_export_verified": true,
+      "sidecar_lock_released": true,
+      "real_data_unchanged": true
+    }
+  ],
+  "sidecar_smoke": {
+    "passed": true,
+    "frozen_source_verified": true,
+    "binary_sha256": "ee784e95879845997c1b7b6a729cb7279fe74dbab1d01e2e89c99b8154f54cf8"
+  },
+  "live_provider_requests": 0,
+  "limitations": [
+    "No accepted native UI screenshots; capture tool failed",
+    "No physical hardware/genuine glasses/clean-Mac/participant results",
+    "No paid provider or camera permission validation",
+    "No Developer ID/notarization/Gatekeeper pass",
+    "No alpha.5 bump/tag/release; approval pending"
+  ]
+}

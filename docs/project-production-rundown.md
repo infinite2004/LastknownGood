@@ -1,6 +1,6 @@
 # LastKnownGood: production status, features, and architecture
 
-Updated December 7, 2026. The next development sprint builds on `3e026e5`; see [the sprint report](next-development-sprint.md) for current verification and remaining gates. Current application version: `0.1.0-alpha.4`.
+Updated December 7, 2026. The next development sprint builds on `3e026e5`; see [the next-release audit](next-release-audit.md) for current verification, defects fixed, artifact identity and remaining gates. Current application version: `0.1.0-alpha.4`.
 
 ## 1. Where the project stands
 
@@ -195,3 +195,7 @@ Useful implementation references:
 
 
 Final verification for this pass: **198 backend tests, 33 frontend tests, and 2 Rust tests passed**; the 49 standalone domain checks overlap the backend count. Format/lint/types/frontend production build, contract/version checks and final shell Clippy passed. The rebuilt local ad-hoc app/DMG passed integrity checks, and corrected supervised native startup kept the default database unchanged. The final artifact checksum and native-isolation incident/restoration record are in the completion audit. Official signing/notarization, clean-Mac use, native visual/camera flows, physical boards, paid providers and human trials remain pending.
+
+## Next-release diagnostic and distribution updates
+
+Hypotheses now carry validated supporting/contradicting evidence links and explicit unknowns. The existing Evidence tab handles review; scores are not presented as calibrated probabilities. Unchanged completed actions yield clarification, while fresh serial/evidence inputs permit a useful recheck. Models cannot mark a new hypothesis confirmed. All database-backed HTTP routes commit before sending success. Build stamps and supervised checks bind packaged behavior to actual source/dependencies; exact-version local assets include manifests/checksums, while trusted signing and release publication remain separate gates. See [the release audit](next-release-audit.md).

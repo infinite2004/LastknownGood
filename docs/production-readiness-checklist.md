@@ -23,7 +23,7 @@ Updated December 7, 2026. Evidence is in [production-completion-audit.md](produc
 
 ## Verification and distribution
 
-- [x] Current automated gates: 262 backend, 36 frontend, 3 Rust; domain subset 49. Native acceptance remains separately pending.
+- [x] Current automated gates: 288 backend, 38 frontend, 3 Rust; domain subset 49. Synthetic packaged acceptance passes; human native acceptance remains separately pending.
 - [x] Final fresh sidecar/app/DMG build, authenticated smoke, integrity/checksum evidence (ad-hoc local artifact only).
 - [x] Corrected supervised native startup uses temporary data and leaves default DB unchanged; lock released after termination.
 - [x] Automated WebView-to-native Quit completes clean shutdown in an isolated packaged instance.
@@ -64,3 +64,7 @@ Current results and qualifications supersede earlier counts: [sprint report](nex
 - [ ] Alpha.5 version approval, trusted signed artifact and hosted release-commit evidence.
 
 Current authoritative results, defects, artifact identity and external gates: [next-release-audit.md](next-release-audit.md). The ~70% production estimate remains unchanged.
+
+- [x] Confirmed native-discovered commit-before-response race fixed across database routes; success and conflict response-order regressions pass.
+- [x] Final current-source packaged normal/recovery/restart and separate forced cases pass with unchanged ordinary data.
+- [ ] Human screenshot/keyboard/VoiceOver review remains blocked/pending; capture tool failed before accepted screenshots.

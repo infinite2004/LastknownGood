@@ -57,3 +57,45 @@ The dependency floor is raised to FastAPI 0.121 (below major 1), where function-
 Read-only filename discovery found several Monoscribe-named archives, but no owner-confirmed current firmware folder/board/wiring. None of those archives was extracted, modified, executed or treated as authoritative hardware configuration. Actual Monoscribe source selection remains an owner task.
 
 New hypotheses are now always persisted as unconfirmed even if a provider supplies a confirmed/testing/rejected status. Only recorded experiment results own those transitions; a model cannot confirm its own explanation. A regression test covers this boundary. The final backend suite passes 288 tests, with the existing development-only Starlette TestClient deprecation warning. Strict mypy passes on 90 application source files.
+
+
+## Final observed acceptance
+
+Frozen source commit: `592f674efb209494a56de9a4e4cab72fb3332eea`, clean working tree at build. Final audit/evidence commits may follow without changing this artifact's source. Version remains `0.1.0-alpha.4`; no alpha.5 version approval was received. [Sanitized machine-readable record](validation/2026-12-07-next-release-results.json) contains source/dependency identity and actual native results.
+
+| Gate | Observed result |
+| --- | --- |
+| Python tests | **288 passed**, one development-only TestClient warning |
+| Frontend | **38 passed / 11 files**; typecheck, warnings-denied ESLint and production build pass |
+| Rust | **3 passed**; format and warnings-denied release Clippy pass; Rust source unchanged during later backend fixes |
+| Domain | **49 passed**, overlapping backend total |
+| Recovery/producer tests | Existing **41** fault cases plus **4** actual-route export races, included in backend total |
+| Diagnostic benchmark | **10** deterministic cases, included in backend total; no calibrated real-world accuracy score |
+| Python format/lint/types | Passed; strict mypy covers 90 application source files |
+| Contracts/version/whitespace | Passed; generated OpenAPI/TypeScript current, version sources agree |
+| Frozen sidecar | Authenticated private root and current backend source hash verified; graceful stop marker and released lock |
+| Packaged normal case | Synthetic photo review/association/context, typed diagnosis/action/result, checkpoint/export, genuine UI-command Quit, offline packaged import and restart/history/inbox persistence all pass |
+| Packaged forced case | Same setup and export pass; separately forced termination and lock release pass; never counted as graceful shutdown |
+| Ordinary data | Both final native fingerprints unchanged; every mutation used verified disposable roots |
+| Local artifact integrity | Deep strict codesign integrity and hdiutil checksum verification pass; **ad-hoc only** |
+| Trusted-release negative check | Correctly refuses ad-hoc identity; no Developer ID/notarization/staple/Gatekeeper pass claimed |
+| Asset generation | Exact-version local asset set, release manifest and every checksum verified; distribution_verified=false; previous asset folder preserved under ignored .runtime-data |
+| Python/npm audits | No known Python vulnerabilities; zero production npm vulnerabilities |
+| RustSec | No vulnerability-class findings; eight upstream warnings retained |
+| Gitleaks | No leaks in committed history with existing exact synthetic-fixture exceptions |
+| Live runner | Preparation succeeds with **zero** external provider requests |
+| Hosted CI | No baseline push/PR runs or combined statuses returned; no hosted pass claimed |
+
+Local asset: `release-assets/LastKnownGood-v0.1.0-alpha.4-macos-arm64.dmg`, **29654775 bytes**, SHA-256:
+
+```text
+706315e9f7fec1d9fd739a90c3c296cc81c95e369bdba1f07aa7ad03786f4528
+```
+
+Backend source SHA-256: `81c2757a25da5f5e277656f72769b1374dd74f0bc5958bab956c4ffdb67c9d7f`. The runtime inventory records Pillow 13.0.0, FastAPI 0.141.1, SQLAlchemy 2.0.51, Pydantic 2.13.4, pypdf 7.3.0 and Uvicorn 0.52.1. This is a self-contained local engineering artifact, not a published trusted download.
+
+RustSec warnings are chrono, proc-macro-error and five unic maintenance warnings plus glib unsoundness. Apple-silicon target trees contain neither chrono nor glib; remaining upstream warnings require release-commit applicability review and were not suppressed. Gitleaks 8.30.1 and cargo-audit 0.23.0 were downloaded from official releases with checksum verification; no secrets were added. Low host disk space was managed by removing regenerable Rust check metadata and sidecar build intermediates only, preserving source, previous assets and user data.
+
+Native screenshot review is blocked by the computer-use tool error documented in [native-usability-validation.md](native-usability-validation.md). Real Monoscribe/boards, ten genuine photographs, native camera/VoiceOver, live providers with finite budget, a second Mac, five participants and trusted signing/hosted CI are still required. Alpha.5 naming must wait for approval and a version-consistent rebuild; do not relabel this alpha.4 binary.
+
+Changed-file groups: diagnosis schemas/context/orchestration and migration 0007; route transaction scopes; hypothesis/evidence/modal UI; benchmark/regression/producer tests; provenance/live/smoke/release scripts and workflows; validation protocols and audit documents. No linked firmware or wearable implementation was changed.
