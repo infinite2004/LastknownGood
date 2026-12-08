@@ -54,30 +54,30 @@ def capture_settings(payload: CaptureSettingsUpdate) -> dict[str, Any]:
 
 
 @capture_router.get("/items", response_model=list[CaptureItemOut])
-def list_captures(db: Session = Depends(get_db)) -> list[CaptureItem]:
+def list_captures(db: Session = Depends(get_db, scope="function")) -> list[CaptureItem]:
     return db.query(CaptureItem).order_by(CaptureItem.created_at.desc()).all()
 
 
 @capture_router.post("/items", response_model=CaptureItemOut, status_code=201)
 async def import_capture(
-    file: UploadFile = File(...), source: str = Form(default="wearable_import"), db: Session = Depends(get_db)
+    file: UploadFile = File(...), source: str = Form(default="wearable_import"), db: Session = Depends(get_db, scope="function")
 ) -> CaptureItem:
     return await ingest_photo(db, file, source=source)
 
 
 @capture_router.get("/items/{item_id}/content")
-def capture_content(item_id: int, db: Session = Depends(get_db)) -> FileResponse:
+def capture_content(item_id: int, db: Session = Depends(get_db, scope="function")) -> FileResponse:
     item = get_capture(db, item_id)
     return FileResponse(capture_path(item), media_type="image/jpeg")
 
 
 @capture_router.post("/items/{item_id}/attach", response_model=EvidenceOut)
-async def attach(item_id: int, payload: CaptureAttachRequest, db: Session = Depends(get_db)) -> Evidence:
+async def attach(item_id: int, payload: CaptureAttachRequest, db: Session = Depends(get_db, scope="function")) -> Evidence:
     return await attach_capture(db, get_capture(db, item_id), payload)
 
 
 @capture_router.delete("/items/{item_id}", status_code=204)
-def remove_capture(item_id: int, db: Session = Depends(get_db)) -> None:
+def remove_capture(item_id: int, db: Session = Depends(get_db, scope="function")) -> None:
     item = get_capture(db, item_id)
     delete_after_commit(db, owned_capture_path(item))
     db.delete(item)

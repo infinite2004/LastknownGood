@@ -32,13 +32,13 @@ def _validate_pin_component(db: Session, project_id: int, component_id: int | No
 
 
 @hardware_router.get("/projects/{project_id}/components", response_model=list[ComponentOut])
-def list_components(project_id: int, db: Session = Depends(get_db)) -> list[Component]:
+def list_components(project_id: int, db: Session = Depends(get_db, scope="function")) -> list[Component]:
     project_service.get_project_or_404(db, project_id)
     return db.query(Component).filter(Component.project_id == project_id).all()
 
 
 @hardware_router.post("/projects/{project_id}/components", response_model=ComponentOut, status_code=201)
-def create_component(project_id: int, payload: ComponentCreate, db: Session = Depends(get_db)) -> Component:
+def create_component(project_id: int, payload: ComponentCreate, db: Session = Depends(get_db, scope="function")) -> Component:
     project = project_service.get_project_or_404(db, project_id)
     project_service.revise_project(db, project, "Component added")
     component = Component(project_id=project_id, **payload.model_dump())
@@ -56,7 +56,7 @@ def create_component(project_id: int, payload: ComponentCreate, db: Session = De
 
 
 @hardware_router.patch("/components/{component_id}", response_model=ComponentOut)
-def update_component(component_id: int, payload: ComponentUpdate, db: Session = Depends(get_db)) -> Component:
+def update_component(component_id: int, payload: ComponentUpdate, db: Session = Depends(get_db, scope="function")) -> Component:
     component = db.get(Component, component_id)
     if component is None:
         raise HTTPException(status_code=404, detail="Component not found.")
@@ -71,7 +71,7 @@ def update_component(component_id: int, payload: ComponentUpdate, db: Session = 
 
 
 @hardware_router.delete("/components/{component_id}", status_code=204)
-def delete_component(component_id: int, db: Session = Depends(get_db)) -> None:
+def delete_component(component_id: int, db: Session = Depends(get_db, scope="function")) -> None:
     component = db.get(Component, component_id)
     if component is None:
         raise HTTPException(status_code=404, detail="Component not found.")
@@ -81,13 +81,13 @@ def delete_component(component_id: int, db: Session = Depends(get_db)) -> None:
 
 
 @hardware_router.get("/projects/{project_id}/pins", response_model=list[PinOut])
-def list_pins(project_id: int, db: Session = Depends(get_db)) -> list[PinAssignment]:
+def list_pins(project_id: int, db: Session = Depends(get_db, scope="function")) -> list[PinAssignment]:
     project_service.get_project_or_404(db, project_id)
     return db.query(PinAssignment).filter(PinAssignment.project_id == project_id).all()
 
 
 @hardware_router.post("/projects/{project_id}/pins", response_model=PinOut, status_code=201)
-def create_pin(project_id: int, payload: PinCreate, db: Session = Depends(get_db)) -> PinAssignment:
+def create_pin(project_id: int, payload: PinCreate, db: Session = Depends(get_db, scope="function")) -> PinAssignment:
     project = project_service.get_project_or_404(db, project_id)
     _validate_pin_component(db, project_id, payload.component_id)
     if db.query(PinAssignment).filter_by(project_id=project_id, signal_name=payload.signal_name).first():
@@ -108,7 +108,7 @@ def create_pin(project_id: int, payload: PinCreate, db: Session = Depends(get_db
 
 
 @hardware_router.patch("/pins/{pin_id}", response_model=PinOut)
-def update_pin(pin_id: int, payload: PinUpdate, db: Session = Depends(get_db)) -> PinAssignment:
+def update_pin(pin_id: int, payload: PinUpdate, db: Session = Depends(get_db, scope="function")) -> PinAssignment:
     pin = db.get(PinAssignment, pin_id)
     if pin is None:
         raise HTTPException(status_code=404, detail="Pin assignment not found.")
@@ -134,7 +134,7 @@ def update_pin(pin_id: int, payload: PinUpdate, db: Session = Depends(get_db)) -
 
 
 @hardware_router.delete("/pins/{pin_id}", status_code=204)
-def delete_pin(pin_id: int, db: Session = Depends(get_db)) -> None:
+def delete_pin(pin_id: int, db: Session = Depends(get_db, scope="function")) -> None:
     pin = db.get(PinAssignment, pin_id)
     if pin is None:
         raise HTTPException(status_code=404, detail="Pin assignment not found.")

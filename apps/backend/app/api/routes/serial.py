@@ -34,7 +34,7 @@ def list_serial_ports() -> list[SerialPortInfo]:
 
 
 @serial_router.post("/projects/{project_id}/serial/connect", response_model=SerialSessionOut)
-async def serial_connect(project_id: int, payload: SerialConnectRequest, db: Session = Depends(get_db)) -> SerialSession:
+async def serial_connect(project_id: int, payload: SerialConnectRequest, db: Session = Depends(get_db, scope="function")) -> SerialSession:
     project = project_service.get_project_or_404(db, project_id)
     try:
         session_id = await get_serial_manager().connect(project_id, payload.port, payload.baud_rate)
@@ -61,19 +61,19 @@ async def serial_connect(project_id: int, payload: SerialConnectRequest, db: Ses
 
 
 @serial_router.post("/projects/{project_id}/serial/disconnect", status_code=204)
-async def serial_disconnect(project_id: int, db: Session = Depends(get_db)) -> None:
+async def serial_disconnect(project_id: int, db: Session = Depends(get_db, scope="function")) -> None:
     project_service.get_project_or_404(db, project_id)
     await get_serial_manager().disconnect(project_id)
 
 
 @serial_router.get("/projects/{project_id}/serial/status", response_model=SerialConnectionStateOut)
-def serial_status(project_id: int, db: Session = Depends(get_db)) -> SerialConnectionStateOut:
+def serial_status(project_id: int, db: Session = Depends(get_db, scope="function")) -> SerialConnectionStateOut:
     project_service.get_project_or_404(db, project_id)
     return get_serial_manager().status(project_id)
 
 
 @serial_router.post("/projects/{project_id}/serial/reconnect", response_model=SerialConnectionStateOut)
-async def serial_reconnect(project_id: int, db: Session = Depends(get_db)) -> SerialConnectionStateOut:
+async def serial_reconnect(project_id: int, db: Session = Depends(get_db, scope="function")) -> SerialConnectionStateOut:
     project_service.get_project_or_404(db, project_id)
     try:
         await get_serial_manager().reconnect(project_id)
@@ -87,7 +87,7 @@ async def serial_reconnect(project_id: int, db: Session = Depends(get_db)) -> Se
 
 
 @serial_router.get("/projects/{project_id}/serial/sessions", response_model=list[SerialSessionOut])
-def list_serial_sessions(project_id: int, db: Session = Depends(get_db)) -> list[SerialSession]:
+def list_serial_sessions(project_id: int, db: Session = Depends(get_db, scope="function")) -> list[SerialSession]:
     project_service.get_project_or_404(db, project_id)
     limit = get_settings().serial_max_retained_sessions
     return (
@@ -96,14 +96,14 @@ def list_serial_sessions(project_id: int, db: Session = Depends(get_db)) -> list
 
 
 @serial_router.get("/serial/sessions/{session_id}", response_model=list[SerialEntryOut])
-def get_serial_session_entries(session_id: int, limit: int = 2000, db: Session = Depends(get_db)) -> list[SerialEntry]:
+def get_serial_session_entries(session_id: int, limit: int = 2000, db: Session = Depends(get_db, scope="function")) -> list[SerialEntry]:
     if db.get(SerialSession, session_id) is None:
         raise HTTPException(status_code=404, detail="Serial session not found.")
     return db.query(SerialEntry).filter(SerialEntry.session_id == session_id).order_by(SerialEntry.id).limit(min(limit, 10000)).all()
 
 
 @serial_router.get("/serial/sessions/{session_id}/export")
-def export_serial_session(session_id: int, db: Session = Depends(get_db)) -> FileResponse:
+def export_serial_session(session_id: int, db: Session = Depends(get_db, scope="function")) -> FileResponse:
     if db.get(SerialSession, session_id) is None:
         raise HTTPException(status_code=404, detail="Serial session not found.")
     path = get_serial_manager().export_session(session_id)

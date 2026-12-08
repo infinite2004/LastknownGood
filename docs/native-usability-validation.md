@@ -18,3 +18,7 @@ Use only an independently verified disposable native test root. Never launch an 
 | Camera | All permission/device states | [Camera matrix](camera-validation.md) pending |
 
 Record screenshots by numbered step only after seeing the correct isolated window. Record failures with reproduction/severity and regressions. No screenshots or human outcomes are fabricated. Product Design audit capture limitations and any actual observed findings are appended to the release audit.
+
+## Capture-tool limitation observed in this round
+
+Native inventory succeeded, but selecting an already-running Arduino IDE through computer use failed with `unknown or expired node_repl continuation` after a tool timeout. No accepted screenshot was captured, no UI audit findings are inferred from it, and no ordinary LastKnownGood instance was launched through that tool. The screenshot audit is blocked by the capture tool. Automated component/focus and supervised native lifecycle results remain separate evidence; owner visual/keyboard/VoiceOver/camera work is pending.

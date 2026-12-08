@@ -45,3 +45,9 @@ Next smallest real-world action: provide the actual Monoscribe folder and owner-
 ## Current verification
 
 Final test/build/security/native outcomes and exact artifact identity are recorded below once observed. Local results are separate from hosted CI. Baseline GitHub connector inspection returned no push/PR workflow runs or combined status entries for the exact baseline SHA. No hosted pass is claimed.
+
+### Packaged finding: commit-before-response race
+
+The first rebuilt native normal case passed, but the next isolated case received 404 when immediately starting a just-created experiment. Its synthetic database subsequently contained the experiment. A direct ASGI response-order regression reproduced success headers being sent before the session commit. FastAPI yield dependencies default to request scope; the [documented function scope](https://fastapi.tiangolo.com/tutorial/dependencies/dependencies-with-yield/#early-exit-and-scope) closes the transaction before sending the response.
+
+All route database dependencies now explicitly use function scope. Regression cases assert commit precedes HTTP 201 and an injected commit conflict produces HTTP 409 without first sending success. Full backend suite after the fix: 287 passed. The first incomplete native run is not counted as an overall pass; a fresh frozen rebuild and both native cases are required below. Its disposable data remained isolated; default-data fingerprints were unchanged.

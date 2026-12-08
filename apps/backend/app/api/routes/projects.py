@@ -40,22 +40,22 @@ projects_router = APIRouter(prefix="/projects", tags=["projects"])
 
 
 @projects_router.get("", response_model=list[ProjectOut])
-def list_projects(db: Session = Depends(get_db)) -> list[Project]:
+def list_projects(db: Session = Depends(get_db, scope="function")) -> list[Project]:
     return db.query(Project).filter(Project.archived_at.is_(None)).order_by(Project.updated_at.desc()).all()
 
 
 @projects_router.post("", response_model=ProjectOut, status_code=201)
-def create_project(payload: ProjectCreate, db: Session = Depends(get_db)) -> Project:
+def create_project(payload: ProjectCreate, db: Session = Depends(get_db, scope="function")) -> Project:
     return project_service.create_project(db, payload)
 
 
 @projects_router.get("/{project_id}", response_model=ProjectOut)
-def get_project(project_id: int, db: Session = Depends(get_db)) -> Project:
+def get_project(project_id: int, db: Session = Depends(get_db, scope="function")) -> Project:
     return project_service.get_project_or_404(db, project_id)
 
 
 @projects_router.patch("/{project_id}", response_model=ProjectOut)
-def update_project(project_id: int, payload: ProjectUpdate, db: Session = Depends(get_db)) -> Project:
+def update_project(project_id: int, payload: ProjectUpdate, db: Session = Depends(get_db, scope="function")) -> Project:
     project = project_service.get_project_or_404(db, project_id)
     if get_serial_manager().status(project_id).state in {"connected", "connecting", "reconnecting"} and any(
         field in payload.model_fields_set and getattr(payload, field) != getattr(project, field)
@@ -72,19 +72,19 @@ def update_project(project_id: int, payload: ProjectUpdate, db: Session = Depend
 
 
 @projects_router.delete("/{project_id}", status_code=204)
-def archive_project(project_id: int, db: Session = Depends(get_db)) -> None:
+def archive_project(project_id: int, db: Session = Depends(get_db, scope="function")) -> None:
     project = project_service.get_project_or_404(db, project_id)
     project_service.archive_project(db, project)
 
 
 @projects_router.get("/{project_id}/timeline", response_model=list[TimelineEventOut])
-def project_timeline(project_id: int, db: Session = Depends(get_db)) -> list[TimelineEvent]:
+def project_timeline(project_id: int, db: Session = Depends(get_db, scope="function")) -> list[TimelineEvent]:
     project_service.get_project_or_404(db, project_id)
     return list_events(db, project_id)
 
 
 @projects_router.get("/{project_id}/state", response_model=ProjectStateOut)
-def project_state(project_id: int, db: Session = Depends(get_db)) -> ProjectStateOut:
+def project_state(project_id: int, db: Session = Depends(get_db, scope="function")) -> ProjectStateOut:
     project = project_service.get_project_or_404(db, project_id)
     components = db.query(Component).filter(Component.project_id == project_id).all()
     pins = db.query(PinAssignment).filter(PinAssignment.project_id == project_id).order_by(PinAssignment.signal_name).all()

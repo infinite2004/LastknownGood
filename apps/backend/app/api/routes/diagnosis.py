@@ -43,13 +43,13 @@ diagnosis_router = APIRouter(tags=["diagnosis"])
 
 
 @diagnosis_router.get("/projects/{project_id}/observations", response_model=list[ObservationOut])
-def list_observations(project_id: int, db: Session = Depends(get_db)) -> list[Observation]:
+def list_observations(project_id: int, db: Session = Depends(get_db, scope="function")) -> list[Observation]:
     project_service.get_project_or_404(db, project_id)
     return db.query(Observation).filter(Observation.project_id == project_id).order_by(Observation.created_at.desc()).all()
 
 
 @diagnosis_router.post("/projects/{project_id}/observations", response_model=ObservationOut, status_code=201)
-def create_observation(project_id: int, payload: ObservationCreate, db: Session = Depends(get_db)) -> Observation:
+def create_observation(project_id: int, payload: ObservationCreate, db: Session = Depends(get_db, scope="function")) -> Observation:
     project = project_service.get_project_or_404(db, project_id)
     observation = Observation(project_id=project_id, type=payload.type, content=payload.content)
     db.add(observation)
@@ -94,7 +94,7 @@ _ALLOWED_EVIDENCE_TYPES = {
 
 
 @diagnosis_router.get("/projects/{project_id}/evidence", response_model=list[EvidenceOut])
-def list_evidence(project_id: int, db: Session = Depends(get_db)) -> list[Evidence]:
+def list_evidence(project_id: int, db: Session = Depends(get_db, scope="function")) -> list[Evidence]:
     project_service.get_project_or_404(db, project_id)
     return db.query(Evidence).filter(Evidence.project_id == project_id).order_by(Evidence.created_at.desc()).all()
 
@@ -106,7 +106,7 @@ async def upload_evidence(
     title: str = Form(...),
     background: bool = Form(default=False),
     file: UploadFile | None = File(default=None),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
 ) -> Evidence:
     project_service.get_project_or_404(db, project_id)
     if type not in _ALLOWED_EVIDENCE_TYPES:
@@ -173,7 +173,7 @@ async def upload_evidence(
 
 
 @diagnosis_router.get("/evidence/{evidence_id}/content")
-def evidence_content(evidence_id: int, db: Session = Depends(get_db)) -> FileResponse:
+def evidence_content(evidence_id: int, db: Session = Depends(get_db, scope="function")) -> FileResponse:
     evidence = db.get(Evidence, evidence_id)
     if evidence is None or not evidence.file_path:
         raise HTTPException(status_code=404, detail="Evidence file not found.")
@@ -185,7 +185,7 @@ def evidence_content(evidence_id: int, db: Session = Depends(get_db)) -> FileRes
 
 
 @diagnosis_router.patch("/evidence/{evidence_id}", response_model=EvidenceOut)
-def update_evidence(evidence_id: int, payload: EvidenceUpdate, db: Session = Depends(get_db)) -> Evidence:
+def update_evidence(evidence_id: int, payload: EvidenceUpdate, db: Session = Depends(get_db, scope="function")) -> Evidence:
     evidence = db.get(Evidence, evidence_id)
     if evidence is None:
         raise HTTPException(status_code=404, detail="Evidence not found.")
@@ -196,7 +196,7 @@ def update_evidence(evidence_id: int, payload: EvidenceUpdate, db: Session = Dep
 
 
 @diagnosis_router.delete("/evidence/{evidence_id}", status_code=204)
-def delete_evidence(evidence_id: int, db: Session = Depends(get_db)) -> None:
+def delete_evidence(evidence_id: int, db: Session = Depends(get_db, scope="function")) -> None:
     evidence = db.get(Evidence, evidence_id)
     if evidence is None:
         raise HTTPException(status_code=404, detail="Evidence not found.")
@@ -218,7 +218,7 @@ def delete_evidence(evidence_id: int, db: Session = Depends(get_db)) -> None:
 def diagnosis_context_preview(
     project_id: int,
     payload: DiagnosisContextPreviewRequest | None = Body(default=None),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
 ) -> DiagnosisContextPreview:
     project = project_service.get_project_or_404(db, project_id)
     return preview_diagnosis(db, project, payload)
@@ -226,14 +226,16 @@ def diagnosis_context_preview(
 
 @diagnosis_router.post("/projects/{project_id}/diagnoses", response_model=DiagnosisOut, status_code=201)
 async def create_diagnosis(
-    project_id: int, payload: DiagnosisRequest | None = Body(default=None), db: Session = Depends(get_db)
+    project_id: int, payload: DiagnosisRequest | None = Body(default=None), db: Session = Depends(get_db, scope="function")
 ) -> DiagnosisOut:
     project = project_service.get_project_or_404(db, project_id)
     return await run_diagnosis(db, project, payload)
 
 
 @diagnosis_router.post("/projects/{project_id}/diagnosis-jobs", response_model=JobOut, status_code=202)
-def create_diagnosis_job(project_id: int, payload: DiagnosisRequest | None = Body(default=None), db: Session = Depends(get_db)) -> JobOut:
+def create_diagnosis_job(
+    project_id: int, payload: DiagnosisRequest | None = Body(default=None), db: Session = Depends(get_db, scope="function")
+) -> JobOut:
     project = project_service.get_project_or_404(db, project_id)
     if not can(WorkflowState(project.workflow_state), WorkflowEvent.DIAGNOSIS_REQUESTED):
         if project.workflow_state == WorkflowState.CHECKPOINT_SAVED.value:
@@ -249,14 +251,14 @@ def create_diagnosis_job(project_id: int, payload: DiagnosisRequest | None = Bod
 
 
 @diagnosis_router.get("/projects/{project_id}/jobs", response_model=list[JobOut])
-def list_project_jobs(project_id: int, db: Session = Depends(get_db)) -> list[JobOut]:
+def list_project_jobs(project_id: int, db: Session = Depends(get_db, scope="function")) -> list[JobOut]:
     project_service.get_project_or_404(db, project_id)
     jobs = db.query(Job).filter(Job.project_id == project_id).order_by(Job.id.desc()).limit(50).all()
     return [serialize_job(job) for job in jobs]
 
 
 @diagnosis_router.get("/jobs/{job_id}", response_model=JobOut)
-def get_job(job_id: int, db: Session = Depends(get_db)) -> JobOut:
+def get_job(job_id: int, db: Session = Depends(get_db, scope="function")) -> JobOut:
     job = db.get(Job, job_id)
     if job is None:
         raise HTTPException(status_code=404, detail="Job not found.")
@@ -264,7 +266,7 @@ def get_job(job_id: int, db: Session = Depends(get_db)) -> JobOut:
 
 
 @diagnosis_router.post("/jobs/{job_id}/cancel", response_model=JobOut)
-def cancel_job(job_id: int, db: Session = Depends(get_db)) -> JobOut:
+def cancel_job(job_id: int, db: Session = Depends(get_db, scope="function")) -> JobOut:
     job = db.get(Job, job_id)
     if job is None:
         raise HTTPException(status_code=404, detail="Job not found.")
@@ -275,7 +277,7 @@ def cancel_job(job_id: int, db: Session = Depends(get_db)) -> JobOut:
 
 
 @diagnosis_router.post("/jobs/{job_id}/retry", response_model=JobOut, status_code=202)
-def retry_job(job_id: int, db: Session = Depends(get_db)) -> JobOut:
+def retry_job(job_id: int, db: Session = Depends(get_db, scope="function")) -> JobOut:
     job = db.get(Job, job_id)
     if job is None:
         raise HTTPException(status_code=404, detail="Job not found.")
@@ -286,14 +288,14 @@ def retry_job(job_id: int, db: Session = Depends(get_db)) -> JobOut:
 
 
 @diagnosis_router.get("/projects/{project_id}/diagnoses", response_model=list[DiagnosisOut])
-def list_diagnoses(project_id: int, db: Session = Depends(get_db)) -> list[DiagnosisOut]:
+def list_diagnoses(project_id: int, db: Session = Depends(get_db, scope="function")) -> list[DiagnosisOut]:
     project_service.get_project_or_404(db, project_id)
     rows = db.query(Diagnosis).filter(Diagnosis.project_id == project_id).order_by(Diagnosis.created_at.desc()).all()
     return [serialize_diagnosis(row) for row in rows]
 
 
 @diagnosis_router.get("/diagnoses/{diagnosis_id}", response_model=DiagnosisOut)
-def get_diagnosis(diagnosis_id: int, db: Session = Depends(get_db)) -> DiagnosisOut:
+def get_diagnosis(diagnosis_id: int, db: Session = Depends(get_db, scope="function")) -> DiagnosisOut:
     diagnosis = db.get(Diagnosis, diagnosis_id)
     if diagnosis is None:
         raise HTTPException(status_code=404, detail="Diagnosis not found.")
@@ -304,7 +306,7 @@ def get_diagnosis(diagnosis_id: int, db: Session = Depends(get_db)) -> Diagnosis
 async def regenerate_diagnosis(
     diagnosis_id: int,
     payload: DiagnosisRequest | None = Body(default=None),
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
 ) -> DiagnosisOut:
     diagnosis = db.get(Diagnosis, diagnosis_id)
     if diagnosis is None:

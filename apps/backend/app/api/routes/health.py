@@ -30,5 +30,5 @@ def health() -> dict[str, Any]:
 
 
 @health_router.get("/boards", response_model=list[BoardProfileOut])
-def list_boards(db: Session = Depends(get_db)) -> list[BoardProfile]:
+def list_boards(db: Session = Depends(get_db, scope="function")) -> list[BoardProfile]:
     return db.query(BoardProfile).filter(BoardProfile.supported.is_(True)).all()

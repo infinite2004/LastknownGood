@@ -36,21 +36,21 @@ checkpoints_router = APIRouter(tags=["checkpoints"])
 
 
 @checkpoints_router.get("/projects/{project_id}/checkpoints", response_model=list[CheckpointOut])
-def list_checkpoints(project_id: int, db: Session = Depends(get_db)) -> list[CheckpointOut]:
+def list_checkpoints(project_id: int, db: Session = Depends(get_db, scope="function")) -> list[CheckpointOut]:
     project_service.get_project_or_404(db, project_id)
     rows = db.query(Checkpoint).filter(Checkpoint.project_id == project_id).order_by(Checkpoint.created_at.desc()).all()
     return [checkpoint_service.serialize_checkpoint(row) for row in rows]
 
 
 @checkpoints_router.post("/projects/{project_id}/checkpoints", response_model=CheckpointOut, status_code=201)
-def create_checkpoint(project_id: int, payload: CheckpointCreate, db: Session = Depends(get_db)) -> CheckpointOut:
+def create_checkpoint(project_id: int, payload: CheckpointCreate, db: Session = Depends(get_db, scope="function")) -> CheckpointOut:
     project = project_service.get_project_or_404(db, project_id)
     checkpoint = checkpoint_service.create_checkpoint(db, project, payload)
     return checkpoint_service.serialize_checkpoint(checkpoint, include_snapshot=True)
 
 
 @checkpoints_router.post("/projects/{project_id}/checkpoint-jobs", response_model=JobOut, status_code=202)
-def create_checkpoint_job(project_id: int, payload: CheckpointCreate, db: Session = Depends(get_db)) -> JobOut:
+def create_checkpoint_job(project_id: int, payload: CheckpointCreate, db: Session = Depends(get_db, scope="function")) -> JobOut:
     project_service.get_project_or_404(db, project_id)
     try:
         return serialize_job(get_job_manager().create(db, "checkpoint_archive", project_id, payload.model_dump()))
@@ -59,7 +59,7 @@ def create_checkpoint_job(project_id: int, payload: CheckpointCreate, db: Sessio
 
 
 @checkpoints_router.get("/checkpoints/{checkpoint_id}", response_model=CheckpointOut)
-def get_checkpoint(checkpoint_id: int, db: Session = Depends(get_db)) -> CheckpointOut:
+def get_checkpoint(checkpoint_id: int, db: Session = Depends(get_db, scope="function")) -> CheckpointOut:
     checkpoint = db.get(Checkpoint, checkpoint_id)
     if checkpoint is None:
         raise HTTPException(status_code=404, detail="Checkpoint not found.")
@@ -67,7 +67,7 @@ def get_checkpoint(checkpoint_id: int, db: Session = Depends(get_db)) -> Checkpo
 
 
 @checkpoints_router.get("/checkpoints/{checkpoint_id}/download")
-def download_checkpoint(checkpoint_id: int, db: Session = Depends(get_db)) -> FileResponse:
+def download_checkpoint(checkpoint_id: int, db: Session = Depends(get_db, scope="function")) -> FileResponse:
     checkpoint = db.get(Checkpoint, checkpoint_id)
     if checkpoint is None:
         raise HTTPException(status_code=404, detail="Checkpoint not found.")
@@ -80,7 +80,7 @@ def download_checkpoint(checkpoint_id: int, db: Session = Depends(get_db)) -> Fi
 def restore_checkpoint_dry_run(
     checkpoint_id: int,
     payload: CheckpointRestoreDryRunRequest,
-    db: Session = Depends(get_db),
+    db: Session = Depends(get_db, scope="function"),
 ) -> dict[str, Any]:
     checkpoint = db.get(Checkpoint, checkpoint_id)
     if checkpoint is None:
@@ -89,18 +89,18 @@ def restore_checkpoint_dry_run(
 
 
 @checkpoints_router.post("/checkpoints/compare")
-def compare_checkpoints(payload: CheckpointCompareRequest, db: Session = Depends(get_db)) -> dict[str, Any]:
+def compare_checkpoints(payload: CheckpointCompareRequest, db: Session = Depends(get_db, scope="function")) -> dict[str, Any]:
     return checkpoint_service.compare(db, payload.left_checkpoint_id, payload.right_checkpoint_id)
 
 
 @checkpoints_router.post("/projects/{project_id}/reports", response_model=list[ReportOut], status_code=201)
-def create_report(project_id: int, payload: ReportCreateRequest, db: Session = Depends(get_db)) -> list[Report]:
+def create_report(project_id: int, payload: ReportCreateRequest, db: Session = Depends(get_db, scope="function")) -> list[Report]:
     project = project_service.get_project_or_404(db, project_id)
     return report_service.create_reports(db, project, payload.format)
 
 
 @checkpoints_router.post("/projects/{project_id}/report-jobs", response_model=JobOut, status_code=202)
-def create_report_job(project_id: int, payload: ReportCreateRequest, db: Session = Depends(get_db)) -> JobOut:
+def create_report_job(project_id: int, payload: ReportCreateRequest, db: Session = Depends(get_db, scope="function")) -> JobOut:
     project_service.get_project_or_404(db, project_id)
     try:
         return serialize_job(get_job_manager().create(db, "report_export", project_id, payload.model_dump()))
@@ -109,7 +109,7 @@ def create_report_job(project_id: int, payload: ReportCreateRequest, db: Session
 
 
 @checkpoints_router.post("/integrity-check-jobs", response_model=JobOut, status_code=202)
-def create_integrity_check_job(db: Session = Depends(get_db)) -> JobOut:
+def create_integrity_check_job(db: Session = Depends(get_db, scope="function")) -> JobOut:
     try:
         return serialize_job(get_job_manager().create(db, "integrity_check", None, {}))
     except JobQueueError as error:
@@ -117,7 +117,7 @@ def create_integrity_check_job(db: Session = Depends(get_db)) -> JobOut:
 
 
 @checkpoints_router.get("/reports/{report_id}", response_model=ReportOut)
-def get_report(report_id: int, db: Session = Depends(get_db)) -> Report:
+def get_report(report_id: int, db: Session = Depends(get_db, scope="function")) -> Report:
     report = db.get(Report, report_id)
     if report is None:
         raise HTTPException(status_code=404, detail="Report not found.")
@@ -125,7 +125,7 @@ def get_report(report_id: int, db: Session = Depends(get_db)) -> Report:
 
 
 @checkpoints_router.get("/reports/{report_id}/download")
-def download_report(report_id: int, db: Session = Depends(get_db)) -> FileResponse:
+def download_report(report_id: int, db: Session = Depends(get_db, scope="function")) -> FileResponse:
     report = db.get(Report, report_id)
     if report is None or not Path(report.file_path).exists():
         raise HTTPException(status_code=404, detail="Report file not found on disk. Export it again.")
@@ -165,7 +165,7 @@ def download_diagnostics(filename: str) -> FileResponse:
 
 @checkpoints_router.post("/checkpoints/{checkpoint_id}/restore-preview")
 def checkpoint_restore_preview(
-    checkpoint_id: int, payload: CheckpointRestoreDryRunRequest, db: Session = Depends(get_db)
+    checkpoint_id: int, payload: CheckpointRestoreDryRunRequest, db: Session = Depends(get_db, scope="function")
 ) -> dict[str, Any]:
     checkpoint = db.get(Checkpoint, checkpoint_id)
     if checkpoint is None:
@@ -174,7 +174,9 @@ def checkpoint_restore_preview(
 
 
 @checkpoints_router.post("/checkpoints/{checkpoint_id}/restore-extract")
-def checkpoint_restore_extract(checkpoint_id: int, payload: CheckpointExtractRequest, db: Session = Depends(get_db)) -> dict[str, Any]:
+def checkpoint_restore_extract(
+    checkpoint_id: int, payload: CheckpointExtractRequest, db: Session = Depends(get_db, scope="function")
+) -> dict[str, Any]:
     checkpoint = db.get(Checkpoint, checkpoint_id)
     if checkpoint is None:
         raise HTTPException(status_code=404, detail="Checkpoint not found.")
