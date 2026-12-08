@@ -1,0 +1,135 @@
+{
+  "date": "2026-12-08",
+  "timezone": "America/New_York",
+  "artifact": {
+    "name": "LastKnownGood-v0.1.0-alpha.5-macos-arm64.dmg",
+    "size_bytes": 29679612,
+    "sha256": "cafc385823d5555af84d72accbd93d04115026dd040414b0ffe981dea1687c2e",
+    "source_commit": "ed9a4f4f1a5355fb9845059e0f806c8c12fa504c",
+    "backend_build": {
+      "backend_source_sha256": "b59f5516f7d00fe371b9caa4b0f095122fd6abb64ea81cd30bbd47f85bf5a0b9",
+      "dependencies": {
+        "Pillow": "13.0.0",
+        "fastapi": "0.141.1",
+        "pydantic": "2.13.4",
+        "pypdf": "7.3.0",
+        "sqlalchemy": "2.0.51",
+        "uvicorn": "0.52.1"
+      },
+      "schema_version": 1,
+      "source_commit": "ed9a4f4f1a5355fb9845059e0f806c8c12fa504c",
+      "source_dirty": false
+    },
+    "distribution_verified": false
+  },
+  "tests": {
+    "backend": 321,
+    "frontend": 42,
+    "rust_release": 3,
+    "domain_overlapping": 49,
+    "download_provenance_included": 16,
+    "cancellation_regression_after_ci_fix": 9
+  },
+  "checks": {
+    "python_types": true,
+    "frontend_build": true,
+    "frontend_lint": true,
+    "backend_format_lint": true,
+    "openapi_drift": true,
+    "endpoint_inventory_drift": true,
+    "version_consistency": true,
+    "workflow_syntax": true,
+    "actionlint": true,
+    "gitleaks_history": true,
+    "ad_hoc_signature_integrity": true,
+    "dmg_integrity": true,
+    "release_asset_checksums": true,
+    "trusted_distribution_verifier": "correctly rejects ad-hoc candidate",
+    "sidecar_smoke": true,
+    "rust_clippy_release": true
+  },
+  "native": [
+    {
+      "mode": "normal",
+      "effective_root_verified": true,
+      "workflow_passed": true,
+      "normal_ui_command_quit": true,
+      "forced_termination": false,
+      "frozen_source_verified": true,
+      "build": {
+        "available": true,
+        "backend_source_sha256": "b59f5516f7d00fe371b9caa4b0f095122fd6abb64ea81cd30bbd47f85bf5a0b9",
+        "dependencies": {
+          "Pillow": "13.0.0",
+          "fastapi": "0.141.1",
+          "pydantic": "2.13.4",
+          "pypdf": "7.3.0",
+          "sqlalchemy": "2.0.51",
+          "uvicorn": "0.52.1"
+        },
+        "schema_version": 1,
+        "source_commit": "ed9a4f4f1a5355fb9845059e0f806c8c12fa504c",
+        "source_dirty": false
+      },
+      "synthetic_capture_review_and_context_passed": true,
+      "full_export_verified": true,
+      "sidecar_lock_released": true,
+      "offline_import_passed": true,
+      "restart_history_and_capture_passed": true,
+      "real_data_unchanged": true
+    },
+    {
+      "mode": "forced",
+      "effective_root_verified": true,
+      "workflow_passed": true,
+      "normal_ui_command_quit": false,
+      "forced_termination": true,
+      "frozen_source_verified": true,
+      "build": {
+        "available": true,
+        "backend_source_sha256": "b59f5516f7d00fe371b9caa4b0f095122fd6abb64ea81cd30bbd47f85bf5a0b9",
+        "dependencies": {
+          "Pillow": "13.0.0",
+          "fastapi": "0.141.1",
+          "pydantic": "2.13.4",
+          "pypdf": "7.3.0",
+          "sqlalchemy": "2.0.51",
+          "uvicorn": "0.52.1"
+        },
+        "schema_version": 1,
+        "source_commit": "ed9a4f4f1a5355fb9845059e0f806c8c12fa504c",
+        "source_dirty": false
+      },
+      "synthetic_capture_review_and_context_passed": true,
+      "full_export_verified": true,
+      "sidecar_lock_released": true,
+      "real_data_unchanged": true
+    }
+  ],
+  "hosted": {
+    "source_commit": "ed9a4f4f1a5355fb9845059e0f806c8c12fa504c",
+    "quality": {
+      "run_id": 48081844674,
+      "status": "in_progress"
+    },
+    "package": {
+      "run_id": 48081844670,
+      "status": "in_progress"
+    },
+    "security": {
+      "run_id": 48082324568,
+      "status": "in_progress",
+      "owner_approved_reenabled": true
+    }
+  },
+  "external_pending": [
+    "owner-confirmed hardware configuration and physical tests",
+    "ten genuine glasses photographs and timings",
+    "physical official SDK photo capture",
+    "protected signing/publishing environments and secure credentials",
+    "Developer ID/notarization/Gatekeeper",
+    "clean and cross-Mac acceptance",
+    "finite-budget live-provider tests",
+    "five actual user sessions"
+  ]
+}

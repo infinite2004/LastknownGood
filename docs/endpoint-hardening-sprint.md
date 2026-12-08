@@ -48,4 +48,27 @@ Run from source with `./scripts/dev.sh` after the documented setup. Use `./scrip
 
 ### Hosted discovery and reconciliation review
 
-Implementation commit `3b0d9d377e23b9e9c0498c83d524793e6228316c` was pushed and [draft PR #3](https://github.com/infinite2004/LastknownGood/pull/3) preserves the main-only commit for review. Its first hosted Quality run caught a newer Ruff SIM102 rule in existing experiment cancellation; the nested condition was combined without changing behavior. Security is `disabled_inactivity` in GitHub and therefore did not run on push or PR. Re-enabling it is a repository setting change requiring owner authorization; no hosted Security pass is claimed. The existing exact fixture allowlist passed a local full-history gitleaks scan (17 commits, no leaks). Three Rust release tests, frontend build and lint also passed.
+Implementation commit `3b0d9d377e23b9e9c0498c83d524793e6228316c` was pushed and [draft PR #3](https://github.com/infinite2004/LastknownGood/pull/3) preserves the main-only commit for review. Its first hosted Quality run caught a newer Ruff SIM102 rule in existing experiment cancellation; the nested condition was combined without changing behavior. Security is `disabled_inactivity` in GitHub and therefore did not run on push or PR. The owner subsequently approved re-enabling Security; it is now enabled and dispatched for the frozen candidate. No hosted Security pass is claimed before completion. The existing exact fixture allowlist passed a local full-history gitleaks scan (17 commits, no leaks). Three Rust release tests, frontend build and lint also passed.
+
+### Local alpha.5 artifact
+
+Built from clean source `ed9a4f4f1a5355fb9845059e0f806c8c12fa504c`. DMG: `release-assets/LastKnownGood-v0.1.0-alpha.5-macos-arm64.dmg`, 29,679,612 bytes, SHA-256 `cafc385823d5555af84d72accbd93d04115026dd040414b0ffe981dea1687c2e`. Backend source SHA-256: `b59f5516f7d00fe371b9caa4b0f095122fd6abb64ea81cd30bbd47f85bf5a0b9`. The previous release asset generation was preserved before staging this one. App deep/strict signature integrity, DMG verification, asset manifest and all checksums passed. Trusted-distribution verification correctly rejected the ad-hoc identity; no notarization or publication is claimed.
+
+The initial local smoke guard safely refused while ordinary LastKnownGood was running. After the owner quit it, fresh alpha.5 sidecar smoke and both native cases passed. Normal UI Quit, forced-stop cleanup, synthetic capture review/context, full export, offline import and restart history passed. The effective private root and frozen source were verified; ordinary data fingerprints were unchanged in both cases. Release Clippy passed with warnings denied. These are synthetic isolated workflows, not human/native-camera/physical-hardware certification.
+
+[Hosted Quality](https://github.com/infinite2004/LastknownGood/actions/runs/48081844674) and [hosted packaging](https://github.com/infinite2004/LastknownGood/actions/runs/48081844670) for the frozen artifact source were still running at this checkpoint. PR merge-ref runs are separate. See the [structured validation record](validation/2026-12-08-endpoint-hardening-results.json).
+
+To launch the local candidate after testing, use:
+
+```sh
+open "apps/desktop/src-tauri/target/release/bundle/macos/LastKnownGood.app"
+```
+
+To repeat isolated checks after quitting the ordinary app:
+
+```sh
+./scripts/smoke-sidecar.sh
+.venv/bin/python scripts/native-test-harness.py --app "$PWD/apps/desktop/src-tauri/target/release/bundle/macos/LastKnownGood.app" --mode both
+```
+
+Security was re-enabled with explicit owner approval and [dispatched for the artifact source](https://github.com/infinite2004/LastknownGood/actions/runs/48082324568). Its workflow-dispatch dependency-review job is correctly skipped; PR dependency review requires a subsequent PR-triggered Security run.
