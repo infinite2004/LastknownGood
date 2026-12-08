@@ -10,8 +10,9 @@ class GroundingProvider:
     name = "fixture"
     model = "synthetic"
 
-    def __init__(self, supporting, contradicting=()):
+    def __init__(self, supporting, contradicting=(), status="unconfirmed"):
         self.supporting, self.contradicting = supporting, contradicting
+        self.status = status
 
     async def diagnose(self, context):
         return DiagnosisResponse.model_validate(
@@ -20,6 +21,7 @@ class GroundingProvider:
                 "hypotheses": [
                     {
                         "cause": "Possible mismatch",
+                        "status": self.status,
                         "confidence": 0.6,
                         "supporting_evidence_ids": self.supporting,
                         "contradicting_evidence_ids": list(self.contradicting),
@@ -122,3 +124,15 @@ def test_new_serial_evidence_allows_a_followup_observation(client, project):
     second = client.post(f"/api/v1/projects/{pid}/diagnoses", json={})
     assert second.status_code == 201, second.text
     assert second.json()["proposed_experiment_id"] is not None
+
+
+def test_model_cannot_confirm_its_own_hypothesis(client, project):
+    pid = project["id"]
+    client.post(f"/api/v1/projects/{pid}/observations", json={"type": "symptom", "content": "Synthetic mismatch"})
+    service.set_provider_for_tests(GroundingProvider([], status="confirmed"))
+    try:
+        response = client.post(f"/api/v1/projects/{pid}/diagnoses", json={})
+    finally:
+        service.set_provider_for_tests(None)
+    assert response.status_code == 201, response.text
+    assert response.json()["hypotheses"][0]["status"] == "unconfirmed"

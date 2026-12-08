@@ -266,7 +266,7 @@ async def run_diagnosis(db: Session, project: Project, request: DiagnosisRequest
             ),
             supporting_evidence_json=json.dumps(hypothesis.supporting_evidence),
             contradicting_evidence_json=json.dumps(hypothesis.contradicting_evidence),
-            status=hypothesis.status,
+            status="unconfirmed",  # Only recorded experiment results can confirm/reject a hypothesis.
         )
         db.add(row)
         hypothesis_rows.append(row)

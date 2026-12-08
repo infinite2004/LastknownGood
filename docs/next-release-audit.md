@@ -55,3 +55,5 @@ All route database dependencies now explicitly use function scope. Regression ca
 The dependency floor is raised to FastAPI 0.121 (below major 1), where function-scoped yield dependencies are supported. The observed environment uses FastAPI 0.141.1. Candidate provenance includes this dependency declaration; an older alpha.4 package with a different source hash is rejected by the updated harness.
 
 Read-only filename discovery found several Monoscribe-named archives, but no owner-confirmed current firmware folder/board/wiring. None of those archives was extracted, modified, executed or treated as authoritative hardware configuration. Actual Monoscribe source selection remains an owner task.
+
+New hypotheses are now always persisted as unconfirmed even if a provider supplies a confirmed/testing/rejected status. Only recorded experiment results own those transitions; a model cannot confirm its own explanation. A regression test covers this boundary. The final backend suite passes 288 tests, with the existing development-only Starlette TestClient deprecation warning. Strict mypy passes on 90 application source files.
