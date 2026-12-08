@@ -92,7 +92,15 @@ def normalize_photo(path: Path, settings: Settings) -> tuple[bytes, int, int]:
 
 async def _ingest_photo(db: Session, file: UploadFile, *, source: str = "wearable_import") -> CaptureItem:
     settings = require_enabled()
-    if source not in {"wearable_import", "manual", "watched_folder"}:
+    origins = {
+        "wearable_import": "claimed_wearable",
+        "claimed_wearable": "claimed_wearable",
+        "manual": "manual_import",
+        "phone_transfer": "phone_transfer",
+        "desktop_camera": "desktop_camera",
+        "watched_folder": "unknown",
+    }
+    if source not in origins:
         raise ApplicationError(status_code=422, detail="Unknown photograph source.")
     # Start the ORM transaction/barrier before creating any app-managed artifact.
     count = db.query(CaptureItem).count()
@@ -152,6 +160,7 @@ async def _ingest_photo(db: Session, file: UploadFile, *, source: str = "wearabl
             path.unlink(missing_ok=True)
             raise ApplicationError(status_code=422, detail="Photograph staging checksum failed. Retry the import.")
         item = CaptureItem(
+            provenance=origins[source],
             source_sha256=source_digest,
             normalized_sha256=normalized_digest,
             file_path=str(path),
@@ -211,7 +220,9 @@ async def attach_capture(db: Session, item: CaptureItem, payload: CaptureAttachR
     from app.core.artifacts import register_created_file
     from app.core.paths import project_dir
 
-    duplicate = db.query(Evidence).filter_by(project_id=project.id, checksum=item.normalized_sha256).first()
+    duplicate = (
+        db.query(Evidence).filter(Evidence.deleted_at.is_(None)).filter_by(project_id=project.id, checksum=item.normalized_sha256).first()
+    )
     if duplicate is None:
         with path.open("rb") as handle:
             upload = UploadFile(

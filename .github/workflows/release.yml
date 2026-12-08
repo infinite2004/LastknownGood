@@ -1,4 +1,4 @@
-name: Signed notarized prerelease
+name: Signed notarized candidate
 
 on:
   push:
@@ -11,14 +11,16 @@ jobs:
   release-macos-arm64:
     environment: macos-release
     permissions:
-      contents: write
-    runs-on: macos-14
+      contents: read
+    runs-on: macos-15
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.ref }}
           fetch-depth: 0
+      - name: Require Apple-silicon runner
+        run: test "$(uname -m)" = arm64
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -36,19 +38,21 @@ jobs:
           workspaces: apps/desktop/src-tauri
       - run: python -m venv .venv
       - run: .venv/bin/pip install -e "apps/backend[dev]" pyinstaller pip-audit
+      - run: .venv/bin/python scripts/check-workflows.py
       - run: npm ci --prefix apps/desktop
       - run: ./scripts/test.sh
       - run: .venv/bin/python scripts/generate-openapi.py --check
       - run: .venv/bin/python scripts/check-versions.py
+      - run: .venv/bin/python scripts/audit-endpoints.py --check
       - run: .venv/bin/pip-audit
       - run: npm audit --prefix apps/desktop --omit=dev --audit-level=high
       - uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - name: Rust advisory audit
-        uses: rustsec/audit-check@v2
-        with:
-          working-directory: apps/desktop/src-tauri
+      - name: Standalone Rust advisory audit (no issue creation)
+        run: |
+          cargo install cargo-audit --locked --version 0.23.0
+          cargo audit --file apps/desktop/src-tauri/Cargo.lock
       - name: Import Developer ID certificate
         env:
           CERTIFICATE_BASE64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
@@ -71,10 +75,11 @@ jobs:
         run: .venv/bin/python scripts/native-test-harness.py --app "$PWD/apps/desktop/src-tauri/target/release/bundle/macos/LastKnownGood.app" --mode both
       - name: Prepare stable release assets
         run: ./scripts/prepare-release-assets.sh --release
-      - name: Publish GitHub prerelease
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" release-assets/* --prerelease --verify-tag --title "LastKnownGood $GITHUB_REF_NAME" --notes-file release-assets/release-notes.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed-release-assets
+          path: release-assets/*
+          retention-days: 14
       - name: Remove temporary signing material
         if: always()
         run: |

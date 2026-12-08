@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -29,6 +30,7 @@ from app.services import checkpoints as checkpoint_service
 from app.services import projects as project_service
 from app.services import reports as report_service
 from app.services.diagnostics import create_diagnostics_bundle
+from app.services.downloads import prepare_download
 from app.services.full_recovery import export_full_data
 from app.services.jobs import JobQueueError, get_job_manager, serialize_job
 
@@ -67,24 +69,35 @@ def get_checkpoint(checkpoint_id: int, db: Session = Depends(get_db, scope="func
 
 
 @checkpoints_router.get("/checkpoints/{checkpoint_id}/download")
-def download_checkpoint(checkpoint_id: int, db: Session = Depends(get_db, scope="function")) -> FileResponse:
+def download_checkpoint(checkpoint_id: int, db: Session = Depends(get_db, scope="function")) -> StreamingResponse:
     checkpoint = db.get(Checkpoint, checkpoint_id)
     if checkpoint is None:
         raise HTTPException(status_code=404, detail="Checkpoint not found.")
     if not checkpoint.firmware_archive_path or not Path(checkpoint.firmware_archive_path).exists():
         raise HTTPException(status_code=404, detail="This checkpoint has no firmware archive on disk.")
-    return FileResponse(checkpoint.firmware_archive_path, filename=Path(checkpoint.firmware_archive_path).name)
+    return prepare_download(
+        Path(checkpoint.firmware_archive_path),
+        get_settings().data_dir,
+        checksum=json.loads(checkpoint.snapshot_json).get("archive_file_sha256"),
+        archive=True,
+    )
 
 
-@checkpoints_router.post("/checkpoints/{checkpoint_id}/restore-dry-run")
+@checkpoints_router.post(
+    "/checkpoints/{checkpoint_id}/restore-dry-run",
+    deprecated=True,
+    description="Legacy extraction operation (not a read-only preview). Prefer restore-preview and explicitly approved restore-extract.",
+)
 def restore_checkpoint_dry_run(
     checkpoint_id: int,
+    response: Response,
     payload: CheckpointRestoreDryRunRequest,
     db: Session = Depends(get_db, scope="function"),
 ) -> dict[str, Any]:
     checkpoint = db.get(Checkpoint, checkpoint_id)
     if checkpoint is None:
         raise HTTPException(status_code=404, detail="Checkpoint not found.")
+    response.headers["Deprecation"] = "true"
     return checkpoint_service.restore_dry_run(db, checkpoint, Path(payload.destination))
 
 
@@ -125,11 +138,11 @@ def get_report(report_id: int, db: Session = Depends(get_db, scope="function")) 
 
 
 @checkpoints_router.get("/reports/{report_id}/download")
-def download_report(report_id: int, db: Session = Depends(get_db, scope="function")) -> FileResponse:
+def download_report(report_id: int, db: Session = Depends(get_db, scope="function")) -> StreamingResponse:
     report = db.get(Report, report_id)
     if report is None or not Path(report.file_path).exists():
         raise HTTPException(status_code=404, detail="Report file not found on disk. Export it again.")
-    return FileResponse(report.file_path, filename=Path(report.file_path).name)
+    return prepare_download(Path(report.file_path), get_settings().data_dir, checksum=report.checksum)
 
 
 @checkpoints_router.post("/data-exports", status_code=201)
@@ -139,13 +152,17 @@ def create_full_data_export() -> dict[str, Any]:
 
 
 @checkpoints_router.get("/data-exports/{filename}/download")
-def download_full_data_export(filename: str) -> FileResponse:
+def download_full_data_export(
+    filename: str, expected_sha256: str | None = Query(default=None, pattern=r"^[a-f0-9]{64}$")
+) -> StreamingResponse:
     if Path(filename).name != filename or not filename.startswith("LastKnownGood-export-") or not filename.endswith(".zip"):
         raise HTTPException(status_code=400, detail="Invalid export filename.")
     path = get_settings().data_dir / "exports" / filename
     if not path.is_file():
         raise HTTPException(status_code=404, detail="Full-data export not found.")
-    return FileResponse(path, filename=filename, media_type="application/zip")
+    return prepare_download(
+        path, get_settings().data_dir, checksum=expected_sha256, filename=filename, media_type="application/zip", archive=True
+    )
 
 
 @checkpoints_router.post("/diagnostics", status_code=201)
@@ -154,13 +171,15 @@ def create_diagnostics() -> dict[str, Any]:
 
 
 @checkpoints_router.get("/diagnostics/{filename}/download")
-def download_diagnostics(filename: str) -> FileResponse:
+def download_diagnostics(filename: str, expected_sha256: str | None = Query(default=None, pattern=r"^[a-f0-9]{64}$")) -> StreamingResponse:
     if Path(filename).name != filename or not filename.startswith("LastKnownGood-diagnostics-") or not filename.endswith(".zip"):
         raise HTTPException(status_code=400, detail="Invalid diagnostics filename.")
     path = get_settings().data_dir / "exports" / filename
     if not path.is_file():
         raise HTTPException(status_code=404, detail="Diagnostics bundle not found.")
-    return FileResponse(path, filename=filename, media_type="application/zip")
+    return prepare_download(
+        path, get_settings().data_dir, checksum=expected_sha256, filename=filename, media_type="application/zip", archive=True
+    )
 
 
 @checkpoints_router.post("/checkpoints/{checkpoint_id}/restore-preview")

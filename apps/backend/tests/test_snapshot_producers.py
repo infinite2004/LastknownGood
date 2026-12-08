@@ -57,4 +57,4 @@ def test_export_with_actual_producer(client, project, producer):
         assert client.post(f"/api/v1/projects/{pid}/serial/disconnect").status_code == 204
     path = get_settings().data_dir / "exports" / result.json()["filename"]
     assert Path(path).is_file()
-    assert verify_export(path)["database_revision"] == "0007"
+    assert verify_export(path)["database_revision"] == "0008"

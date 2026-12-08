@@ -1,5 +1,7 @@
 # Release process
 
+Current December 8 update: [endpoint hardening sprint](endpoint-hardening-sprint.md). Local alpha.5 preparation is owner-approved; historical evidence below retains its original version and scope.
+
 1. Complete the quality, security, physical-hardware, live-provider, clean-machine, and user-study evidence required for the candidate.
 2. Update `CHANGELOG.md`, `docs/release-notes.md`, limitations, hardware support, and the completion audit.
 3. Set the same prerelease version in Python, npm, Tauri, and Cargo; run `scripts/check-versions.py`.

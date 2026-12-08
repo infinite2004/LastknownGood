@@ -107,6 +107,7 @@ class Observation(Base):
 class Evidence(Base):
     __tablename__ = "evidence"
 
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     id: Mapped[int] = mapped_column(primary_key=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
     type: Mapped[str] = mapped_column(String(40))
@@ -273,6 +274,7 @@ class TimelineEvent(Base):
 class Report(Base):
     __tablename__ = "reports"
 
+    checksum: Mapped[str | None] = mapped_column(String(64))
     id: Mapped[int] = mapped_column(primary_key=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
     format: Mapped[str] = mapped_column(String(10))  # markdown|json
@@ -304,6 +306,7 @@ class Job(Base):
 class CaptureItem(Base):
     __tablename__ = "capture_items"
 
+    provenance: Mapped[str] = mapped_column(String(40), default="unknown")
     id: Mapped[int] = mapped_column(primary_key=True)
     source_sha256: Mapped[str] = mapped_column(String(64), unique=True)
     normalized_sha256: Mapped[str] = mapped_column(String(64), unique=True)
@@ -318,4 +321,13 @@ class CaptureItem(Base):
     observation_id: Mapped[int | None] = mapped_column(ForeignKey("observations.id"))
     experiment_id: Mapped[int | None] = mapped_column(ForeignKey("experiments.id"))
     evidence_id: Mapped[int | None] = mapped_column(ForeignKey("evidence.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class DiagnosisRequestReceipt(Base):
+    __tablename__ = "diagnosis_request_receipts"
+    request_key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    context_digest: Mapped[str] = mapped_column(String(64))
+    diagnosis_id: Mapped[int | None] = mapped_column(ForeignKey("diagnoses.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

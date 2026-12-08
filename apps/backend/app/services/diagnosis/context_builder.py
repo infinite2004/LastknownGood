@@ -89,9 +89,15 @@ def build_context(
     symptom_text, hits = redact_secrets(symptom.content)
     redaction_count += hits
 
-    evidence_query = db.query(Evidence).filter(Evidence.project_id == project.id, Evidence.include_in_ai_context.is_(True))
+    evidence_query = (
+        db.query(Evidence)
+        .filter(Evidence.deleted_at.is_(None))
+        .filter(Evidence.project_id == project.id, Evidence.include_in_ai_context.is_(True))
+    )
     if included_evidence_ids is not None:
-        eligible = {row[0] for row in db.query(Evidence.id).filter(Evidence.project_id == project.id).all()}
+        eligible = {
+            row[0] for row in db.query(Evidence.id).filter(Evidence.deleted_at.is_(None)).filter(Evidence.project_id == project.id).all()
+        }
         if not set(included_evidence_ids).issubset(eligible):
             raise ApplicationError(status_code=422, detail="Diagnosis evidence must belong to this project.")
         evidence_query = evidence_query.filter(Evidence.id.in_(set(included_evidence_ids)))
@@ -258,7 +264,13 @@ def build_context_preview(
         include_serial=include_serial,
     )
     selected = set(included_evidence_ids) if included_evidence_ids is not None else None
-    rows = db.query(Evidence).filter(Evidence.project_id == project.id).order_by(Evidence.created_at.desc()).all()
+    rows = (
+        db.query(Evidence)
+        .filter(Evidence.deleted_at.is_(None))
+        .filter(Evidence.project_id == project.id)
+        .order_by(Evidence.created_at.desc())
+        .all()
+    )
     included: list[EvidencePreviewItem] = []
     excluded: list[EvidencePreviewItem] = []
     context_ids = {int(item["id"]) for item in context.evidence_summary}

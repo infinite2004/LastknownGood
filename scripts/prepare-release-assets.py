@@ -36,6 +36,19 @@ def prepare(root: Path, *, release: bool) -> Path:
         raise ValueError(
             "Release assets require a clean checkout and exact version tag; local preparation is separate."
         )
+    if release:
+        tag_commit = subprocess.check_output(
+            ["git", "rev-parse", f"refs/tags/v{version}^{{commit}}"],
+            cwd=root,
+            text=True,
+        ).strip()
+        if (
+            tag_commit
+            != subprocess.check_output(
+                ["git", "rev-parse", "HEAD"], cwd=root, text=True
+            ).strip()
+        ):
+            raise ValueError("Release tag does not name this exact source commit.")
     bundle = root / "apps/desktop/src-tauri/target/release/bundle"
     dmg = bundle / "dmg" / f"LastKnownGood_{version}_aarch64.dmg"
     app = bundle / "macos/LastKnownGood.app"

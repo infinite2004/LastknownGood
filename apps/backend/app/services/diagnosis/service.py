@@ -8,14 +8,18 @@ Invalid or unsafe provider output is rejected and recorded, never shown as a tes
 
 from __future__ import annotations
 
+import asyncio
+import hashlib
 import json
+import weakref
 from typing import cast
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.errors import ApplicationError
-from app.db.models.entities import Diagnosis, Experiment, Hypothesis, Observation, Project
+from app.db.models.entities import Diagnosis, DiagnosisRequestReceipt, Experiment, Hypothesis, Observation, Project
 from app.domain.safety import validate_test
 from app.domain.workflow import WorkflowEvent, WorkflowState, can
 from app.prompts.diagnosis_v1 import PROMPT_VERSION
@@ -162,7 +166,24 @@ def preview_diagnosis(
     )
 
 
+_inflight: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, set[tuple[str, int]]] = weakref.WeakKeyDictionary()
+
+
 async def run_diagnosis(db: Session, project: Project, request: DiagnosisRequest | None) -> DiagnosisOut:
+    active = _inflight.setdefault(asyncio.get_running_loop(), set())
+    key = (str(get_settings().data_dir.resolve()), project.id)
+    if key in active:
+        raise ApplicationError(status_code=409, detail="A diagnosis is already in progress for this project.")
+    active.add(key)
+    try:
+        return await _run_diagnosis(db, project, request)
+    finally:
+        active.discard(key)
+
+
+async def _run_diagnosis(db: Session, project: Project, request: DiagnosisRequest | None) -> DiagnosisOut:
+    if project.archived_at is not None:
+        raise ApplicationError(status_code=409, detail="Archived projects cannot request diagnosis.")
     if not can(WorkflowState(project.workflow_state), WorkflowEvent.DIAGNOSIS_REQUESTED):
         raise ApplicationError(status_code=409, detail="Finish the active workflow or report a new symptom before diagnosis.")
     symptom = _latest_symptom(db, project.id, request.symptom_observation_id if request else None)
@@ -188,7 +209,31 @@ async def run_diagnosis(db: Session, project: Project, request: DiagnosisRequest
     # Release the read transaction before external I/O; another request may edit
     # the project while inference is pending. Compare again before persistence.
     db.rollback()
-
+    receipt_key: str | None = None
+    settings = get_settings()
+    binding = (
+        settings.ai_provider,
+        settings.active_ai_model,
+        settings.provider_timeout_seconds,
+        settings.provider_max_retries,
+        settings.provider_context_max_characters,
+    )
+    if preview.transmission_required:
+        assert request is not None
+        if _provider_override is None and (provider.name != preview.provider or provider.model != preview.model):
+            raise ApplicationError(status_code=409, detail="Provider changed after approval. Review context again.")
+        receipt_key = hashlib.sha256(f"{project.id}:{request.request_id or preview.preview_digest}".encode()).hexdigest()
+        db.add(DiagnosisRequestReceipt(request_key=receipt_key, project_id=project.id, context_digest=preview.preview_digest))
+        try:
+            db.commit()  # durable BEFORE external I/O: an interrupted request is not silently replayed
+        except IntegrityError as error:
+            db.rollback()
+            raise ApplicationError(
+                status_code=409,
+                detail=(
+                    "This approved request was already submitted. Review a fresh preview with a new request ID before another paid request."
+                ),
+            ) from error
     try:
         response: DiagnosisResponse = await provider.diagnose(context)
         _validate_visual_inspection(response, context, provider.name)
@@ -204,6 +249,16 @@ async def run_diagnosis(db: Session, project: Project, request: DiagnosisRequest
             },
         ) from error
 
+    if binding != (
+        settings.ai_provider,
+        settings.active_ai_model,
+        settings.provider_timeout_seconds,
+        settings.provider_max_retries,
+        settings.provider_context_max_characters,
+    ):
+        raise ApplicationError(
+            status_code=409, detail="Provider settings changed during diagnosis; the result was withheld. Review before any new request."
+        )
     db.refresh(project)
     if project.revision != revision or proposal_digest(db, project) != fingerprint:
         raise ApplicationError(status_code=409, detail="The project changed during diagnosis. Review it and request a fresh diagnosis.")
@@ -250,6 +305,10 @@ async def run_diagnosis(db: Session, project: Project, request: DiagnosisRequest
     db.add(diagnosis)
     db.flush()
 
+    if receipt_key is not None:
+        receipt = db.get(DiagnosisRequestReceipt, receipt_key)
+        if receipt is not None:
+            receipt.diagnosis_id = diagnosis.id
     hypothesis_rows: list[Hypothesis] = []
     for rank, hypothesis in enumerate(response.hypotheses, start=1):
         row = Hypothesis(

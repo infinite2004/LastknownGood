@@ -91,7 +91,9 @@ def _dependency_metadata(root: Path | None) -> tuple[list[dict[str, str]], dict[
 def build_snapshot(db: Session, project: Project) -> dict[str, Any]:
     pins = db.query(PinAssignment).filter(PinAssignment.project_id == project.id).all()
     components = db.query(Component).filter(Component.project_id == project.id).all()
-    evidence_ids = [row.id for row in db.query(Evidence.id).filter(Evidence.project_id == project.id).all()]
+    evidence_ids = [
+        row.id for row in db.query(Evidence.id).filter(Evidence.deleted_at.is_(None)).filter(Evidence.project_id == project.id).all()
+    ]
     firmware_hashes = hash_firmware_tree(project.firmware_path) if project.firmware_path else {}
     git = get_git_state(project.git_repository_path or project.firmware_path)
     root = Path(project.firmware_path) if project.firmware_path else None

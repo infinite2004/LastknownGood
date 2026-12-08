@@ -63,6 +63,12 @@ class JobManager:
         with self.factory() as db:
             running = db.query(Job).filter(Job.status == "running").all()
             for job in running:
+                if job.kind == "diagnosis" and json.loads(job.payload_json).get("approved_for_cloud"):
+                    job.status = "failed"
+                    job.error_code = "fresh_cloud_approval_required"
+                    job.error_message = "The cloud request may already have been sent. Review a fresh preview before resubmitting."
+                    job.completed_at = datetime.now(UTC)
+                    continue
                 if job.kind in {"diagnosis", "evidence_extraction", "integrity_check"} and job.attempts < job.max_attempts:
                     job.status = "queued"
                     job.error_code = "interrupted"
@@ -147,6 +153,12 @@ class JobManager:
         return job
 
     def retry(self, db: Session, job: Job) -> Job:
+        if job.kind == "diagnosis" and json.loads(job.payload_json).get("approved_for_cloud"):
+            if self.settings.ai_provider != "mock":
+                raise JobQueueError("Cloud approval cannot be reused for retry. Review a fresh context and submit a new diagnosis request.")
+            local_payload = json.loads(job.payload_json)
+            local_payload.update(approved_for_cloud=False, preview_digest=None, request_id=None)
+            job.payload_json = json.dumps(local_payload, sort_keys=True)
         if job.status not in {"failed", "cancelled"}:
             raise JobQueueError("Only failed or cancelled jobs can be retried.")
         if job.attempts >= job.max_attempts:

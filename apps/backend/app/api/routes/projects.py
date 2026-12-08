@@ -124,7 +124,7 @@ def project_state(project_id: int, db: Session = Depends(get_db, scope="function
         project=ProjectOut.model_validate(project),
         components=[ComponentOut.model_validate(c) for c in components],
         pins=[PinOut.model_validate(p) for p in pins],
-        evidence_count=db.query(Evidence).filter(Evidence.project_id == project_id).count(),
+        evidence_count=db.query(Evidence).filter(Evidence.deleted_at.is_(None)).filter(Evidence.project_id == project_id).count(),
         latest_symptom=ObservationOut.model_validate(latest_symptom) if latest_symptom else None,
         active_experiment=serialize_experiment(current_experiment) if current_experiment is not None else None,
         latest_diagnosis=(

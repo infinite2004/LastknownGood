@@ -1,0 +1,57 @@
+name: Publish reviewed signed candidate
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing owner-approved alpha/beta tag
+        required: true
+        type: string
+      candidate_run_id:
+        description: Successful Signed notarized candidate workflow run to publish
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  publish-reviewed:
+    environment: macos-publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify reviewed tag and successful candidate run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEWED_TAG: ${{ inputs.tag }}
+          CANDIDATE_RUN: ${{ inputs.candidate_run_id }}
+        run: |
+          python - <<'PY'
+          import json, os, re, subprocess
+          tag, run_id = os.environ['REVIEWED_TAG'], os.environ['CANDIDATE_RUN']
+          if not re.fullmatch(r'v\d+\.\d+\.\d+-(alpha|beta)\.\d+', tag) or not run_id.isdigit():
+              raise SystemExit('Invalid candidate tag/run ID')
+          commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
+          if subprocess.check_output(['git', 'rev-parse', f'refs/tags/{tag}^{{commit}}'], text=True).strip() != commit:
+              raise SystemExit('Tag/source mismatch')
+          run = json.loads(subprocess.check_output(['gh','api',f'repos/{os.environ["GITHUB_REPOSITORY"]}/actions/runs/{run_id}']))
+          if run['conclusion'] != 'success' or run['head_sha'] != commit or run['path'] != '.github/workflows/release.yml':
+              raise SystemExit('Successful exact-source candidate build is required')
+          subprocess.run(['gh','run','download',run_id,'--name','signed-release-assets','--dir','release-assets'],check=True)
+          subprocess.run(['python','scripts/verify-release-assets.py','release-assets','--version',tag[1:],'--commit',commit,'--require-trusted'],check=True)
+          PY
+      - name: Publish explicitly reviewed prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEWED_TAG: ${{ inputs.tag }}
+        run: gh release create "$REVIEWED_TAG" release-assets/* --prerelease --verify-tag --title "LastKnownGood $REVIEWED_TAG" --notes-file release-assets/release-notes.md

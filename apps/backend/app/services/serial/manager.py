@@ -13,7 +13,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.core.artifacts import artifact_barrier, delete_after_commit
+from app.core.artifacts import artifact_barrier, delete_after_commit, register_created_file
 from app.core.config import Settings, get_settings
 from app.core.paths import project_dir
 from app.db.models.entities import SerialEntry, SerialSession
@@ -36,12 +36,21 @@ class WebSocketHub:
         self._subscribers: dict[int, set[asyncio.Queue[dict[str, Any]]]] = {}
 
     def subscribe(self, project_id: int) -> asyncio.Queue[dict[str, Any]]:
+        if (
+            len(self._subscribers.get(project_id, ())) >= get_settings().serial_websocket_max_subscribers
+            or sum(map(len, self._subscribers.values())) >= get_settings().serial_websocket_max_total_subscribers
+        ):
+            raise ValueError("Serial subscriber limit reached")
         queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=get_settings().serial_websocket_queue_messages)
         self._subscribers.setdefault(project_id, set()).add(queue)
         return queue
 
     def unsubscribe(self, project_id: int, queue: asyncio.Queue[dict[str, Any]]) -> None:
-        self._subscribers.get(project_id, set()).discard(queue)
+        subscribers = self._subscribers.get(project_id)
+        if subscribers is not None:
+            subscribers.discard(queue)
+            if not subscribers:
+                self._subscribers.pop(project_id, None)
 
     def publish(self, project_id: int, message: dict[str, Any]) -> None:
         for queue in list(self._subscribers.get(project_id, ())):
@@ -208,28 +217,34 @@ class SerialManager:
                 self._set_error(project_id, error, state=terminal)
                 raise
 
-            with self._session_factory() as db:
-                log_path = project_dir(project_id, "serial") / f"session-{datetime.now(UTC):%Y%m%d-%H%M%S-%f}.log"
-                record = SerialSession(
-                    project_id=project_id,
-                    port=port,
-                    baud_rate=baud_rate,
-                    device_metadata_json=json.dumps(identity),
-                    log_file_path=str(log_path),
-                )
-                db.add(record)
-                log_path.touch(mode=0o600, exist_ok=False)
-                db.flush()
-                session_id = record.id
-                record_event(
-                    db,
-                    project_id,
-                    "serial_connected",
-                    f"Serial connected: {port} @ {baud_rate}",
-                    related_entity_type="serial_session",
-                    related_entity_id=session_id,
-                )
-                db.commit()
+            try:
+                with self._session_factory() as db:
+                    log_path = project_dir(project_id, "serial") / f"session-{datetime.now(UTC):%Y%m%d-%H%M%S-%f}.log"
+                    record = SerialSession(
+                        project_id=project_id,
+                        port=port,
+                        baud_rate=baud_rate,
+                        device_metadata_json=json.dumps(identity),
+                        log_file_path=str(log_path),
+                    )
+                    db.add(record)
+                    register_created_file(db, log_path)
+                    log_path.touch(mode=0o600, exist_ok=False)
+                    db.flush()
+                    session_id = record.id
+                    record_event(
+                        db,
+                        project_id,
+                        "serial_connected",
+                        f"Serial connected: {port} @ {baud_rate}",
+                        related_entity_type="serial_session",
+                        related_entity_id=session_id,
+                    )
+                    db.commit()
+            except Exception as error:
+                await adapter.disconnect()
+                self._set_error(project_id, SerialConnectionError("SERIAL_SESSION_SAVE_FAILED"), state="error")
+                raise SerialConnectionError("SERIAL_SESSION_SAVE_FAILED") from error
 
             connection = _Connection(adapter, session_id, port, baud_rate, identity)
             self._connections[project_id] = connection

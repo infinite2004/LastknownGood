@@ -171,6 +171,7 @@ export function useToggleEvidenceAi(projectId: number) {
 export function useRequestDiagnosis(projectId: number) {
   return useMutation({
     mutationFn: (body: {
+      request_id?: string;
       included_evidence_ids: number[];
       include_serial: boolean;
       preview_digest: string;

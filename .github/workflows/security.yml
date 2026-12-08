@@ -3,11 +3,10 @@ name: Security
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "agent/**"]
   workflow_dispatch:
   schedule:
     - cron: "23 7 * * 1"
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -37,6 +36,7 @@ jobs:
       - name: Upgrade packaging tools before auditing
         run: .venv/bin/python -m pip install --upgrade "pip>=26.1.2"
       - run: .venv/bin/pip install -e "apps/backend[dev]" pip-audit pip-licenses
+      - run: .venv/bin/python scripts/check-workflows.py
       - name: Python shipped dependency audit
         run: .venv/bin/pip-audit
       - name: Python license inventory
@@ -64,8 +64,7 @@ jobs:
       - run: npm ci --prefix apps/desktop
       - name: JavaScript shipped dependency audit
         run: npm audit --prefix apps/desktop --omit=dev --audit-level=high
-      - name: Cargo dependency audit
-        uses: rustsec/audit-check@v2
-        with:
-          working-directory: apps/desktop/src-tauri
-          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install standalone Rust advisory scanner
+        run: cargo install cargo-audit --locked --version 0.23.0
+      - name: Cargo dependency audit (no issue creation)
+        run: cargo audit --file apps/desktop/src-tauri/Cargo.lock

@@ -78,7 +78,7 @@
             "type": "string"
           },
           "source": {
-            "default": "wearable_import",
+            "default": "manual",
             "title": "Source",
             "type": "string"
           }
@@ -229,6 +229,11 @@
               }
             ],
             "title": "Project Id"
+          },
+          "provenance": {
+            "default": "unknown",
+            "title": "Provenance",
+            "type": "string"
           },
           "size_bytes": {
             "title": "Size Bytes",
@@ -1013,6 +1018,20 @@
             ],
             "title": "Preview Digest"
           },
+          "request_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 16,
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          },
           "symptom_observation_id": {
             "anyOf": [
               {
@@ -1186,6 +1205,18 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "deleted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deleted At"
           },
           "extracted_text": {
             "anyOf": [
@@ -2637,6 +2668,40 @@
         "title": "ProviderHealthOut",
         "type": "object"
       },
+      "ProviderKeyUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "api_key": {
+            "format": "password",
+            "maxLength": 4096,
+            "minLength": 8,
+            "title": "Api Key",
+            "type": "string",
+            "writeOnly": true
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "enum": [
+                  "anthropic",
+                  "openai",
+                  "gemini"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          }
+        },
+        "required": [
+          "api_key"
+        ],
+        "title": "ProviderKeyUpdate",
+        "type": "object"
+      },
       "ReportCreateRequest": {
         "properties": {
           "format": {
@@ -3263,11 +3328,18 @@
         "title": "VisualPeripheral",
         "type": "object"
       }
+    },
+    "securitySchemes": {
+      "LaunchBearer": {
+        "description": "Per-launch local token; never a phone/wearable credential.",
+        "scheme": "bearer",
+        "type": "http"
+      }
     }
   },
   "info": {
     "title": "LastKnownGood",
-    "version": "0.1.0-alpha.4"
+    "version": "0.1.0-alpha.5"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -3694,6 +3766,8 @@
     },
     "/api/v1/checkpoints/{checkpoint_id}/restore-dry-run": {
       "post": {
+        "deprecated": true,
+        "description": "Legacy extraction operation (not a read-only preview). Prefer restore-preview and explicitly approved restore-extract.",
         "operationId": "restore_checkpoint_dry_run_api_v1_checkpoints__checkpoint_id__restore_dry_run_post",
         "parameters": [
           {
@@ -3974,6 +4048,23 @@
               "title": "Filename",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "expected_sha256",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[a-f0-9]{64}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expected Sha256"
+            }
           }
         ],
         "responses": {
@@ -4163,6 +4254,23 @@
               "title": "Filename",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "expected_sha256",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[a-f0-9]{64}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expected Sha256"
+            }
           }
         ],
         "responses": {
@@ -4221,6 +4329,46 @@
           }
         },
         "summary": "Delete Evidence",
+        "tags": [
+          "diagnosis"
+        ]
+      },
+      "get": {
+        "operationId": "evidence_metadata_api_v1_evidence__evidence_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evidence_id",
+            "required": true,
+            "schema": {
+              "title": "Evidence Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Evidence Metadata",
         "tags": [
           "diagnosis"
         ]
@@ -4528,6 +4676,7 @@
             "description": "Successful Response"
           }
         },
+        "security": [],
         "summary": "Health",
         "tags": [
           "health"
@@ -6314,7 +6463,21 @@
             "required": false,
             "schema": {
               "default": 2000,
+              "maximum": 10000,
+              "minimum": 1,
               "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after_id",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 9223372036854775807,
+              "minimum": 0,
+              "title": "After Id",
               "type": "integer"
             }
           }
@@ -6454,11 +6617,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "additionalProperties": {
-                  "type": "string"
-                },
-                "title": "Payload",
-                "type": "object"
+                "$ref": "#/components/schemas/ProviderKeyUpdate"
               }
             }
           },
@@ -6542,5 +6701,10 @@
         ]
       }
     }
-  }
+  },
+  "security": [
+    {
+      "LaunchBearer": []
+    }
+  ]
 }

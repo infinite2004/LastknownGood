@@ -1,5 +1,7 @@
 # Next release audit — December 7, 2026
 
+Current December 8 update: [endpoint hardening sprint](endpoint-hardening-sprint.md). Local alpha.5 preparation is owner-approved; historical evidence below retains its original version and scope.
+
 ## Frozen baseline
 
 Actual baseline HEAD: `74077496919d0a36faeec7db657b9beb0109d2e8` on `agent/alpha-reliability-buildout`, initially clean and synchronized with origin. This is the completed prior sprint, not its earlier `3e026e5` starting point. No repository AGENTS.md instructions were found. Existing migrations through 0006, generated contracts, action v1, snapshot/journal services, Capture Inbox, native harness, three cloud adapters, release workflows and validation records were inspected.

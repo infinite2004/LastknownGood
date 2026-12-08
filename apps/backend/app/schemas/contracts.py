@@ -7,7 +7,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, SecretStr, field_validator, model_validator
 
 from app.schemas.actions import DiagnosticAction
 
@@ -247,6 +247,7 @@ class ObservationOut(ORMModel):
 
 
 class EvidenceOut(ORMModel):
+    deleted_at: datetime | None = None
     id: int
     project_id: int
     type: str
@@ -370,6 +371,7 @@ class DiagnosticContext(BaseModel):
 
 
 class DiagnosisRequest(BaseModel):
+    request_id: str | None = Field(default=None, min_length=16, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")
     symptom_observation_id: int | None = None
     included_evidence_ids: list[int] | None = None
     include_serial: bool = True
@@ -615,6 +617,7 @@ class CaptureAttachRequest(BaseModel):
 
 
 class CaptureItemOut(ORMModel):
+    provenance: str = "unknown"
     id: int
     source_sha256: str
     normalized_sha256: str
@@ -629,3 +632,9 @@ class CaptureItemOut(ORMModel):
     experiment_id: int | None
     evidence_id: int | None
     created_at: datetime
+
+
+class ProviderKeyUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    provider: Literal["anthropic", "openai", "gemini"] | None = None
+    api_key: SecretStr = Field(min_length=8, max_length=4096)

@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.core.artifacts import delete_after_commit
@@ -22,6 +22,7 @@ from app.services.capture_inbox import (
     validate_watch_path,
     watcher,
 )
+from app.services.downloads import prepare_download
 from app.services.preferences import save_preferences
 
 capture_router = APIRouter(prefix="/capture-inbox", tags=["capture-inbox"])
@@ -60,15 +61,21 @@ def list_captures(db: Session = Depends(get_db, scope="function")) -> list[Captu
 
 @capture_router.post("/items", response_model=CaptureItemOut, status_code=201)
 async def import_capture(
-    file: UploadFile = File(...), source: str = Form(default="wearable_import"), db: Session = Depends(get_db, scope="function")
+    file: UploadFile = File(...), source: str = Form(default="manual"), db: Session = Depends(get_db, scope="function")
 ) -> CaptureItem:
     return await ingest_photo(db, file, source=source)
 
 
 @capture_router.get("/items/{item_id}/content")
-def capture_content(item_id: int, db: Session = Depends(get_db, scope="function")) -> FileResponse:
+def capture_content(item_id: int, db: Session = Depends(get_db, scope="function")) -> StreamingResponse:
     item = get_capture(db, item_id)
-    return FileResponse(capture_path(item), media_type="image/jpeg")
+    return prepare_download(
+        capture_path(item),
+        get_settings().data_dir,
+        checksum=item.normalized_sha256,
+        media_type="image/jpeg",
+        max_bytes=get_settings().max_evidence_bytes,
+    )
 
 
 @capture_router.post("/items/{item_id}/attach", response_model=EvidenceOut)

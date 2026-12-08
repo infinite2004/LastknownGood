@@ -31,6 +31,7 @@ export interface CaptureAttachRequest {
 }
 
 export interface CaptureItemOut {
+  provenance?: string;
   id: number;
   source_sha256: string;
   normalized_sha256: string;
@@ -165,6 +166,7 @@ export interface DiagnosisOut {
 }
 
 export interface DiagnosisRequest {
+  request_id?: string | null;
   symptom_observation_id?: number | null;
   included_evidence_ids?: Array<number> | null;
   include_serial?: boolean;
@@ -193,6 +195,7 @@ export interface DiagnosticContext {
 }
 
 export interface EvidenceOut {
+  deleted_at?: string | null;
   id: number;
   project_id: number;
   type: string;
@@ -404,6 +407,11 @@ export interface ProviderHealthOut {
   message: string;
   provider: string;
   model: string;
+}
+
+export interface ProviderKeyUpdate {
+  provider?: "anthropic" | "openai" | "gemini" | null;
+  api_key: string;
 }
 
 export interface ReportCreateRequest {

@@ -1,5 +1,7 @@
 # Production readiness checklist
 
+Current December 8 update: [endpoint hardening sprint](endpoint-hardening-sprint.md). Local alpha.5 preparation is owner-approved; historical evidence below retains its original version and scope.
+
 Updated December 7, 2026. Evidence is in [production-completion-audit.md](production-completion-audit.md). Checked means implemented and tested locally, never an implied hardware/native/live-provider pass.
 
 ## Product and application boundaries

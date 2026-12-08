@@ -174,6 +174,7 @@ export interface ProjectState {
 export interface Report { id: number; project_id: number; format: string; file_path: string; created_at: string }
 
 export type SerialWsMessage =
+  | { type: "serial_heartbeat"; websocket_messages_dropped: number }
   | { type: "serial_line"; session_id: number; timestamp: string; content: string }
   | ({ type: "serial_status"; connected: boolean } & SerialConnectionState)
   | { type: "serial_retention"; removed_session_ids: number[]; max_sessions: number; max_bytes: number }

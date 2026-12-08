@@ -156,6 +156,14 @@ def create_app() -> FastAPI:
             },
         )
 
+    schema = app.openapi()
+    schema.setdefault("components", {}).setdefault("securitySchemes", {})["LaunchBearer"] = {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Per-launch local token; never a phone/wearable credential.",
+    }
+    schema["security"] = [{"LaunchBearer": []}]
+    schema["paths"]["/api/v1/health"]["get"]["security"] = []
     return app
 
 

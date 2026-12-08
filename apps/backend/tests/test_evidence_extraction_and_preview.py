@@ -48,7 +48,7 @@ def test_pending_0001_database_is_backed_up_and_migrated_to_extraction_schema(tm
     result = prepare_database(settings)
 
     assert result.previous_revision == "0001"
-    assert result.current_revision == "0007"
+    assert result.current_revision == "0008"
     assert result.backup_path is not None and result.backup_path.parent.name == "pre-migration"
     with sqlite3.connect(path) as connection:
         columns = {str(row[1]) for row in connection.execute("PRAGMA table_info(evidence)")}

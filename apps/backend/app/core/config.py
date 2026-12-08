@@ -47,6 +47,8 @@ class Settings(BaseSettings):
     serial_websocket_queue_messages: int = Field(default=1_000, ge=100, le=10_000)
     serial_visible_buffer_lines: int = Field(default=5_000, ge=100, le=50_000)
     serial_paused_buffer_lines: int = Field(default=5_000, ge=100, le=50_000)
+    serial_websocket_max_total_subscribers: int = Field(default=64, ge=1, le=256)
+    serial_websocket_max_subscribers: int = Field(default=8, ge=1, le=32)
     serial_log_rotate_bytes: int = Field(default=25 * 1024 * 1024, ge=1024 * 1024)
     serial_max_retained_sessions: int = Field(default=100, ge=1, le=1_000)
     serial_max_retained_bytes: int = Field(default=500 * 1024 * 1024, ge=10 * 1024 * 1024)
@@ -61,7 +63,7 @@ class Settings(BaseSettings):
     max_firmware_archive_bytes: int = 100 * 1024 * 1024
     log_level: str = "INFO"
     backup_retention: int = Field(default=5, ge=1, le=50)
-    app_version: str = "0.1.0-alpha.4"
+    app_version: str = "0.1.0-alpha.5"
     native_test_mode: bool = False
     capture_inbox_enabled: bool = False
     capture_watch_path: str | None = None

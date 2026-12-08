@@ -15,6 +15,10 @@ logger = logging.getLogger(__name__)
 
 
 ERROR_DETAILS: dict[str, tuple[str, str]] = {
+    "SERIAL_SESSION_SAVE_FAILED": (
+        "The serial connection was closed because its session could not be saved.",
+        "Review disk space and storage permissions, then retry.",
+    ),
     "SERIAL_PERMISSION_DENIED": ("macOS denied access to this serial device.", "Check device permissions, then reconnect."),
     "SERIAL_PORT_BUSY": ("Another process is using this serial port.", "Close the other serial monitor, then reconnect."),
     "SERIAL_DEVICE_REMOVED": (

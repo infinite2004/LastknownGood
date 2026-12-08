@@ -113,8 +113,8 @@ only `127.0.0.1`.
 
 | Risk | Meaning | Behavior |
 |------|---------|----------|
-| low | e.g. inspect a wire, read a log | runs after you click Start |
-| caution | e.g. reflash firmware, swap a component | explicit confirmation required; first instruction must power the device off |
+| low | read recorded serial output or inspect the firmware/Git summary | runs after you click Start |
+| caution | power-off visual inspection of a recorded pin, component or supply | explicit confirmation required; disconnect power before observing; no rewiring, replacement or flashing is authorized |
 | blocked | mains/high voltage, fuse or interlock bypass, battery abuse | never proposed, never runnable — validator rejects the whole diagnosis |
 
 The validator also rejects tests that change more than one category at once,
@@ -134,4 +134,4 @@ MIT — see `LICENSE`.
 
 The experimental, disabled-by-default [Capture Inbox](docs/capture-inbox.md) imports locally transferred JPEG/PNG photos, strips image metadata, and requires explicit project attachment. Cloud diagnosis retains its separate context approval. No wearable, direct glasses SDK, phone companion, or remote gateway is required or implemented. See the [sprint report](docs/next-development-sprint.md) for current evidence and remaining production gates.
 
-Current engineering results, exact local artifact identity and production blockers: [next release audit](docs/next-release-audit.md). The release candidate remains alpha.4 pending approval for alpha.5.
+Current engineering results, exact local artifact identity and production blockers: [next release audit](docs/next-release-audit.md). The owner approved preparation of alpha.5 locally. No release or tag has been published.

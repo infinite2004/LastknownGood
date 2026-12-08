@@ -1,5 +1,5 @@
 import { useDialogFocus } from "../useDialogFocus";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { DiagnosisContextPreview, Experiment, Hypothesis, ProjectState } from "@shared/api";
 import { useCancelJob, useDiagnosisPreview, useJob, useRequestDiagnosis, useRetryJob } from "../../api/hooks";
@@ -110,6 +110,7 @@ function ContextPreviewDialog({
   projectId: number;
   onClose: () => void;
 }) {
+  const requestId = useRef(crypto.randomUUID());
   const dialogRef = useDialogFocus(onClose);
   const [preview, setPreview] = useState(initial);
   const [approved, setApproved] = useState(false);
@@ -150,6 +151,7 @@ function ContextPreviewDialog({
     try {
       const next = await previewRequest.mutateAsync({ included_evidence_ids: includedEvidenceIds, include_serial: includeSerial });
       setPreview(next);
+      requestId.current = crypto.randomUUID();
       setApproved(false);
     } catch (error) {
       pushToast("error", describeError(error));
@@ -159,6 +161,7 @@ function ContextPreviewDialog({
   const run = async () => {
     try {
       const queued = await diagnosisRequest.mutateAsync({
+        request_id: requestId.current,
         included_evidence_ids: selectedIds,
         include_serial: preview.include_serial,
         preview_digest: preview.preview_digest,

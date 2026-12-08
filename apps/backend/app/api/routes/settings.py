@@ -4,13 +4,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Body, HTTPException
+from fastapi import APIRouter, HTTPException
 
 from app.core.config import get_settings
 from app.core.secrets import api_key_status, delete_api_key, set_api_key
 from app.schemas.contracts import (
     DiagnosisModeUpdate,
     ProviderHealthOut,
+    ProviderKeyUpdate,
 )
 from app.services.diagnosis.service import get_provider
 from app.services.preferences import diagnosis_mode, set_diagnosis_mode
@@ -50,11 +51,11 @@ async def check_ai_health() -> ProviderHealthOut:
 
 
 @settings_router.put("/ai/key", status_code=204)
-def store_api_key(payload: dict[str, str] = Body(...)) -> None:
-    provider = payload.get("provider") or get_settings().ai_provider
+def store_api_key(payload: ProviderKeyUpdate) -> None:
+    provider = payload.provider or get_settings().ai_provider
     if provider not in {"anthropic", "openai", "gemini"}:
         raise HTTPException(status_code=422, detail="Select a cloud AI provider before saving an API key.")
-    value = payload.get("api_key", "")
+    value = payload.api_key.get_secret_value()
     if not value or len(value) < 8:
         raise HTTPException(status_code=422, detail="Provide a non-empty API key.")
     if not set_api_key(provider, value):

@@ -147,7 +147,12 @@ def complete_experiment(db: Session, experiment_id: int, payload: ExperimentComp
 
     from app.db.models.entities import Evidence
 
-    found = db.query(Evidence.id).filter(Evidence.project_id == project.id, Evidence.id.in_(payload.evidence_ids)).all()
+    found = (
+        db.query(Evidence.id)
+        .filter(Evidence.deleted_at.is_(None))
+        .filter(Evidence.project_id == project.id, Evidence.id.in_(payload.evidence_ids))
+        .all()
+    )
     if {row[0] for row in found} != set(payload.evidence_ids):
         raise ApplicationError(status_code=422, detail="Result evidence must belong to this project.")
     apply_workflow_event(db, project, WorkflowEvent.RESULT_RECORDED)

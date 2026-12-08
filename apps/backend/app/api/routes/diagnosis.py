@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 
 import anyio
 from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.core.artifacts import delete_after_commit, register_created_file
@@ -35,6 +36,7 @@ from app.schemas.contracts import (
 )
 from app.services import projects as project_service
 from app.services.diagnosis.service import preview_diagnosis, run_diagnosis, serialize_diagnosis
+from app.services.downloads import prepare_download
 from app.services.evidence_extraction import EvidenceExtractionError, store_and_extract_upload
 from app.services.jobs import JobQueueError, get_job_manager, serialize_job
 from app.services.timeline import record_event
@@ -96,7 +98,13 @@ _ALLOWED_EVIDENCE_TYPES = {
 @diagnosis_router.get("/projects/{project_id}/evidence", response_model=list[EvidenceOut])
 def list_evidence(project_id: int, db: Session = Depends(get_db, scope="function")) -> list[Evidence]:
     project_service.get_project_or_404(db, project_id)
-    return db.query(Evidence).filter(Evidence.project_id == project_id).order_by(Evidence.created_at.desc()).all()
+    return (
+        db.query(Evidence)
+        .filter(Evidence.deleted_at.is_(None))
+        .filter(Evidence.project_id == project_id)
+        .order_by(Evidence.created_at.desc())
+        .all()
+    )
 
 
 @diagnosis_router.post("/projects/{project_id}/evidence", response_model=EvidenceOut, status_code=201)
@@ -130,7 +138,11 @@ async def upload_evidence(
         extraction_status = stored.extraction_status
         extraction_metadata_json = json.dumps(stored.metadata, sort_keys=True)
         duplicate = (
-            db.query(Evidence).filter(Evidence.project_id == project_id, Evidence.checksum == checksum).order_by(Evidence.id).first()
+            db.query(Evidence)
+            .filter(Evidence.deleted_at.is_(None))
+            .filter(Evidence.project_id == project_id, Evidence.checksum == checksum)
+            .order_by(Evidence.id)
+            .first()
         )
         if duplicate is not None:
             stored.path.unlink(missing_ok=True)
@@ -173,15 +185,23 @@ async def upload_evidence(
 
 
 @diagnosis_router.get("/evidence/{evidence_id}/content")
-def evidence_content(evidence_id: int, db: Session = Depends(get_db, scope="function")) -> FileResponse:
+def evidence_content(evidence_id: int, db: Session = Depends(get_db, scope="function")) -> StreamingResponse:
     evidence = db.get(Evidence, evidence_id)
+    if evidence is not None and evidence.deleted_at is not None:
+        raise HTTPException(status_code=410, detail="This evidence was explicitly removed; historical identity and checksums are retained.")
     if evidence is None or not evidence.file_path:
         raise HTTPException(status_code=404, detail="Evidence file not found.")
     base = project_dir(evidence.project_id, "evidence")
     path = Path(evidence.file_path)
     if not is_within_directory(str(base), str(path)) or path.is_symlink() or not path.is_file():
         raise HTTPException(status_code=404, detail="Evidence file not found.")
-    return FileResponse(path, media_type=evidence.mime_type, filename=path.name)
+    return prepare_download(
+        path,
+        get_settings().data_dir,
+        checksum=evidence.checksum,
+        media_type=evidence.mime_type,
+        max_bytes=get_settings().max_evidence_bytes,
+    )
 
 
 @diagnosis_router.patch("/evidence/{evidence_id}", response_model=EvidenceOut)
@@ -189,6 +209,8 @@ def update_evidence(evidence_id: int, payload: EvidenceUpdate, db: Session = Dep
     evidence = db.get(Evidence, evidence_id)
     if evidence is None:
         raise HTTPException(status_code=404, detail="Evidence not found.")
+    if evidence.deleted_at is not None:
+        raise HTTPException(status_code=410, detail="This evidence was removed; its historical provenance remains available.")
     project_service.revise_project(db, project_service.get_project_or_404(db, evidence.project_id), "Evidence selection updated")
     for field, value in payload.model_dump(exclude_unset=True).items():
         setattr(evidence, field, value)
@@ -200,6 +222,8 @@ def delete_evidence(evidence_id: int, db: Session = Depends(get_db, scope="funct
     evidence = db.get(Evidence, evidence_id)
     if evidence is None:
         raise HTTPException(status_code=404, detail="Evidence not found.")
+    if evidence.deleted_at is not None:
+        raise HTTPException(status_code=410, detail="This evidence was removed; its historical provenance remains available.")
     if evidence.file_path and Path(evidence.file_path).exists():
         base = project_dir(evidence.project_id, "evidence")
         if is_within_directory(str(base), evidence.file_path):
@@ -211,7 +235,10 @@ def delete_evidence(evidence_id: int, db: Session = Depends(get_db, scope="funct
     for capture in db.query(CaptureItem).filter_by(evidence_id=evidence.id).all():
         capture.evidence_id = None
         capture.status = "review"
-    db.delete(evidence)
+    evidence.deleted_at = datetime.now(UTC)
+    evidence.file_path = None
+    evidence.extracted_text = None
+    evidence.include_in_ai_context = False
 
 
 @diagnosis_router.post("/projects/{project_id}/diagnosis-context-preview", response_model=DiagnosisContextPreview)
@@ -243,6 +270,11 @@ def create_diagnosis_job(
         else:
             detail = "The project is not ready for diagnosis. Complete or cancel the current workflow step first."
         raise HTTPException(status_code=409, detail=detail)
+    preview = preview_diagnosis(db, project, payload)
+    if preview.transmission_required and (
+        payload is None or not payload.approved_for_cloud or payload.preview_digest != preview.preview_digest
+    ):
+        raise HTTPException(status_code=409, detail="Review and approve the exact current context before queueing cloud diagnosis.")
     try:
         job = get_job_manager().create(db, "diagnosis", project_id, (payload or DiagnosisRequest()).model_dump())
     except JobQueueError as error:
@@ -312,6 +344,15 @@ async def regenerate_diagnosis(
     if diagnosis is None:
         raise HTTPException(status_code=404, detail="Diagnosis not found.")
     project = project_service.get_project_or_404(db, diagnosis.project_id)
-    diagnosis.status = "superseded"
     request = payload or DiagnosisRequest(symptom_observation_id=diagnosis.symptom_observation_id)
-    return await run_diagnosis(db, project, request)
+    result = await run_diagnosis(db, project, request)
+    diagnosis.status = "superseded"
+    return result
+
+
+@diagnosis_router.get("/evidence/{evidence_id}", response_model=EvidenceOut)
+def evidence_metadata(evidence_id: int, db: Session = Depends(get_db, scope="function")) -> Evidence:
+    evidence = db.get(Evidence, evidence_id)
+    if evidence is None:
+        raise HTTPException(status_code=404, detail="Evidence not found.")
+    return evidence
