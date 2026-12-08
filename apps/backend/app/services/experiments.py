@@ -233,10 +233,9 @@ def cancel_experiment(db: Session, experiment_id: int, *, reason: str | None = N
         apply_workflow_event(db, project, WorkflowEvent.TEST_CANCELLED)
         if project.status == "testing":
             project.status = "broken"
-    elif experiment.status == "proposed":
+    elif experiment.status == "proposed" and project.workflow_state == "test_proposed":
         # Only transition the workflow if this is the currently proposed test.
-        if project.workflow_state == "test_proposed":
-            apply_workflow_event(db, project, WorkflowEvent.TEST_CANCELLED)
+        apply_workflow_event(db, project, WorkflowEvent.TEST_CANCELLED)
     experiment.status = "cancelled"
     experiment.cancelled_at = datetime.now(UTC)
     db.add(experiment)
