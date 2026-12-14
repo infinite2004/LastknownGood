@@ -98,3 +98,7 @@ Added 17 verifier regressions covering explicit/null/invalid clean flags, wrong 
 Changes are limited to release tooling, tests and documentation. The installed application code and the recorded alpha.5 DMG are unchanged; no replacement artifact or new runtime provenance is claimed. Hardware availability, genuine photos, signing credentials, clean Macs and participants remain external gates. No paid calls, tags, merges, publication or further settings changes were made.
 
 December 14 validation: full backend suite **338 passed** (one existing development-only TestClient deprecation warning); release-focused subset **19 passed**. Backend formatting/lint, changed release script lint, OpenAPI/inventory drift, workflow syntax, version consistency and existing asset verification passed. No frontend/runtime code changed, so prior frontend/native evidence retains its original source identity rather than being relabeled as a fresh run. New hosted checks will be triggered by the continuation push.
+
+### Interface handoff — December 14
+
+Created [the pen.dev interface handoff](PEN_DEV_INTERFACE_HANDOFF.md): current visual tokens/layout, navigation, five end-to-end journeys, per-interaction ratings and rationale, detailed destinations/states, consent and recovery requirements, backend wiring, redesign priorities and implementation acceptance screens. Ratings are explicitly provisional source-based judgments, not a fresh screenshot audit or measured usability results. No application behavior was changed.

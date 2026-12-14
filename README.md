@@ -135,3 +135,5 @@ MIT — see `LICENSE`.
 The experimental, disabled-by-default [Capture Inbox](docs/capture-inbox.md) imports locally transferred JPEG/PNG photos, strips image metadata, and requires explicit project attachment. Cloud diagnosis retains its separate context approval. No wearable, direct glasses SDK, phone companion, or remote gateway is required or implemented. See the [sprint report](docs/next-development-sprint.md) for current evidence and remaining production gates.
 
 Current engineering results, exact local artifact identity and production blockers: [next release audit](docs/next-release-audit.md). The owner approved preparation of alpha.5 locally. No release or tag has been published.
+
+Interface development handoff for pen.dev: [design, user journeys and interaction specification](docs/PEN_DEV_INTERFACE_HANDOFF.md). Includes source-grounded interaction ratings, current versus proposed behavior, state/error handling and implementation acceptance criteria.
