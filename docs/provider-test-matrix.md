@@ -15,7 +15,7 @@ Packaged camera checks, all pending: first permission prompt; allow; deny; previ
 
 ## December 7 sprint evidence boundary
 
-Typed actions, coordinated recovery, and synthetic Capture Inbox tests are recorded in [the sprint report](next-development-sprint.md). They do not constitute physical board, real glasses/phone transfer, paid-provider, packaged camera permission, human accessibility, or clean-Mac evidence. Existing pending matrix entries remain pending.
+Typed actions, coordinated recovery, and synthetic Capture Inbox tests are recorded in [the sprint report](core-feature-status.md). They do not constitute physical board, real glasses/phone transfer, paid-provider, packaged camera permission, human accessibility, or clean-Mac evidence. Existing pending matrix entries remain pending.
 
 ## Isolated owner-run live validation
 

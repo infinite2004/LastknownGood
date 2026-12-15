@@ -16,7 +16,7 @@ Remaining release gates: coordinate all concurrent artifact writers with export 
 
 ## December 7 sprint evidence boundary
 
-Typed actions, coordinated recovery, and synthetic Capture Inbox tests are recorded in [the sprint report](next-development-sprint.md). They do not constitute physical board, real glasses/phone transfer, paid-provider, packaged camera permission, human accessibility, or clean-Mac evidence. Existing pending matrix entries remain pending.
+Typed actions, coordinated recovery, and synthetic Capture Inbox tests are recorded in [the sprint report](core-feature-status.md). They do not constitute physical board, real glasses/phone transfer, paid-provider, packaged camera permission, human accessibility, or clean-Mac evidence. Existing pending matrix entries remain pending.
 
 ## Next-release concurrent and cross-Mac drill
 

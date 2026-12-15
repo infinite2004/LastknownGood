@@ -21,7 +21,7 @@ Final local artifact: `0.1.0-alpha.4`, arm64, macOS 15.3.1, 25,464,297 bytes. SH
 
 ## December 7 sprint evidence boundary
 
-Typed actions, coordinated recovery, and synthetic Capture Inbox tests are recorded in [the sprint report](next-development-sprint.md). They do not constitute physical board, real glasses/phone transfer, paid-provider, packaged camera permission, human accessibility, or clean-Mac evidence. Existing pending matrix entries remain pending.
+Typed actions, coordinated recovery, and synthetic Capture Inbox tests are recorded in [the sprint report](core-feature-status.md). They do not constitute physical board, real glasses/phone transfer, paid-provider, packaged camera permission, human accessibility, or clean-Mac evidence. Existing pending matrix entries remain pending.
 
 ## Exact next-candidate acceptance record
 

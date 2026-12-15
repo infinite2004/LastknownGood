@@ -1,5 +1,7 @@
 # LastKnownGood — architecture notes
 
+Current verification and implementation gaps: [core feature status](core-feature-status.md). Persistent conversations and first-class immutable context versions from the Benchstate directive are not yet implemented; existing exact-context approval and experiment records remain authoritative.
+
 ## Big picture
 
 ```
@@ -24,9 +26,8 @@ again server-side with 409/422/428 responses.
 ## Key decisions
 
 **Structured state over chat.** The AI never free-writes into project state.
-`DiagnosisProvider` (a Protocol with `mock` and `anthropic` implementations)
-returns a strict JSON contract — summary, ≤5 hypotheses, exactly one
-next test — which is parsed by Pydantic and then passed through the
+`DiagnosisProvider` (a Protocol with mock, Anthropic, OpenAI and Gemini implementations)
+returns a strict JSON contract — summary, ≤5 hypotheses, a supported next observation or clarification — which is parsed by Pydantic and then passed through the
 *deterministic* safety validator in `domain/safety.py`. If validation fails,
 the whole diagnosis is rejected with 422; there is no "AI overrides safety"
 path by construction.
@@ -78,11 +79,11 @@ the child on `RunEvent::Exit`. CSP restricts `connect-src` to localhost.
 
 ## Current implementation and verification
 
-The original authoring-environment limitations below no longer describe current validation. See [the release audit](next-release-audit.md) for current observed tests and artifact identity. Three cloud adapters (Anthropic/OpenAI/Gemini) share bounded context, exact provider/model/image-bound approval and structured contracts; live-account capability remains experimental.
+See [current feature status](core-feature-status.md) for current observed tests and artifact identity. Three cloud adapters (Anthropic/OpenAI/Gemini) share bounded context, exact provider/model/image-bound approval and structured contracts; live-account capability remains experimental.
 
 Typed action v1 is the authorization boundary: models select a supported observational kind and owned parameters; the backend compiles and revalidates instructions, risk and prerequisites. Hypothesis text and supporting/contradicting evidence IDs are explanatory only. Included-context checks validate provenance; links open the existing Evidence tab. Scores are uncalibrated ranking inputs. Completed unchanged actions yield clarification, while fresh diagnostic inputs can support a new observation.
 
-ORM transactions and standalone artifact writers participate in one per-root snapshot barrier. Export uses SQLite backup and staged matching artifacts. Offline import verifies, migrates old recognized schemas in staging and activates through a durable repeatable rollback journal. Capture Inbox normalizes bounded local images and explicitly attaches them through existing Evidence; no auto cloud upload or direct wearable SDK exists. Migration 0007 adds nullable hypothesis grounding history.
+ORM transactions and standalone artifact writers participate in one per-root snapshot barrier. Export uses SQLite backup and staged matching artifacts. Offline import verifies, migrates old recognized schemas in staging and activates through a durable repeatable rollback journal. Capture Inbox normalizes bounded local images and explicitly attaches them through existing Evidence; no auto cloud upload or direct wearable SDK exists. Migration 0007 adds nullable hypothesis grounding history; current head 0008 adds evidence tombstones, report checksums, capture provenance and durable diagnosis request receipts.
 
 Frozen builds expose an authenticated source/dependency stamp, independently checked by supervised disposable native/smoke runners before mutation. Local ad-hoc packaging and Developer ID/notarized distribution are separate evidence classes.
 
