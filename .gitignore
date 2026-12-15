@@ -31,3 +31,6 @@ LastKnownGood/
 .DS_Store
 .idea/
 .vscode/
+
+# Generated frozen-backend provenance
+apps/backend/app/build-info.json

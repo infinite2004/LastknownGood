@@ -14,11 +14,12 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
-from typing import Literal, cast
+from typing import Any, Literal, cast
 
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.errors import ApplicationError
 from app.core.paths import project_dir
 from app.db.models.entities import (
     Checkpoint,
@@ -88,8 +89,17 @@ def build_context(
     symptom_text, hits = redact_secrets(symptom.content)
     redaction_count += hits
 
-    evidence_query = db.query(Evidence).filter(Evidence.project_id == project.id, Evidence.include_in_ai_context.is_(True))
+    evidence_query = (
+        db.query(Evidence)
+        .filter(Evidence.deleted_at.is_(None))
+        .filter(Evidence.project_id == project.id, Evidence.include_in_ai_context.is_(True))
+    )
     if included_evidence_ids is not None:
+        eligible = {
+            row[0] for row in db.query(Evidence.id).filter(Evidence.deleted_at.is_(None)).filter(Evidence.project_id == project.id).all()
+        }
+        if not set(included_evidence_ids).issubset(eligible):
+            raise ApplicationError(status_code=422, detail="Diagnosis evidence must belong to this project.")
         evidence_query = evidence_query.filter(Evidence.id.in_(set(included_evidence_ids)))
     evidence_rows = evidence_query.order_by(Evidence.created_at.desc()).limit(20).all()
     evidence_summary = []
@@ -160,7 +170,13 @@ def build_context(
     )
     previous_experiments = []
     for experiment in previous:
-        entry: dict[str, object] = {"title": experiment.title, "status": experiment.status, "risk": experiment.risk_level}
+        entry: dict[str, object] = {
+            "id": experiment.id,
+            "title": experiment.title,
+            "status": experiment.status,
+            "risk": experiment.risk_level,
+            "action": json.loads(experiment.action_json) if experiment.action_json else None,
+        }
         if experiment.result is not None:
             entry["outcome"] = experiment.result.outcome
             entry["hypothesis_effect"] = experiment.result.hypothesis_effect
@@ -187,6 +203,12 @@ def build_context(
     context = DiagnosticContext(
         project={
             "name": project.name,
+            "revision": project.revision,
+            "action_contract_version": 1,
+            "action_targets": {
+                "pins": [{"id": p.id, "signal": p.signal_name} for p in pins],
+                "components": [{"id": c.id, "type": c.type} for c in components],
+            },
             "status": project.status,
             "board": project.board_profile.name if project.board_profile else None,
             "board_voltage": project.board_profile.voltage_level if project.board_profile else None,
@@ -204,6 +226,23 @@ def build_context(
         last_known_good=last_known_good,
         redactions_applied=redaction_count,
     )
+
+    # Project labels, previous results, checkpoint fields and dictionary keys
+    # are user-authored too; excerpt-only redaction is insufficient.
+    def redact_value(value: Any) -> Any:
+        nonlocal redaction_count
+        if isinstance(value, str):
+            cleaned, count = redact_secrets(value)
+            redaction_count += count
+            return cleaned
+        if isinstance(value, list):
+            return [redact_value(item) for item in value]
+        if isinstance(value, dict):
+            return {redact_value(key): redact_value(item) for key, item in value.items()}
+        return value
+
+    context = DiagnosticContext.model_validate(redact_value(context.model_dump()))
+    context.redactions_applied = redaction_count
     context.image_attachments = image_attachments
     return context
 
@@ -225,7 +264,13 @@ def build_context_preview(
         include_serial=include_serial,
     )
     selected = set(included_evidence_ids) if included_evidence_ids is not None else None
-    rows = db.query(Evidence).filter(Evidence.project_id == project.id).order_by(Evidence.created_at.desc()).all()
+    rows = (
+        db.query(Evidence)
+        .filter(Evidence.deleted_at.is_(None))
+        .filter(Evidence.project_id == project.id)
+        .order_by(Evidence.created_at.desc())
+        .all()
+    )
     included: list[EvidencePreviewItem] = []
     excluded: list[EvidencePreviewItem] = []
     context_ids = {int(item["id"]) for item in context.evidence_summary}
@@ -272,7 +317,21 @@ def build_context_preview(
         for image in context.image_attachments
     ]
     canonical = context.model_dump_json(exclude_none=False)
-    approval_payload = json.dumps({"context": json.loads(canonical), "images": image_manifest}, sort_keys=True, separators=(",", ":"))
+    approval_payload = json.dumps(
+        {
+            "context": json.loads(canonical),
+            "images": image_manifest,
+            "provider": settings.ai_provider,
+            "model": settings.active_ai_model,
+            "project_revision": project.revision,
+            "include_serial": include_serial,
+            "timeout": settings.provider_timeout_seconds,
+            "max_retries": settings.provider_max_retries,
+            "context_limit": settings.provider_context_max_characters,
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    )
     digest = hashlib.sha256(approval_payload.encode("utf-8")).hexdigest()
     characters = len(canonical)
     cloud = settings.ai_provider != "mock"

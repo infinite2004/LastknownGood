@@ -1,0 +1,31 @@
+{
+  "date": "2026-12-07",
+  "version": "0.1.0-alpha.4",
+  "scope": "Supervised synthetic packaged-app checks; no human visual/device/provider certification",
+  "results": [
+    {
+      "mode": "normal",
+      "effective_root_verified": true,
+      "workflow_passed": true,
+      "normal_ui_command_quit": true,
+      "forced_termination": false,
+      "synthetic_capture_review_and_context_passed": true,
+      "full_export_verified": true,
+      "sidecar_lock_released": true,
+      "offline_import_passed": true,
+      "restart_history_and_capture_passed": true,
+      "real_data_unchanged": true
+    },
+    {
+      "mode": "forced",
+      "effective_root_verified": true,
+      "workflow_passed": true,
+      "normal_ui_command_quit": false,
+      "forced_termination": true,
+      "synthetic_capture_review_and_context_passed": true,
+      "full_export_verified": true,
+      "sidecar_lock_released": true,
+      "real_data_unchanged": true
+    }
+  ]
+}

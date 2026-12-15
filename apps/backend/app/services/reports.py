@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.core.artifacts import register_created_file
 from app.core.paths import project_dir
 from app.db.models.entities import (
     Checkpoint,
@@ -71,7 +73,14 @@ def _assemble_payload(db: Session, project: Project) -> dict[str, Any]:
             for o in db.query(Observation).filter(Observation.project_id == project.id).order_by(Observation.created_at).all()
         ],
         "evidence": [
-            {"type": e.type, "title": e.title, "file_path": e.file_path}
+            {
+                "id": e.id,
+                "type": e.type,
+                "title": e.title,
+                "file_path": e.file_path,
+                "checksum": e.checksum,
+                "deleted_at": e.deleted_at.isoformat() if e.deleted_at else None,
+            }
             for e in db.query(Evidence).filter(Evidence.project_id == project.id).all()
         ],
         "diagnoses": [
@@ -129,7 +138,7 @@ def _assemble_payload(db: Session, project: Project) -> dict[str, Any]:
 def create_reports(db: Session, project: Project, fmt: str) -> list[Report]:
     payload = _assemble_payload(db, project)
     exports_dir = project_dir(project.id, "exports")
-    stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
+    stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S-%f")
     reports: list[Report] = []
     formats = ["markdown", "json"] if fmt == "both" else [fmt]
     for report_format in formats:
@@ -139,7 +148,10 @@ def create_reports(db: Session, project: Project, fmt: str) -> list[Report]:
         else:
             path = exports_dir / f"report-{stamp}.json"
             path.write_text(build_json_report(payload), encoding="utf-8")
-        report = Report(project_id=project.id, format=report_format, file_path=str(path))
+        register_created_file(db, path)
+        report = Report(
+            project_id=project.id, format=report_format, file_path=str(path), checksum=hashlib.sha256(path.read_bytes()).hexdigest()
+        )
         db.add(report)
         reports.append(report)
     db.flush()

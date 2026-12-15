@@ -1,6 +1,6 @@
 # Development
 
-Requirements are Python 3.12, Node 20, npm, stable Rust, and macOS for native packaging.
+Requirements are Python 3.12, Node 24, npm, stable Rust, and macOS for native packaging.
 
 ```bash
 scripts/setup.sh

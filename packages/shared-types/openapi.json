@@ -70,6 +70,25 @@
         "title": "BoardProfileOut",
         "type": "object"
       },
+      "Body_import_capture_api_v1_capture_inbox_items_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          },
+          "source": {
+            "default": "manual",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_import_capture_api_v1_capture_inbox_items_post",
+        "type": "object"
+      },
       "Body_upload_evidence_api_v1_projects__project_id__evidence_post": {
         "properties": {
           "background": {
@@ -103,6 +122,185 @@
           "title"
         ],
         "title": "Body_upload_evidence_api_v1_projects__project_id__evidence_post",
+        "type": "object"
+      },
+      "CaptureAttachRequest": {
+        "properties": {
+          "experiment_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experiment Id"
+          },
+          "include_in_ai_context": {
+            "default": false,
+            "title": "Include In Ai Context",
+            "type": "boolean"
+          },
+          "observation_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observation Id"
+          },
+          "project_id": {
+            "minimum": 1.0,
+            "title": "Project Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "project_id"
+        ],
+        "title": "CaptureAttachRequest",
+        "type": "object"
+      },
+      "CaptureItemOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "evidence_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Id"
+          },
+          "experiment_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experiment Id"
+          },
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "normalized_sha256": {
+            "title": "Normalized Sha256",
+            "type": "string"
+          },
+          "observation_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observation Id"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "provenance": {
+            "default": "unknown",
+            "title": "Provenance",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "source_sha256": {
+            "title": "Source Sha256",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "source_sha256",
+          "normalized_sha256",
+          "title",
+          "source",
+          "status",
+          "width",
+          "height",
+          "size_bytes",
+          "project_id",
+          "observation_id",
+          "experiment_id",
+          "evidence_id",
+          "created_at"
+        ],
+        "title": "CaptureItemOut",
+        "type": "object"
+      },
+      "CaptureSettingsUpdate": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "watch_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Watch Path"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "CaptureSettingsUpdate",
         "type": "object"
       },
       "CheckpointCompareRequest": {
@@ -147,6 +345,32 @@
           "name"
         ],
         "title": "CheckpointCreate",
+        "type": "object"
+      },
+      "CheckpointExtractRequest": {
+        "properties": {
+          "approved": {
+            "default": false,
+            "title": "Approved",
+            "type": "boolean"
+          },
+          "archive_file_sha256": {
+            "maxLength": 64,
+            "minLength": 64,
+            "title": "Archive File Sha256",
+            "type": "string"
+          },
+          "destination": {
+            "minLength": 1,
+            "title": "Destination",
+            "type": "string"
+          }
+        },
+        "required": [
+          "destination",
+          "archive_file_sha256"
+        ],
+        "title": "CheckpointExtractRequest",
         "type": "object"
       },
       "CheckpointOut": {
@@ -475,6 +699,8 @@
           "type": {
             "anyOf": [
               {
+                "maxLength": 60,
+                "minLength": 1,
                 "type": "string"
               },
               {
@@ -792,6 +1018,20 @@
             ],
             "title": "Preview Digest"
           },
+          "request_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 16,
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          },
           "symptom_observation_id": {
             "anyOf": [
               {
@@ -805,6 +1045,69 @@
           }
         },
         "title": "DiagnosisRequest",
+        "type": "object"
+      },
+      "DiagnosticAction": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "inspect_pin",
+              "inspect_component",
+              "inspect_power",
+              "inspect_firmware",
+              "read_serial",
+              "clarify"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "missing_fields": {
+            "items": {
+              "enum": [
+                "board",
+                "pin_assignments",
+                "component_model",
+                "power_source",
+                "firmware_folder",
+                "serial_log",
+                "clearer_photo"
+              ],
+              "type": "string"
+            },
+            "maxItems": 7,
+            "title": "Missing Fields",
+            "type": "array"
+          },
+          "project_revision": {
+            "minimum": 1.0,
+            "title": "Project Revision",
+            "type": "integer"
+          },
+          "target_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Id"
+          },
+          "version": {
+            "const": 1,
+            "default": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "project_revision"
+        ],
+        "title": "DiagnosticAction",
         "type": "object"
       },
       "DiagnosticContext": {
@@ -902,6 +1205,18 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "deleted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deleted At"
           },
           "extracted_text": {
             "anyOf": [
@@ -1135,6 +1450,16 @@
       },
       "ExperimentOut": {
         "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DiagnosticAction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "allowed_changes": {
             "items": {
               "type": "string"
@@ -1211,6 +1536,18 @@
             "title": "Instructions",
             "type": "array"
           },
+          "power_disconnected": {
+            "default": false,
+            "title": "Power Disconnected",
+            "type": "boolean"
+          },
+          "prerequisites": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Prerequisites",
+            "type": "array"
+          },
           "project_id": {
             "title": "Project Id",
             "type": "integer"
@@ -1228,6 +1565,11 @@
           },
           "requires_confirmation": {
             "title": "Requires Confirmation",
+            "type": "boolean"
+          },
+          "reversible": {
+            "default": true,
+            "title": "Reversible",
             "type": "boolean"
           },
           "risk_level": {
@@ -1319,6 +1661,13 @@
             "title": "Contradicting Evidence",
             "type": "array"
           },
+          "contradicting_evidence_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Contradicting Evidence Ids",
+            "type": "array"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -1342,6 +1691,20 @@
               "type": "string"
             },
             "title": "Supporting Evidence",
+            "type": "array"
+          },
+          "supporting_evidence_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Supporting Evidence Ids",
+            "type": "array"
+          },
+          "uncertainties": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Uncertainties",
             "type": "array"
           }
         },
@@ -1731,6 +2094,8 @@
           "board_pin": {
             "anyOf": [
               {
+                "maxLength": 30,
+                "minLength": 1,
                 "type": "string"
               },
               {
@@ -1780,6 +2145,8 @@
           "signal_name": {
             "anyOf": [
               {
+                "maxLength": 60,
+                "minLength": 1,
                 "type": "string"
               },
               {
@@ -1999,6 +2366,10 @@
             ],
             "title": "Power Source"
           },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
           "status": {
             "enum": [
               "setup",
@@ -2027,6 +2398,7 @@
           "description",
           "status",
           "workflow_state",
+          "revision",
           "board_profile_id",
           "firmware_path",
           "git_repository_path",
@@ -2296,6 +2668,40 @@
         "title": "ProviderHealthOut",
         "type": "object"
       },
+      "ProviderKeyUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "api_key": {
+            "format": "password",
+            "maxLength": 4096,
+            "minLength": 8,
+            "title": "Api Key",
+            "type": "string",
+            "writeOnly": true
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "enum": [
+                  "anthropic",
+                  "openai",
+                  "gemini"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          }
+        },
+        "required": [
+          "api_key"
+        ],
+        "title": "ProviderKeyUpdate",
+        "type": "object"
+      },
       "ReportCreateRequest": {
         "properties": {
           "format": {
@@ -2368,6 +2774,17 @@
       },
       "SerialConnectionStateOut": {
         "properties": {
+          "acquired_lines": {
+            "default": 0,
+            "title": "Acquired Lines",
+            "type": "integer"
+          },
+          "acquisition_loss": {
+            "const": "unknown",
+            "default": "unknown",
+            "title": "Acquisition Loss",
+            "type": "string"
+          },
           "active_session_id": {
             "anyOf": [
               {
@@ -2443,6 +2860,11 @@
             ],
             "title": "Last Successful Connection"
           },
+          "persistence_failed_lines": {
+            "default": 0,
+            "title": "Persistence Failed Lines",
+            "type": "integer"
+          },
           "reconnect_attempt": {
             "default": 0,
             "title": "Reconnect Attempt",
@@ -2488,6 +2910,11 @@
             ],
             "title": "State",
             "type": "string"
+          },
+          "websocket_messages_dropped": {
+            "default": 0,
+            "title": "Websocket Messages Dropped",
+            "type": "integer"
           }
         },
         "required": [
@@ -2901,11 +3328,18 @@
         "title": "VisualPeripheral",
         "type": "object"
       }
+    },
+    "securitySchemes": {
+      "LaunchBearer": {
+        "description": "Per-launch local token; never a phone/wearable credential.",
+        "scheme": "bearer",
+        "type": "http"
+      }
     }
   },
   "info": {
     "title": "LastKnownGood",
-    "version": "0.1.0-alpha.4"
+    "version": "0.1.0-alpha.5"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -2931,6 +3365,277 @@
         "summary": "List Boards",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/v1/capture-inbox/items": {
+      "get": {
+        "operationId": "list_captures_api_v1_capture_inbox_items_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CaptureItemOut"
+                  },
+                  "title": "Response List Captures Api V1 Capture Inbox Items Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Captures",
+        "tags": [
+          "capture-inbox"
+        ]
+      },
+      "post": {
+        "operationId": "import_capture_api_v1_capture_inbox_items_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_capture_api_v1_capture_inbox_items_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureItemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Capture",
+        "tags": [
+          "capture-inbox"
+        ]
+      }
+    },
+    "/api/v1/capture-inbox/items/{item_id}": {
+      "delete": {
+        "operationId": "remove_capture_api_v1_capture_inbox_items__item_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Capture",
+        "tags": [
+          "capture-inbox"
+        ]
+      }
+    },
+    "/api/v1/capture-inbox/items/{item_id}/attach": {
+      "post": {
+        "operationId": "attach_api_v1_capture_inbox_items__item_id__attach_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaptureAttachRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Attach",
+        "tags": [
+          "capture-inbox"
+        ]
+      }
+    },
+    "/api/v1/capture-inbox/items/{item_id}/content": {
+      "get": {
+        "operationId": "capture_content_api_v1_capture_inbox_items__item_id__content_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Capture Content",
+        "tags": [
+          "capture-inbox"
+        ]
+      }
+    },
+    "/api/v1/capture-inbox/retry-watch": {
+      "post": {
+        "operationId": "retry_watcher_api_v1_capture_inbox_retry_watch_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Retry Watcher",
+        "tags": [
+          "capture-inbox"
+        ]
+      }
+    },
+    "/api/v1/capture-inbox/settings": {
+      "put": {
+        "operationId": "capture_settings_api_v1_capture_inbox_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaptureSettingsUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Capture Settings Api V1 Capture Inbox Settings Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Capture Settings",
+        "tags": [
+          "capture-inbox"
+        ]
+      }
+    },
+    "/api/v1/capture-inbox/status": {
+      "get": {
+        "operationId": "capture_status_api_v1_capture_inbox_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Capture Status Api V1 Capture Inbox Status Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Capture Status",
+        "tags": [
+          "capture-inbox"
         ]
       }
     },
@@ -3061,6 +3766,8 @@
     },
     "/api/v1/checkpoints/{checkpoint_id}/restore-dry-run": {
       "post": {
+        "deprecated": true,
+        "description": "Legacy extraction operation (not a read-only preview). Prefer restore-preview and explicitly approved restore-extract.",
         "operationId": "restore_checkpoint_dry_run_api_v1_checkpoints__checkpoint_id__restore_dry_run_post",
         "parameters": [
           {
@@ -3108,6 +3815,114 @@
           }
         },
         "summary": "Restore Checkpoint Dry Run",
+        "tags": [
+          "checkpoints"
+        ]
+      }
+    },
+    "/api/v1/checkpoints/{checkpoint_id}/restore-extract": {
+      "post": {
+        "operationId": "checkpoint_restore_extract_api_v1_checkpoints__checkpoint_id__restore_extract_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "checkpoint_id",
+            "required": true,
+            "schema": {
+              "title": "Checkpoint Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckpointExtractRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Checkpoint Restore Extract Api V1 Checkpoints  Checkpoint Id  Restore Extract Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Checkpoint Restore Extract",
+        "tags": [
+          "checkpoints"
+        ]
+      }
+    },
+    "/api/v1/checkpoints/{checkpoint_id}/restore-preview": {
+      "post": {
+        "operationId": "checkpoint_restore_preview_api_v1_checkpoints__checkpoint_id__restore_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "checkpoint_id",
+            "required": true,
+            "schema": {
+              "title": "Checkpoint Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckpointRestoreDryRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Checkpoint Restore Preview Api V1 Checkpoints  Checkpoint Id  Restore Preview Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Checkpoint Restore Preview",
         "tags": [
           "checkpoints"
         ]
@@ -3232,6 +4047,23 @@
             "schema": {
               "title": "Filename",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expected_sha256",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[a-f0-9]{64}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expected Sha256"
             }
           }
         ],
@@ -3422,6 +4254,23 @@
               "title": "Filename",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "expected_sha256",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[a-f0-9]{64}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expected Sha256"
+            }
           }
         ],
         "responses": {
@@ -3480,6 +4329,46 @@
           }
         },
         "summary": "Delete Evidence",
+        "tags": [
+          "diagnosis"
+        ]
+      },
+      "get": {
+        "operationId": "evidence_metadata_api_v1_evidence__evidence_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evidence_id",
+            "required": true,
+            "schema": {
+              "title": "Evidence Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Evidence Metadata",
         "tags": [
           "diagnosis"
         ]
@@ -3787,6 +4676,7 @@
             "description": "Successful Response"
           }
         },
+        "security": [],
         "summary": "Health",
         "tags": [
           "health"
@@ -5573,7 +6463,21 @@
             "required": false,
             "schema": {
               "default": 2000,
+              "maximum": 10000,
+              "minimum": 1,
               "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after_id",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 9223372036854775807,
+              "minimum": 0,
+              "title": "After Id",
               "type": "integer"
             }
           }
@@ -5713,11 +6617,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "additionalProperties": {
-                  "type": "string"
-                },
-                "title": "Payload",
-                "type": "object"
+                "$ref": "#/components/schemas/ProviderKeyUpdate"
               }
             }
           },
@@ -5777,6 +6677,34 @@
           "settings"
         ]
       }
+    },
+    "/api/v1/settings/runtime-identity": {
+      "get": {
+        "operationId": "runtime_identity_api_v1_settings_runtime_identity_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Runtime Identity Api V1 Settings Runtime Identity Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Runtime Identity",
+        "tags": [
+          "settings"
+        ]
+      }
     }
-  }
+  },
+  "security": [
+    {
+      "LaunchBearer": []
+    }
+  ]
 }

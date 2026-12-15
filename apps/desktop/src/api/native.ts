@@ -8,7 +8,7 @@ declare global {
   }
 }
 
-export async function selectDirectory(kind: "firmware" | "git"): Promise<string | null> {
+export async function selectDirectory(kind: "firmware" | "git" | "capture"): Promise<string | null> {
   const tauri = window.__TAURI__;
   if (!tauri) return null;
   return tauri.core.invoke<string | null>("select_directory", { kind });

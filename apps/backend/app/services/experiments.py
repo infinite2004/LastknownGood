@@ -7,17 +7,22 @@ are immutable; before/after state snapshots bracket every run.
 
 from __future__ import annotations
 
+import hashlib
 import json
 from datetime import UTC, datetime
 from typing import Any
 
-from fastapi import HTTPException
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
+from app.core.errors import ApplicationError
 from app.db.models.entities import Component, Experiment, ExperimentResult, Hypothesis, Observation, PinAssignment, Project
 from app.domain.hashing import hash_firmware_tree
+from app.domain.safety import validate_test
 from app.domain.workflow import WorkflowEvent
+from app.schemas.actions import DiagnosticAction
 from app.schemas.contracts import ExperimentCompleteRequest
+from app.services.diagnosis.actions import compile_action
 from app.services.firmware.git_tracker import get_git_state
 from app.services.projects import apply_workflow_event
 from app.services.timeline import record_event
@@ -51,13 +56,13 @@ def get_active_experiment(db: Session, project_id: int) -> Experiment | None:
 def _get_experiment_or_404(db: Session, experiment_id: int) -> Experiment:
     experiment = db.get(Experiment, experiment_id)
     if experiment is None:
-        raise HTTPException(status_code=404, detail=f"Experiment {experiment_id} not found.")
+        raise ApplicationError(status_code=404, detail=f"Experiment {experiment_id} not found.")
     return experiment
 
 
 def _guard_mutable(experiment: Experiment) -> None:
     if experiment.status in ("completed", "cancelled"):
-        raise HTTPException(
+        raise ApplicationError(
             status_code=409, detail="This test is finished and immutable. Corrections should be recorded as new observations."
         )
 
@@ -66,20 +71,48 @@ def start_experiment(db: Session, experiment_id: int, *, confirm_caution: bool) 
     experiment = _get_experiment_or_404(db, experiment_id)
     _guard_mutable(experiment)
     if experiment.status != "proposed":
-        raise HTTPException(status_code=409, detail=f"Test is '{experiment.status}', not 'proposed'.")
+        raise ApplicationError(status_code=409, detail=f"Test is '{experiment.status}', not 'proposed'.")
     project = db.get(Project, experiment.project_id)
     assert project is not None
+    if experiment.project_revision != project.revision:
+        raise ApplicationError(status_code=409, detail="This proposal is obsolete. Review the project and run diagnosis again.")
+    if experiment.proposal_digest != proposal_digest(db, project):
+        raise ApplicationError(status_code=409, detail="Hardware or firmware changed. Run diagnosis again before starting this test.")
+    if not experiment.action_json:
+        raise ApplicationError(status_code=409, detail="This historical proposal has no typed authorization. Request a new diagnosis.")
+    decision = compile_action(db, project, DiagnosticAction.model_validate_json(experiment.action_json))
+    if decision.test is None:
+        raise ApplicationError(status_code=409, detail="This action needs clarification before a test can start.")
+    plan = decision.test
+    experiment.title = plan.title
+    experiment.instructions_json = json.dumps(plan.instructions)
+    experiment.allowed_changes_json = json.dumps(plan.allowed_changes)
+    experiment.expected_outcomes_json = json.dumps([item.model_dump() for item in plan.expected_outcomes])
+    experiment.risk_level = plan.risk
+    verdict = validate_test(plan.model_dump(), board_voltage=project.board_profile.voltage_level if project.board_profile else None)
+    if not verdict.allowed:
+        raise ApplicationError(status_code=422, detail="This test no longer passes safety validation: " + "; ".join(verdict.reasons))
+    experiment.requires_confirmation = verdict.requires_confirmation
     active = get_active_experiment(db, project.id)
     if active is not None:
-        raise HTTPException(
+        raise ApplicationError(
             status_code=409,
             detail=f"Another test ('{active.title}') is already active. Record its result or cancel it before starting a new one.",
         )
     if experiment.requires_confirmation and not confirm_caution:
-        raise HTTPException(
+        raise ApplicationError(
             status_code=428,
             detail="This is a caution-level test. Confirm that you have read the power-off instructions before starting.",
         )
+    claimed = db.scalar(
+        update(Experiment)
+        .where(Experiment.id == experiment.id, Experiment.status == "proposed")
+        .values(status="running")
+        .returning(Experiment.id)
+        .execution_options(synchronize_session=False)
+    )
+    if claimed is None:
+        raise ApplicationError(status_code=409, detail="This proposal was already started or invalidated. Refresh the workspace.")
     apply_workflow_event(db, project, WorkflowEvent.TEST_STARTED)
     project.status = "testing"
     experiment.before_state_json = json.dumps(_state_snapshot(db, project))
@@ -108,10 +141,20 @@ def complete_experiment(db: Session, experiment_id: int, payload: ExperimentComp
     experiment = _get_experiment_or_404(db, experiment_id)
     _guard_mutable(experiment)
     if experiment.status != "running":
-        raise HTTPException(status_code=409, detail=f"Cannot record a result: test is '{experiment.status}', not 'running'.")
+        raise ApplicationError(status_code=409, detail=f"Cannot record a result: test is '{experiment.status}', not 'running'.")
     project = db.get(Project, experiment.project_id)
     assert project is not None
 
+    from app.db.models.entities import Evidence
+
+    found = (
+        db.query(Evidence.id)
+        .filter(Evidence.deleted_at.is_(None))
+        .filter(Evidence.project_id == project.id, Evidence.id.in_(payload.evidence_ids))
+        .all()
+    )
+    if {row[0] for row in found} != set(payload.evidence_ids):
+        raise ApplicationError(status_code=422, detail="Result evidence must belong to this project.")
     apply_workflow_event(db, project, WorkflowEvent.RESULT_RECORDED)
     result = ExperimentResult(
         experiment_id=experiment.id,
@@ -190,10 +233,9 @@ def cancel_experiment(db: Session, experiment_id: int, *, reason: str | None = N
         apply_workflow_event(db, project, WorkflowEvent.TEST_CANCELLED)
         if project.status == "testing":
             project.status = "broken"
-    elif experiment.status == "proposed":
+    elif experiment.status == "proposed" and project.workflow_state == "test_proposed":
         # Only transition the workflow if this is the currently proposed test.
-        if project.workflow_state == "test_proposed":
-            apply_workflow_event(db, project, WorkflowEvent.TEST_CANCELLED)
+        apply_workflow_event(db, project, WorkflowEvent.TEST_CANCELLED)
     experiment.status = "cancelled"
     experiment.cancelled_at = datetime.now(UTC)
     db.add(experiment)
@@ -207,3 +249,10 @@ def cancel_experiment(db: Session, experiment_id: int, *, reason: str | None = N
         related_entity_id=experiment.id,
     )
     return experiment
+
+
+def proposal_digest(db: Session, project: Project) -> str:
+    snapshot = _state_snapshot(db, project)
+    snapshot.pop("captured_at")
+    snapshot.pop("status")
+    return hashlib.sha256(json.dumps(snapshot, sort_keys=True).encode()).hexdigest()

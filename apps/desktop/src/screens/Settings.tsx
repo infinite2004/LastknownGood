@@ -69,7 +69,7 @@ export function Settings() {
   const fullExport = useMutation({
     mutationFn: () => post<{ filename: string; sha256: string }>("/data-exports"),
     onSuccess: async (result) => {
-      await downloadFile(`/data-exports/${encodeURIComponent(result.filename)}/download`, result.filename);
+      await downloadFile(`/data-exports/${encodeURIComponent(result.filename)}/download?expected_sha256=${result.sha256}`, result.filename);
       pushToast("success", `Verified full-data export created. SHA-256: ${result.sha256.slice(0, 16)}…`);
     },
     onError: (e) => pushToast("error", describeError(e)),
@@ -88,9 +88,9 @@ export function Settings() {
   });
 
   const diagnostics = useMutation({
-    mutationFn: () => post<{ filename: string; manifest: { redactions_applied: number } }>("/diagnostics"),
+    mutationFn: () => post<{ filename: string; sha256: string; manifest: { redactions_applied: number } }>("/diagnostics"),
     onSuccess: async (result) => {
-      await downloadFile(`/diagnostics/${encodeURIComponent(result.filename)}/download`, result.filename);
+      await downloadFile(`/diagnostics/${encodeURIComponent(result.filename)}/download?expected_sha256=${result.sha256}`, result.filename);
       pushToast("success", `Diagnostics created with ${result.manifest.redactions_applied} secret redaction(s). Review the manifest before sharing.`);
     },
     onError: (e) => pushToast("error", describeError(e)),
@@ -114,6 +114,7 @@ export function Settings() {
 
       <section className="panel-section">
         <h3>AI diagnosis</h3>
+        <p className="callout warning">Cloud providers and photo analysis are experimental and have not completed live-account verification. Health checks test connectivity, not diagnostic accuracy. Review every outbound request; photos cannot verify voltage or electrical continuity.</p>
         <fieldset className="form-grid" disabled={!ai || setMode.isPending}>
           <legend>Diagnosis mode</legend>
           <label className="check">

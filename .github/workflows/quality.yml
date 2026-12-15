@@ -3,7 +3,7 @@ name: Quality
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, "agent/**"]
   workflow_dispatch:
 
 permissions:
@@ -11,17 +11,19 @@ permissions:
 
 jobs:
   full-quality:
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
+      - name: Require Apple-silicon runner
+        run: test "$(uname -m)" = arm64
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "24"
           cache: npm
           cache-dependency-path: apps/desktop/package-lock.json
       - uses: dtolnay/rust-toolchain@stable
@@ -32,9 +34,12 @@ jobs:
           workspaces: apps/desktop/src-tauri
       - run: python -m venv .venv
       - run: .venv/bin/pip install -e "apps/backend[dev]"
+      - run: .venv/bin/python scripts/check-workflows.py
       - run: npm ci --prefix apps/desktop
       - run: ./scripts/test.sh
       - name: OpenAPI contract drift
         run: .venv/bin/python scripts/generate-openapi.py --check
       - name: Version consistency
         run: .venv/bin/python scripts/check-versions.py
+      - name: Endpoint inventory drift
+        run: .venv/bin/python scripts/audit-endpoints.py --check

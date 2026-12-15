@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import platform
 import zipfile
@@ -17,7 +18,7 @@ from app.domain.redaction import redact_secrets
 def create_diagnostics_bundle() -> dict[str, Any]:
     settings = get_settings()
     created_at = datetime.now(UTC)
-    filename = f"LastKnownGood-diagnostics-{created_at:%Y%m%dT%H%M%SZ}.zip"
+    filename = f"LastKnownGood-diagnostics-{created_at:%Y%m%dT%H%M%S.%fZ}.zip"
     destination = settings.data_dir / "exports" / filename
     destination.parent.mkdir(parents=True, exist_ok=True)
     database = database_path(settings)
@@ -68,4 +69,4 @@ def create_diagnostics_bundle() -> dict[str, Any]:
         archive.writestr("manifest.json", json.dumps(manifest, indent=2, sort_keys=True))
         archive.writestr("diagnostics.json", json.dumps(diagnostics, indent=2, sort_keys=True))
         archive.writestr("redacted-backend-log-tail.txt", log_text)
-    return {"filename": filename, "manifest": manifest}
+    return {"filename": filename, "manifest": manifest, "sha256": hashlib.sha256(destination.read_bytes()).hexdigest()}

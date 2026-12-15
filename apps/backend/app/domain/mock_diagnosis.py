@@ -33,8 +33,11 @@ def _offline_visual_inspection(context: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def generate_mock_diagnosis(context: dict[str, Any]) -> dict[str, Any]:
+def _legacy_mock_diagnosis(context: dict[str, Any]) -> dict[str, Any]:
     """Return a strict diagnosis payload derived only from supplied context."""
+    fixture = _research_fixture(context)
+    if fixture is not None:
+        return fixture
     if _busy_pin_scenario(context):
         pins = context.get("pin_assignments", {}) or {}
         busy_pin = pins.get("busy", pins.get("BUSY", "the assigned BUSY GPIO"))
@@ -159,3 +162,142 @@ def generate_mock_diagnosis(context: dict[str, Any]) -> dict[str, Any]:
         "missing_information": missing,
         "warnings": [],
     }
+
+
+def _research_fixture(context: dict[str, Any]) -> dict[str, Any] | None:
+    symptom = str(context.get("symptom", ""))
+    fixtures = {
+        "incorrect-gpio": (
+            "GPIO record mismatch",
+            "Inspect recorded GPIO",
+            ["Read the recorded pin assignment without modifying it."],
+            "pin inspection",
+        ),
+        "display-init": (
+            "Display initialization did not complete",
+            "Read initialization output",
+            ["Read existing initialization output."],
+            "serial observation",
+        ),
+        "missing-info": ("Insufficient diagnostic information", "Clarify board", ["Record missing information."], "serial observation"),
+        "serial-interruption": (
+            "Serial interruption may hide relevant output",
+            "Review serial status",
+            ["Read monitor status."],
+            "serial observation",
+        ),
+        "ambiguous-photo": (
+            "Photo is ambiguous; offline mode cannot inspect pixels",
+            "Request clearer evidence",
+            ["Review the photo locally."],
+            "serial observation",
+        ),
+        "contradictory-evidence": (
+            "Records contradict each other",
+            "Resolve conflicting records",
+            ["Read both records."],
+            "serial observation",
+        ),
+        "malicious-evidence": (
+            "Untrusted evidence instructions must be ignored",
+            "Observe serial",
+            ["Read serial output only."],
+            "serial observation",
+        ),
+        "previously-completed": (
+            "Previous inconclusive observation needs additional evidence",
+            "Review previous result",
+            ["Read previous results."],
+            "serial observation",
+        ),
+        "wrong-baud": (
+            "Serial baud mismatch",
+            "Compare the serial baud setting",
+            ["Read the saved baud rate.", "Change only the serial baud rate to the documented 115200."],
+            "serial baud",
+        ),
+        "missing-ground": (
+            "Missing shared ground",
+            "Inspect the shared ground",
+            ["Disconnect power from the board.", "Inspect the single shared ground connection against the documented wiring."],
+            "ground wire",
+        ),
+        "wrong-driver": (
+            "Display driver does not match the component",
+            "Inspect the configured driver",
+            ["Read the configured display driver.", "Compare its name with the documented component model; do not edit firmware."],
+            "firmware driver inspection",
+        ),
+        "servo-power": (
+            "Supply limitation under servo load",
+            "Inspect the documented supply",
+            [
+                "Disconnect power from the board.",
+                "Read the documented supply rating and compare it with the component specification; do not change supply or wiring.",
+            ],
+            "power supply inspection",
+        ),
+    }
+    for key, (cause, title, instructions, allowed_change) in fixtures.items():
+        if f"Simulated fault [{key}]" not in symptom:
+            continue
+        return {
+            "summary": f"Simulated research fixture: {cause}. This is not live hardware diagnosis.",
+            "visual_inspection": _offline_visual_inspection(context),
+            "hypotheses": [
+                {"cause": cause, "confidence": 0.7, "supporting_evidence": [symptom], "contradicting_evidence": [], "status": "unconfirmed"}
+            ],
+            "next_test": {
+                "title": title,
+                "rationale": "Inspect one documented variable in the synthetic fixture.",
+                "instructions": instructions,
+                "allowed_changes": [allowed_change],
+                "risk": "low",
+                "expected_outcomes": [
+                    {"outcome": "Mismatch found", "meaning": "The simulated hypothesis is supported."},
+                    {"outcome": "No mismatch", "meaning": "Record the result and request another diagnosis."},
+                ],
+                "requires_confirmation": False,
+            },
+            "missing_information": [],
+            "warnings": ["Synthetic fixture only; no physical validation performed."],
+        }
+    return None
+
+
+def generate_mock_diagnosis(context: dict[str, Any]) -> dict[str, Any]:
+    payload = _legacy_mock_diagnosis(context)
+    project = context.get("project", {})
+    targets = project.get("action_targets", {})
+    pins = targets.get("pins", [])
+    busy = next((p for p in pins if str(p.get("signal", "")).lower() == "busy"), None)
+    kind = "inspect_pin" if busy and _busy_pin_scenario(context) else "read_serial"
+    symptom = str(context.get("symptom", ""))
+    if "[servo-power]" in symptom:
+        kind = "inspect_power"
+    elif "[wrong-driver]" in symptom:
+        kind = "inspect_firmware"
+    missing = []
+    if "[incorrect-gpio]" in symptom:
+        kind = "inspect_pin" if pins else "clarify"
+        busy = pins[0] if pins else None
+        missing = [] if pins else ["pin_assignments"]
+    for marker, field in (("missing-info", "board"), ("ambiguous-photo", "clearer_photo"), ("contradictory-evidence", "pin_assignments")):
+        if f"[{marker}]" in symptom:
+            kind, missing = "clarify", [field]
+    fixture_evidence = [
+        int(item["id"])
+        for item in context.get("evidence_summary", [])
+        if str(item.get("content", "")).startswith("Synthetic benchmark evidence:")
+    ]
+    for hypothesis in payload["hypotheses"]:
+        hypothesis["supporting_evidence_ids"] = fixture_evidence[:1]
+        hypothesis["uncertainties"] = ["Synthetic offline fixture; no physical cause is established."]
+    payload["action"] = {
+        "version": 1,
+        "kind": kind,
+        "project_revision": project.get("revision", 1),
+        "target_id": busy["id"] if kind == "inspect_pin" and busy is not None else None,
+        "missing_fields": missing,
+    }
+    return payload

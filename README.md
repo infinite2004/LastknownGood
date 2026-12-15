@@ -10,7 +10,9 @@ the result → repeat → save a known-good checkpoint.**
 
 ## Download LastKnownGood
 
-[Download the latest signed macOS alpha from GitHub Releases](https://github.com/infinite2004/LastknownGood/releases/latest).
+[Check GitHub Releases for macOS alpha downloads](https://github.com/infinite2004/LastknownGood/releases). A trusted release is not yet verified in this checkout; do not assume a signed downloadable build exists until its release assets and manifest are published and checked.
+
+For the latest development candidate, temporary CI download and the M4 Mac mini test procedure, see [installation and second-Mac acceptance](docs/installation.md). The current code is on [`agent/alpha-reliability-buildout`](https://github.com/infinite2004/LastknownGood/tree/agent/alpha-reliability-buildout); it is not yet a published installer release.
 
 **Supported**
 
@@ -28,7 +30,7 @@ LastKnownGood stores project data locally. Cloud diagnosis is off by default, sh
   symptoms, serial logs, and firmware hashes live in SQLite — the AI reads
   them, it doesn't own them.
 - **AI proposes, you dispose.** Diagnosis returns at most 5 ranked hypotheses
-  and exactly one next test. A deterministic safety validator (separate from
+  and one supported observational action or a clarification request. A deterministic safety validator (separate from
   the AI) rejects anything dangerous — mains voltage work is always blocked.
 - **One test at a time.** Starting a test snapshots the current state; a
   result must be recorded before the next test can begin. Completed tests and
@@ -55,7 +57,7 @@ docs/               architecture notes and decisions
 
 ## Quick start (development)
 
-Requirements: Python 3.12+, Node 20+, and (for the packaged app only) Rust.
+Requirements: Python 3.12+, Node 24, and (for the packaged app only) Rust.
 
 ```bash
 scripts/setup.sh   # backend venv + pip install -e "apps/backend[dev]", npm install
@@ -65,8 +67,7 @@ scripts/dev.sh     # backend on http://127.0.0.1:8724, UI on http://localhost:14
 First launch seeds four board profiles and the **Frozen E-Ink Display** demo
 project. No hardware? Open the demo project's serial monitor and connect to
 the simulated `FAKE-ESP32` port, or just hit **Run diagnosis** — the offline
-mock provider reproduces the spec walkthrough (top hypothesis "BUSY pin
-mismatch", 0.78 confidence, one low-risk verification test).
+mock provider demonstrates the workflow with a ranked BUSY-pin explanation and a backend-compiled observational test. Its scores are not calibrated probabilities and it does not inspect photo pixels.
 
 To use real AI diagnosis, choose Anthropic, OpenAI (ChatGPT), or Google Gemini
 in **Settings**, then add that provider's API key. Keys are stored separately
@@ -86,8 +87,7 @@ runs three suites:
 1. **Domain tests** — `scripts/run_domain_tests.py`, a stdlib-only runner over
    the pure `app/domain` core (safety validator, workflow state machine,
    secret redaction, checkpoint comparison, mock diagnosis, reporting,
-   firmware hashing). *These 49 tests, plus the git tracker tests, were
-   executed and pass in the environment this repo was authored in.*
+   firmware hashing). These checks overlap the backend suite and must not be counted twice.
 2. **Backend tests** — `pytest apps/backend`: API contracts, the full
    spec happy path end-to-end, unsafe-test rejection (422), one-active-test
    and result-required enforcement (409), immutability, serial via the fake
@@ -96,12 +96,12 @@ runs three suites:
    rendering, caution-confirmation gating, checkpoint gating.
 
 The current measured results and remaining external validation are recorded in
-[`docs/github-alpha-completion-audit.md`](docs/github-alpha-completion-audit.md).
+[current core feature status](docs/core-feature-status.md).
 
 ## Packaging the desktop app
 
 ```bash
-scripts/build_sidecar.sh          # PyInstaller → src-tauri/binaries/lkg-backend-<triple>
+scripts/build-sidecar.sh          # PyInstaller → src-tauri/binaries/lkg-backend-<triple>
 cd apps/desktop && npm run tauri build
 ```
 
@@ -114,8 +114,8 @@ only `127.0.0.1`.
 
 | Risk | Meaning | Behavior |
 |------|---------|----------|
-| low | e.g. inspect a wire, read a log | runs after you click Start |
-| caution | e.g. reflash firmware, swap a component | explicit confirmation required; first instruction must power the device off |
+| low | read recorded serial output or inspect the firmware/Git summary | runs after you click Start |
+| caution | power-off visual inspection of a recorded pin, component or supply | explicit confirmation required; disconnect power before observing; no rewiring, replacement or flashing is authorized |
 | blocked | mains/high voltage, fuse or interlock bypass, battery abuse | never proposed, never runnable — validator rejects the whole diagnosis |
 
 The validator also rejects tests that change more than one category at once,
@@ -130,3 +130,13 @@ evidence/serial/checkpoints/exports, logs).
 ## License
 
 MIT — see `LICENSE`.
+
+## Optional Capture Inbox
+
+The experimental, disabled-by-default [Capture Inbox](docs/capture-inbox.md) imports locally transferred JPEG/PNG photos, strips image metadata, and requires explicit project attachment. Cloud diagnosis retains its separate context approval. No wearable, direct glasses SDK, phone companion, or remote gateway is required or implemented. See the [current feature status](docs/core-feature-status.md) for current evidence and remaining production gates.
+
+Current engineering results, exact local artifact identity and production blockers: [current core status](docs/core-feature-status.md). The owner approved preparation of alpha.5 locally. No release or tag has been published.
+
+Interface development handoff for pen.dev: [design, user journeys and interaction specification](docs/PEN_DEV_INTERFACE_HANDOFF.md). Includes source-grounded interaction ratings, current versus proposed behavior, state/error handling and implementation acceptance criteria.
+
+Current technical reference: [system architecture and complete operation](docs/architecture.md), updated for alpha.5 before the Benchstate redesign.

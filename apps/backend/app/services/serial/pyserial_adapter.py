@@ -6,7 +6,6 @@ from __future__ import annotations
 import asyncio
 import errno
 import logging
-import time
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -16,6 +15,10 @@ logger = logging.getLogger(__name__)
 
 
 ERROR_DETAILS: dict[str, tuple[str, str]] = {
+    "SERIAL_SESSION_SAVE_FAILED": (
+        "The serial connection was closed because its session could not be saved.",
+        "Review disk space and storage permissions, then retry.",
+    ),
     "SERIAL_PERMISSION_DENIED": ("macOS denied access to this serial device.", "Check device permissions, then reconnect."),
     "SERIAL_PORT_BUSY": ("Another process is using this serial port.", "Close the other serial monitor, then reconnect."),
     "SERIAL_DEVICE_REMOVED": (
@@ -105,19 +108,8 @@ class PySerialAdapter:
             handle.port = port
             handle.open()
 
-            # A monitor normally resets an ESP32 when it attaches. Pulse EN
-            # while keeping GPIO0 released so the application boots normally
-            # and its startup output is captured by the newly opened port.
-            # Adapters without modem-control lines can still be monitored.
-            try:
-                handle.reset_input_buffer()
-                handle.dtr = False
-                handle.rts = True
-                time.sleep(0.1)
-                handle.rts = False
-                time.sleep(0.05)
-            except (AttributeError, NotImplementedError, OSError):
-                logger.info("Serial adapter %s does not support ESP32 reset control lines", port)
+            # Monitoring must not pulse reset or discard the input buffer.
+            # Driver-specific line behavior still requires physical validation.
             return handle
 
         try:
@@ -135,7 +127,7 @@ class PySerialAdapter:
 
         while self._serial is not None:
             try:
-                raw = await asyncio.to_thread(self._serial.readline)
+                raw = await asyncio.to_thread(self._serial.readline, 65536)
             except (serial.SerialException, OSError) as error:
                 raise classify_serial_error(error, reading=True) from error
             if raw:

@@ -75,6 +75,13 @@ class VisualProvider:
         image = diagnostic_context.image_attachments[0]
         return DiagnosisResponse.model_validate(
             {
+                "action": {
+                    "version": 1,
+                    "kind": "read_serial",
+                    "project_revision": diagnostic_context.project["revision"],
+                    "target_id": None,
+                    "missing_fields": [],
+                },
                 "summary": "The image clearly shows an ESP32-S3 development board connected to an e-ink display.",
                 "visual_inspection": {
                     "image_evidence_ids": [image.evidence_id],

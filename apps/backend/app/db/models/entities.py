@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime
-from typing import cast
+from typing import Any, cast
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -23,6 +23,7 @@ class Project(Base):
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     description: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(20), default="setup")  # setup|working|broken|testing|unknown|archived
+    revision: Mapped[int] = mapped_column(Integer, default=1, server_default="1", nullable=False)
     workflow_state: Mapped[str] = mapped_column(String(30), default="project_ready")
     board_profile_id: Mapped[int | None] = mapped_column(ForeignKey("board_profiles.id"))
     firmware_path: Mapped[str | None] = mapped_column(Text)
@@ -33,6 +34,8 @@ class Project(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    __mapper_args__: dict[str, Any] = {"version_id_col": revision, "version_id_generator": False}  # noqa: RUF012 - SQLAlchemy mapper config
 
     board_profile: Mapped[BoardProfile | None] = relationship()
     components: Mapped[list[Component]] = relationship(back_populates="project", cascade="all, delete-orphan")
@@ -104,6 +107,7 @@ class Observation(Base):
 class Evidence(Base):
     __tablename__ = "evidence"
 
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     id: Mapped[int] = mapped_column(primary_key=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
     type: Mapped[str] = mapped_column(String(40))
@@ -182,6 +186,7 @@ class Hypothesis(Base):
     rank: Mapped[int] = mapped_column(Integer)
     cause: Mapped[str] = mapped_column(Text)
     confidence: Mapped[float] = mapped_column(Float)
+    grounding_json: Mapped[str | None] = mapped_column(Text)
     supporting_evidence_json: Mapped[str | None] = mapped_column(Text)
     contradicting_evidence_json: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(20), default="unconfirmed")  # unconfirmed|testing|confirmed|rejected
@@ -192,9 +197,15 @@ class Hypothesis(Base):
 
 class Experiment(Base):
     __tablename__ = "experiments"
+    __table_args__ = (
+        Index("uq_active_experiment_per_project", "project_id", unique=True, sqlite_where=text("status IN ('running', 'result_required')")),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    action_json: Mapped[str | None] = mapped_column(Text)
+    proposal_digest: Mapped[str | None] = mapped_column(String(64))
+    project_revision: Mapped[int | None] = mapped_column(Integer)
     diagnosis_id: Mapped[int | None] = mapped_column(ForeignKey("diagnoses.id"))
     hypothesis_id: Mapped[int | None] = mapped_column(ForeignKey("hypotheses.id"))
     title: Mapped[str] = mapped_column(String(300))
@@ -263,6 +274,7 @@ class TimelineEvent(Base):
 class Report(Base):
     __tablename__ = "reports"
 
+    checksum: Mapped[str | None] = mapped_column(String(64))
     id: Mapped[int] = mapped_column(primary_key=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
     format: Mapped[str] = mapped_column(String(10))  # markdown|json
@@ -289,3 +301,33 @@ class Job(Base):
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class CaptureItem(Base):
+    __tablename__ = "capture_items"
+
+    provenance: Mapped[str] = mapped_column(String(40), default="unknown")
+    id: Mapped[int] = mapped_column(primary_key=True)
+    source_sha256: Mapped[str] = mapped_column(String(64), unique=True)
+    normalized_sha256: Mapped[str] = mapped_column(String(64), unique=True)
+    file_path: Mapped[str] = mapped_column(Text)
+    title: Mapped[str] = mapped_column(String(255))
+    source: Mapped[str] = mapped_column(String(30), default="wearable_import")
+    status: Mapped[str] = mapped_column(String(20), default="review")
+    width: Mapped[int] = mapped_column(Integer)
+    height: Mapped[int] = mapped_column(Integer)
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    project_id: Mapped[int | None] = mapped_column(ForeignKey("projects.id"))
+    observation_id: Mapped[int | None] = mapped_column(ForeignKey("observations.id"))
+    experiment_id: Mapped[int | None] = mapped_column(ForeignKey("experiments.id"))
+    evidence_id: Mapped[int | None] = mapped_column(ForeignKey("evidence.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class DiagnosisRequestReceipt(Base):
+    __tablename__ = "diagnosis_request_receipts"
+    request_key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    context_digest: Mapped[str] = mapped_column(String(64))
+    diagnosis_id: Mapped[int | None] = mapped_column(ForeignKey("diagnoses.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

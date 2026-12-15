@@ -51,7 +51,7 @@ export function NewProject() {
         power_source: values.power_source || null,
       });
       pushToast("success", `Project "${project.name}" created.`);
-      navigate(`/projects/${project.id}`);
+      await navigate(`/projects/${project.id}`);
     } catch (error) {
       pushToast("error", describeError(error));
     }
@@ -112,7 +112,7 @@ export function NewProject() {
           <button type="submit" className="primary" disabled={isSubmitting}>
             {isSubmitting ? "Creating…" : "Create project"}
           </button>
-          <button type="button" className="ghost" onClick={() => navigate(-1)}>
+          <button type="button" className="ghost" onClick={() => { void navigate(-1); }}>
             Cancel
           </button>
         </div>

@@ -1,0 +1,34 @@
+{
+  "date": "2026-12-14",
+  "timezone": "America/New_York",
+  "baseline_commit": "34520835d71fb1e430fcc5c129caac11d9fbd366",
+  "scope": "release verification tooling, regression tests, release instructions and progress documentation",
+  "backend_tests": 338,
+  "release_subset_included": 19,
+  "new_verifier_regressions_included": 17,
+  "passed_checks": [
+    "backend formatting",
+    "backend lint",
+    "changed script lint",
+    "OpenAPI drift",
+    "endpoint inventory drift",
+    "version consistency",
+    "workflow syntax",
+    "existing local asset consistency"
+  ],
+  "artifact_unchanged": {
+    "source_commit": "2f40d0898311b428d0dde913edf3b2965013b86a",
+    "sha256": "7d87bf90096ba40e415f06fb5602916ea3772379f9cca1d7c60b6662f305e5e5",
+    "distribution_verified": false
+  },
+  "baseline_hosted": {
+    "quality": 48085078697,
+    "security": 48085078734,
+    "package": 48085078753,
+    "conclusion": "success"
+  },
+  "new_hosted": "pending push; baseline successes do not assert success for this continuation",
+  "external_gates_unchanged": true,
+  "published": false,
+  "merged": false
+}

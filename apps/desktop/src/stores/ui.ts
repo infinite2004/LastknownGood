@@ -4,6 +4,8 @@ import { create } from "zustand";
 export interface Toast { id: number; kind: "info" | "success" | "warning" | "error"; message: string }
 
 interface UiState {
+  selectedEvidenceId: number | null;
+  selectEvidence: (id: number) => void;
   serialPaused: boolean;
   serialAutoScroll: boolean;
   serialFilter: string;
@@ -20,6 +22,8 @@ interface UiState {
 let nextToastId = 1;
 
 export const useUiStore = create<UiState>((set) => ({
+  selectedEvidenceId: null,
+  selectEvidence: (id) => set({ selectedEvidenceId: id, bottomTab: "evidence" }),
   serialPaused: false,
   serialAutoScroll: true,
   serialFilter: "",

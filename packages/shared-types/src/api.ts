@@ -16,7 +16,7 @@ export interface BoardProfile {
 
 export interface Project {
   id: number; name: string; description: string | null;
-  status: ProjectStatus; workflow_state: WorkflowState;
+  status: ProjectStatus; workflow_state: WorkflowState; revision?: number;
   board_profile_id: number | null; board_profile: BoardProfile | null;
   firmware_path: string | null; git_repository_path: string | null;
   active_serial_port: string | null; baud_rate: number | null;
@@ -60,6 +60,7 @@ export interface SerialConnectionState {
   last_error_code: string | null;
   last_error: string | null;
   recovery_action: string | null;
+  acquired_lines?: number; websocket_messages_dropped?: number; persistence_failed_lines?: number; acquisition_loss?: "unknown";
   reconnect_attempt: number;
   reconnect_attempts_max: number;
   available_actions: string[];
@@ -99,6 +100,7 @@ export interface DiagnosisContextPreview {
 export interface ExpectedOutcome { outcome: string; meaning: string }
 
 export interface Hypothesis {
+  supporting_evidence_ids?: number[]; contradicting_evidence_ids?: number[]; uncertainties?: string[];
   id: number; rank: number; cause: string; confidence: number;
   status: HypothesisStatus; supporting_evidence: string[]; contradicting_evidence: string[];
 }
@@ -132,6 +134,8 @@ export interface Job {
 }
 
 export interface Experiment {
+  action?: import("./generated/models").DiagnosticAction | null;
+  prerequisites?: string[]; power_disconnected?: boolean; reversible?: boolean;
   id: number; project_id: number; diagnosis_id: number | null; hypothesis_id: number | null;
   title: string; rationale: string | null; instructions: string[]; allowed_changes: string[];
   risk_level: RiskLevel; requires_confirmation: boolean;
@@ -170,6 +174,7 @@ export interface ProjectState {
 export interface Report { id: number; project_id: number; format: string; file_path: string; created_at: string }
 
 export type SerialWsMessage =
+  | { type: "serial_heartbeat"; websocket_messages_dropped: number }
   | { type: "serial_line"; session_id: number; timestamp: string; content: string }
   | ({ type: "serial_status"; connected: boolean } & SerialConnectionState)
   | { type: "serial_retention"; removed_session_ids: number[]; max_sessions: number; max_bytes: number }

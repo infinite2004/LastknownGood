@@ -18,6 +18,8 @@ import { inspectCircuitPhoto, type CaptureQuality } from "./cameraQuality";
 
 function SymptomForm({ projectId, onDone }: { projectId: number; onDone: () => void }) {
   const [content, setContent] = useState("");
+  const [expected, setExpected] = useState("");
+  const [recentChange, setRecentChange] = useState("");
   const [photoName, setPhotoName] = useState("");
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
@@ -130,7 +132,7 @@ function SymptomForm({ projectId, onDone }: { projectId: number; onDone: () => v
   const submit = async () => {
     if (!content.trim()) return;
     try {
-      await addObservation.mutateAsync({ type: "symptom", content: content.trim() });
+      await addObservation.mutateAsync({ type: "symptom", content: [expected.trim() ? `Expected: ${expected.trim()}` : "", `Observed: ${content.trim()}`, recentChange.trim() ? `Recent change: ${recentChange.trim()}` : ""].filter(Boolean).join("\n") });
       const photo = photoFile;
       if (photo) {
         const form = new FormData();
@@ -170,7 +172,9 @@ function SymptomForm({ projectId, onDone }: { projectId: number; onDone: () => v
 
   return (
     <div className="field">
-      <label htmlFor="symptom-input">What's going wrong?</label>
+      <label htmlFor="symptom-expected">What should happen? (optional)</label>
+      <textarea id="symptom-expected" value={expected} onChange={(e) => setExpected(e.target.value)} rows={2} />
+      <label htmlFor="symptom-input">What happens instead?</label>
       <textarea
         id="symptom-input"
         rows={3}
@@ -178,6 +182,8 @@ function SymptomForm({ projectId, onDone }: { projectId: number; onDone: () => v
         onChange={(e) => setContent(e.target.value)}
         placeholder="Display freezes after first refresh"
       />
+      <label htmlFor="symptom-change">What changed recently? (optional)</label>
+      <input id="symptom-change" value={recentChange} onChange={(e) => setRecentChange(e.target.value)} />
       <div className="field circuit-photo-field">
         <label htmlFor="circuit-photo">Circuit photo (optional)</label>
         <input
@@ -292,7 +298,7 @@ function CheckpointDialog({ projectId, onClose }: { projectId: number; onClose: 
       <div className="dialog">
         <h2 id="cp-title">Save known-good checkpoint</h2>
         <p className="small dim">
-          Captures firmware hashes, git state, pin map, and configuration as an immutable snapshot you can compare
+          Captures firmware hashes, Git state, pin map, and configuration as an immutable snapshot you can compare. Archive verification checks stored files; it does not verify physical functionality or automatically restore a board
           against later.
         </p>
         <div className="field">
@@ -357,6 +363,7 @@ export function ProjectStatePanel({ state }: { state: ProjectState }) {
   return (
     <section className="panel panel-state" aria-label="Project state">
       <h2>Project state</h2>
+      <Link className="button" to={`/projects/${project.id}/settings`}>Edit project and hardware</Link>
 
       <div className="panel-section">
         <div className="row-between">
@@ -397,7 +404,7 @@ export function ProjectStatePanel({ state }: { state: ProjectState }) {
       <div className="panel-section">
         <h3>Pin map</h3>
         {pins.length === 0 ? (
-          <EmptyState title="No pins recorded." hint="Add pins in project setup so diagnosis can catch wiring mismatches." />
+          <EmptyState title="No pins recorded." hint="Use Edit project and hardware to add pins so diagnosis can catch wiring mismatches." />
         ) : (
           <table className="pins">
             <thead>

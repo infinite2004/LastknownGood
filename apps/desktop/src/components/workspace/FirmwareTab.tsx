@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import type { ProjectState } from "@shared/api";
 import { EmptyState } from "../common";
 
@@ -16,6 +17,7 @@ export function FirmwareTab({ state }: { state: ProjectState }) {
 
   return (
     <div>
+      <Link to={`/projects/${state.project.id}/settings`}>Change or relink folders</Link>
       <dl className="readout">
         <dt>Folder</dt>
         <dd className="mono">{firmwarePath ?? "—"}</dd>

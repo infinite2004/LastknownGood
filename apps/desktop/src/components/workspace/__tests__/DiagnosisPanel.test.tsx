@@ -148,10 +148,11 @@ describe("DiagnosisPanel", () => {
     expect(screen.getByRole("button", { name: /Review context & diagnose/i })).toBeDisabled();
   });
 
-  it("renders ranked hypotheses with confidence and evidence", () => {
+  it("renders ranked explanations with uncertainty and evidence", () => {
     wrap(<DiagnosisPanel state={makeState({ latest_diagnosis: diagnosis })} />);
     expect(screen.getByText(/BUSY pin mismatch/i)).toBeInTheDocument();
-    expect(screen.getByText(/78% confidence/i)).toBeInTheDocument();
+    expect(screen.getByText(/not calibrated probabilities/i)).toBeInTheDocument();
+    expect(screen.queryByText(/78% confidence/i)).not.toBeInTheDocument();
     expect(screen.getByText(/GPIO 26 to GPIO 25/i)).toBeInTheDocument();
   });
 

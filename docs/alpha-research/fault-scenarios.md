@@ -8,6 +8,6 @@ All scenarios use synthetic sample data and one safe, reversible test. Reset scr
 | Wrong baud | 115200 → 9600 | Garbled simulated lines, board default | Baud mismatch | Change only serial baud to 115200 | Readable boot output | `scripts/reset-demo.sh wrong-baud` | Readable boot |
 | Missing shared ground | Ground marked disconnected | Power/component state, no response | Missing shared reference | Power off; inspect one ground connection | Missing ground identified | `scripts/reset-demo.sh missing-ground` | Shared ground present |
 | Wrong display driver | Driver metadata changed | Init error, dependency config | Driver mismatch | Compare configured driver with component model | Wrong driver identified | `scripts/reset-demo.sh wrong-driver` | Matching driver |
-| Insufficient servo power | USB-only supply | Brownout excerpt, power state | Supply limitation | Disconnect servo signal and observe reset behavior | Brownout stops | `scripts/reset-demo.sh servo-power` | External safe supply documented |
+| Insufficient servo power | USB-only supply | Brownout excerpt, power state | Supply limitation | Power off; inspect documented supply rating against component specifications | Supply limitation identified in synthetic records | `scripts/reset-demo.sh servo-power` | External safe supply documented |
 
-The existing reset script currently resets the frozen E-Ink demo. Scenario-specific fixture generation is part of the research dry run and must be verified before participant sessions.
+The reset script accepts the five scenario identifiers above. Fixtures modify only app-owned synthetic state; Offline Demo returns labelled scripted hypotheses. Automated dry runs do not constitute participant or physical-device results.

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import type { Checkpoint } from "@shared/api";
-import { downloadFile } from "../api/client";
+import { downloadFile, post } from "../api/client";
 import { useCancelJob, useCheckpoints, useCompareCheckpoints, useExportReport, useJob, useRetryJob } from "../api/hooks";
 import { EmptyState } from "../components/common";
 import { describeError, formatDiffValue, formatTime } from "../components/format";
@@ -103,6 +103,31 @@ function ScalarDiffBlock({ title, entries }: { title: string; entries: Array<[st
       ))}
     </div>
   );
+}
+
+function RestoreControls({ checkpoint }: { checkpoint: Checkpoint }) {
+  const [destination, setDestination] = useState("");
+  const [preview, setPreview] = useState<{ archive_file_sha256: string; restoration_completeness: string; files: unknown[] } | null>(null);
+  const [error, setError] = useState(""); const [message, setMessage] = useState(""); const [pending, setPending] = useState(false);
+  const inspect = async () => {
+    setError(""); setMessage(""); setPending(true); setPreview(null);
+    try { setPreview(await post(`/checkpoints/${checkpoint.id}/restore-preview`, { destination })); }
+    catch (failure) { setError(describeError(failure)); } finally { setPending(false); }
+  };
+  const extract = async () => {
+    if (!preview) return;
+    setError(""); setPending(true);
+    try {
+      await post(`/checkpoints/${checkpoint.id}/restore-extract`, { destination, approved: true, archive_file_sha256: preview.archive_file_sha256 });
+      setMessage("Verified files extracted. Select or relink this folder in project settings when ready. No board or active firmware was changed."); setPreview(null);
+    } catch (failure) { setError(describeError(failure)); } finally { setPending(false); }
+  };
+  return <details><summary>Preview and extract checkpoint</summary>
+    <label className="field">New or empty destination folder<input value={destination} onChange={(event) => { setDestination(event.target.value); setPreview(null); setMessage(""); }} /></label>
+    <button disabled={!destination.trim() || pending} onClick={() => void inspect()}>Preview without writing files</button>
+    {preview && <div className="callout info"><p>Archive integrity passed · Restoration completeness: {preview.restoration_completeness} · {preview.files.length} files. Physical functionality is unverified. Preview did not create files.</p><p className="mono">ZIP SHA-256: {preview.archive_file_sha256}</p><button disabled={pending} onClick={() => void extract()}>Approve extraction into this folder</button></div>}
+    {error && <p role="alert">{error}</p>}{message && <p role="status">{message}</p>}
+  </details>;
 }
 
 export function Checkpoints() {
@@ -220,6 +245,7 @@ export function Checkpoints() {
                     {checkpoint.verification_status === "passed" ? "verified" : checkpoint.status}
                   </span>
                 </div>
+                <RestoreControls checkpoint={checkpoint} />
                 {checkpoint.description && <p className="small dim">{checkpoint.description}</p>}
                 <p className="small mono dim">
                   {formatTime(checkpoint.created_at)}
@@ -230,7 +256,7 @@ export function Checkpoints() {
                   <div className="small">
                     <div>Manifest v{String(checkpoint.manifest.manifest_version)} · completeness {String(checkpoint.manifest.completeness)}</div>
                     <div>Included {(checkpoint.manifest.firmware_files as unknown[] | undefined)?.length ?? 0} · excluded {(checkpoint.manifest.excluded_files as unknown[] | undefined)?.length ?? 0}</div>
-                    <div className="mono">Payload checksum {String(checkpoint.manifest.archive_sha256).slice(0, 16)}… · recovery verification passed</div>
+                    <div className="mono">Payload checksum {String(checkpoint.manifest.archive_sha256).slice(0, 16)}… · archive integrity passed; physical operation unverified</div>
                   </div>
                 )}
                 <button

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import logging
+import os
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -65,6 +67,9 @@ def _restore_project_watchers(manager: FirmwareWatchManager, session_factory: se
 def bootstrap_application(settings: Settings | None = None) -> ApplicationContext:
     """Prepare every dependency before the API is considered ready."""
     resolved = settings or get_settings()
+    from app.core.native_testing import validate_native_test
+
+    validate_native_test(resolved)
     startup_status.update(StartupPhase.PREPARING_DIRECTORIES, "Preparing private application directories.")
     data_root = ensure_data_dirs(resolved)
     load_preferences(resolved)
@@ -80,6 +85,9 @@ def bootstrap_application(settings: Settings | None = None) -> ApplicationContex
     try:
         startup_status.update(StartupPhase.ACQUIRING_INSTANCE_LOCK, "Checking for another running backend.")
         instance_lock.acquire()
+        from app.services.full_recovery import recover_pending_import
+
+        recover_pending_import(resolved)
         startup_status.update(StartupPhase.CHECKING_DATABASE, "Checking database integrity and migration state.")
         database = prepare_database(resolved, report_database_status)
         session_factory = configure_engine(resolved)
@@ -112,6 +120,9 @@ def bootstrap_application(settings: Settings | None = None) -> ApplicationContex
         set_watch_manager(manager)
         serial_manager = get_serial_manager()
         restored, unavailable = _restore_project_watchers(manager, session_factory)
+        process_record = data_root / "settings" / "backend-process.json"
+        process_record.write_text(json.dumps({"pid": os.getpid(), "desktop_pid": resolved.parent_pid}), encoding="utf-8")
+        process_record.chmod(0o600)
         context = ApplicationContext(
             settings=resolved,
             data_root=data_root,

@@ -28,3 +28,24 @@ The backend binds only to IPv4 loopback and requires a random 256-bit per-launch
 ## Remediation policy
 
 P0/P1 security issues, applicable shipped-runtime high/critical advisories, authentication bypasses, unsafe archive extraction, secret leakage, and signing verification failures block release. Build-only or non-applicable findings require written justification and an owner/date; they are not silently ignored.
+
+
+## December 6, 2026 production pass
+
+Fresh baseline scans found 22 npm findings (including build dependencies), 36 Python advisories across certifi/pypdf, and two RustSec vulnerabilities (cookie 0.18.1 and url 2.5.8). These supersede older undocumented audit assumptions. Remediation upgrades the frontend to Node 24, Vite 8, Vitest 5, React Router 7, Zod 4 and compatible form dependencies; Python minimums now require patched pypdf/certifi. Final scan results and remaining Rust warnings are recorded in the completion audit.
+
+Gitleaks history findings point at synthetic redaction-test fixtures; classify only after inspecting the fixture, use exact fingerprint exceptions, and never broadly ignore production directories. Generated build/dependency directories are not release source. No real credentials were read, changed or transmitted during this pass.
+
+The release job now names the `macos-release` environment and scopes write access to that job. Required reviewers, protected tags, secret scope and environment policy remain owner configuration, not something YAML alone proves. No release was published.
+
+New controls include project revision/fingerprint freshness, model/provider/settings-bound approval, cross-project evidence/component validation, stricter ZIP ambiguity/size checks and an offline activation journal. Typed action allowlists, comprehensive prompt-injection/electrical-safety assurance, concurrent export writer coordination and native signed-artifact boundary testing remain open.
+
+## Next-release implementation review
+
+Typed action v1 remains observational only. New hypothesis provenance is explanatory: IDs must be included in approved context, images must actually be attached, and one ID cannot be simultaneously asserted as support and contradiction. Links do not establish that a claim is true. Repeated completed actions at the same project revision and hardware/firmware fingerprint yield clarification instead of another experiment; new evidence/symptoms can legitimately permit a new review.
+
+Confirmed privacy gap fixed: recursive outbound redaction now includes project/component labels, user-authored dictionary keys, previous outcomes and checkpoint fields. No pattern-based redactor guarantees removal of all possible secrets; review the preview.
+
+Packaging now stamps backend source/dependencies, checks runtime source identity, selects exact-version DMGs, stages checksummed assets without overwriting old generations and requires a clean exact tag plus Developer ID verification for trusted-release asset preparation. PyInstaller receives the real Developer ID identity to sign collected native libraries before freezing. Ad-hoc artifacts are rejected by release verification. Signing/notarization is not claimed until credentials are supplied through the protected environment and the signed native runtime/clean-Mac gates pass.
+
+Sources: [PyInstaller macOS signing](https://pyinstaller.org/en/stable/feature-notes.html#macos-binary-code-signing), [Apple distribution](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution), [Apple notarization](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution). No signing credentials were read, changed or placed in source.
