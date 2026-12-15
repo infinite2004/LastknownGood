@@ -1,98 +1,322 @@
-# LastKnownGood — architecture notes
+# LastKnownGood — current system architecture and operation
 
-Current verification and implementation gaps: [core feature status](core-feature-status.md). Persistent conversations and first-class immutable context versions from the Benchstate directive are not yet implemented; existing exact-context approval and experiment records remain authoritative.
+**Updated:** December 14, 2026
+**Repository baseline:** `929941e054e2dab4f3a4a5b17e99381835dfa80d`
+**Application version:** `0.1.0-alpha.5`
+**Database migration head:** `0008_endpoint_hardening`
+**Scope:** what the repository implements now, before the proposed Benchstate/Pencil redesign.
 
-## Big picture
+Benchstate is the exploratory product direction. Technical packages, application data, bundle identifiers and the current product remain LastKnownGood. This document does not claim that the Pencil screens, persistent engineering conversations, instruments or direct wearable integration are already implemented.
 
+## 1. What the application does
+
+LastKnownGood is a local-first desktop workbench for debugging physical computing projects. Its central loop is:
+
+**Create/open project → record configuration and symptom → collect evidence → review diagnosis context → receive explanations → perform one supported observation → record the outcome → report working behavior → save and compare checkpoints.**
+
+It combines owner-recorded hardware information, serial output, photographs/documents and read-only firmware/Git information. It does not automatically measure the circuit, identify all wiring, prove continuity, know what firmware is actually running, flash firmware or repair hardware.
+
+The application can be explored without an account, hardware or paid AI key using a deterministic Offline Demo. Offline Demo does not analyze image pixels and its explanations are simulated. Cloud adapters exist for Anthropic, OpenAI and Gemini, but real account/model behavior and usefulness still require separately authorized live testing.
+
+## 2. Overall architecture
+
+The application is a **desktop shell plus one local backend**, not a hosted web service or distributed cloud platform.
+
+```mermaid
+flowchart TB
+    User[User] --> Shell[Tauri desktop shell / Rust]
+    Shell --> UI[React TypeScript WebView]
+    Shell --> Backend[Bundled Python FastAPI sidecar]
+    UI -->|Authenticated HTTP /api/v1| Backend
+    Backend -->|Authenticated project WebSocket| UI
+    UI -->|Scoped native commands| Shell
+    Backend --> Services[Application services]
+    Services --> Domain[Workflow safety comparison and redaction rules]
+    Services --> DB[(Local SQLite database)]
+    Services --> Files[Private evidence logs snapshots and exports]
+    Services --> Serial[Serial manager and adapters]
+    Serial --> Board[USB serial device or simulated adapter]
+    Services --> Watch[Read-only firmware and Git tracking]
+    Services --> Jobs[Persistent records with in-process job workers]
+    Jobs --> AI[Mock or approved cloud provider adapter]
+    Services --> Keys[OS keychain / configured environment]
 ```
-┌────────────────────────────── Tauri shell (Rust) ─────────────────────────────┐
-│  picks free port → spawns sidecar → health-poll → injects window.__LKG_BACKEND__ │
-│                                                                                │
-│  ┌── React/TS frontend (Vite) ──┐        ┌── Python backend (FastAPI) ──────┐ │
-│  │ TanStack Query (server state)│  HTTP  │ api/routes ── REST /api/v1       │ │
-│  │ Zustand (UI-only state)      │◄──────►│ services/  ── orchestration      │ │
-│  │ RHF + Zod (forms)            │   WS   │ domain/    ── pure logic (stdlib)│ │
-│  │ shared-types (API mirror)    │◄──────►│ db/        ── SQLAlchemy+SQLite  │ │
-│  └──────────────────────────────┘        └──────────────────────────────────┘ │
-└────────────────────────────────────────────────────────────────────────────────┘
+
+| Layer | Technology | Responsibility |
+| --- | --- | --- |
+| Desktop host | Tauri / Rust | Launch and supervise backend, native file/folder pickers, startup/recovery surface, Quit and offline recovery. |
+| User interface | React / TypeScript / Vite | Screens, forms, navigation, evidence/context review, result presentation and explicit user actions. |
+| Remote-data cache | TanStack React Query | Fetch backend state, poll jobs/status and invalidate queries after mutations. |
+| Display state | Zustand | Selected instrument tab, serial display preferences, evidence selection and notifications. Not authoritative project data. |
+| Form validation | React Hook Form / Zod plus backend schemas | Immediate input feedback; backend remains final validator. |
+| Local API | Python / FastAPI / Pydantic | Authenticated HTTP/WebSocket boundary, typed requests/responses and error translation. |
+| Application services | Python services | Coordinate transactions, files, providers, jobs, snapshots and device sessions. |
+| Domain | Pure Python rules | Workflow transitions, supported actions, safety, hashing, comparison and redaction. |
+| Persistence | SQLAlchemy / SQLite / Alembic | Project records, immutable history, jobs, schema migration and constraints. |
+| File artifacts | Private local directories | Images, uploaded files, logs, archives, reports and backups. |
+
+Business rules are not trusted to the UI. Disabling a button is a convenience; the backend independently rejects invalid workflow transitions, wrong-project resources, stale approvals and unsupported observations.
+
+## 3. What happens when the app starts and closes
+
+### Startup
+
+1. The packaged Tauri executable resolves the application data directory and creates a per-launch authentication token.
+2. It selects a local backend port, starts the bundled backend and supervises readiness. The user does not separately start Python.
+3. Backend bootstrap prepares private directories and preferences, acquires the data-directory instance lock and checks any interrupted import journal.
+4. It verifies/prepares the SQLite database, applies supported migrations and prepares retained backup/integrity information.
+5. Board reference profiles are seeded. The existing simulated Frozen E-Ink sample is seeded when configured; the proposed Greenhouse Node 04 experience is not implemented.
+6. It restores firmware watchers for persisted projects, starts job workers and the optional Capture Inbox watcher, and records startup state.
+7. Tauri waits for readiness before showing the normal workspace and injects the backend address/token into WebView memory.
+
+If startup fails, the native startup/recovery interface provides retry, logs/data access and supported recovery commands rather than treating an unavailable backend as an empty project list. Missing firmware folders require relinking; the application does not invent their contents.
+
+### Shutdown
+
+Quit uses the native lifecycle rather than simply hiding the window. The backend stops watchers and jobs, closes serial sessions, drains coordinated work, releases its database/resources and instance lock, and clears launch authentication. Tauri supervises child termination; the backend also monitors its desktop owner to avoid orphaned sidecars. Exact interruption behavior is covered by isolated tests; real power-loss durability remains a separate validation gate.
+
+A single data root is owned by its running backend. Full import runs with that backend stopped. Native destructive tests use independently verified disposable roots, never ordinary user data.
+
+## 4. User interface and backend connections
+
+The current UI uses HashRouter: a route such as `/projects/7` appears after `#` in the WebView URL.
+
+| Screen | User interaction | Connection to the system |
+| --- | --- | --- |
+| Projects `/` | Open or create project | Project list/create API and persisted Project records. |
+| New project `/projects/new` | Name, optional board/power/firmware/Git information | Creates a local project, then opens its workspace. Unknown fields can remain unset. |
+| Workspace `/projects/:id` | Review state, report symptom, review diagnosis, start/complete observation | Aggregated project state, observations, diagnoses, hypotheses, experiment/result services and timeline. |
+| Instrument dock | Serial Monitor, Evidence, Firmware tabs | Serial manager/stream, evidence service and read-only firmware/Git services. |
+| Project settings `/projects/:id/settings` | Edit hardware, components, pins, folders and serial preferences | Configuration mutations create relevant revisions and invalidate obsolete proposals. |
+| Capture Inbox `/capture-inbox` | Import/review photographs and explicitly attach | Global staging/review records, then project evidence association. |
+| Checkpoints `/projects/:id/checkpoints` | Compare, export reports, preview/extract archive | Snapshot/comparison, report jobs and canonical recovery routes. |
+| Settings `/settings` | Offline/cloud mode, keychain key, backup/import and diagnostics | Preferences, secure key handling, local exports and native recovery. |
+| Help `/help` | Read workflow guidance | Static interface guidance; not authoritative safety enforcement. |
+
+The HTTP client attaches the launch token. Generated OpenAPI/TypeScript contracts define transport types, and hooks refresh project data after successful mutations. Project state and timeline are polled; serial live output uses WebSocket plus persisted-history reconciliation. Job state is polled independently.
+
+Device state, WebSocket transport state, workflow state, AI mode and background-job status are different concepts. A connected WebSocket does not mean an ESP32 is attached; a paused display does not stop acquisition; a green archive status does not establish physical functionality.
+
+The complete control-level handoff is in [PEN_DEV_INTERFACE_HANDOFF.md](PEN_DEV_INTERFACE_HANDOFF.md). Its proposed improvements are not all implemented.
+
+## 5. Data model and ownership
+
+SQLite holds structured records and references to private artifacts. It is the source of truth for persisted application state.
+
+| Record | Purpose and relationships |
+| --- | --- |
+| Project | Identity, owner-recorded configuration, workflow/status, revision, serial preferences and folder links. |
+| BoardProfile | Reference board information; selecting a profile does not physically identify the device. |
+| Component / PinAssignment | Project-owned parts and wiring records; checked/verified values reflect owner assertions. |
+| Observation | Symptoms and other recorded observations for a project. |
+| Evidence | Project attachment, type/title, checksum, extraction state, inclusion preference and content reference. |
+| CaptureItem | Inbox photograph before/after explicit attachment; normalization hashes, source/provenance and processing/association state. |
+| SerialSession / SerialEntry | Project acquisition sessions and persisted timestamped output. |
+| Diagnosis / Hypothesis | Structured explanations, provider/model/request context information, grounding and hypothesis state. |
+| Experiment / ExperimentResult | Backend-supported observation proposal, lifecycle and explicit owner-recorded result/effect. |
+| Checkpoint | Immutable recorded snapshot, archive manifest, verification/completeness and artifact reference. |
+| TimelineEvent | Append-only project activity. |
+| Report | Generated project report artifact and checksum. |
+| Job | Persisted operation status, progress, attempts, cancellation, error and result metadata. |
+| DiagnosisRequestReceipt | Durable request identity preventing duplicate cloud dispatch for a consumed request. |
+
+Services check that referenced records belong to the selected project. The database also enforces the one-active-experiment constraint. Configuration changes increment relevant revisions so outdated proposals cannot silently operate against a new setup.
+
+There are no persistent Conversation, Message or first-class ContextVersion entities yet. Existing diagnosis/history and exact-context preview are not a substitute for those requested Benchstate features.
+
+## 6. Local storage and migrations
+
+Default macOS storage is `~/Library/Application Support/LastKnownGood`. Development/test settings can select a different root. Core directories are private; permissions and scoped artifact access reduce accidental exposure. This is not a claim of application-managed encryption at rest.
+
+```text
+LastKnownGood/
+  database/last-known-good.db
+  projects/<project-id>/
+    evidence/
+    serial/
+    checkpoints/
+    exports/
+  settings/
+  logs/
+  backups/
+    app-start/
+    pre-migration/
+    pre-restore/
+    pre-import/
+  exports/
 ```
 
-Layering rule: `domain/` imports nothing outside the standard library;
-`services/` orchestrates domain + DB + adapters; `api/` is thin HTTP glue.
-The frontend holds no business rules — every gate the UI shows (checkpoint
-needs "working", caution needs confirmation, one active test) is enforced
-again server-side with 409/422/428 responses.
+Capture staging and additional operation-specific artifacts are managed by their services; the tree above describes the main layout, not an exhaustive file listing. Linked firmware/Git folders live outside this private artifact tree and are read without automatically modifying the user's source.
 
-## Key decisions
+Alembic migrations run through head 0008. Earlier migrations added evidence extraction, jobs, visual inspection, project revisions, typed actions/captures and hypothesis grounding. Migration 0008 adds evidence tombstones, report checksums, capture provenance and request receipts. Recognized older full exports migrate in staging; incompatible inputs are rejected. A schema downgrade is not the recommended rollback path—use a matching application/verified backup according to the recovery guide.
 
-**Structured state over chat.** The AI never free-writes into project state.
-`DiagnosisProvider` (a Protocol with mock, Anthropic, OpenAI and Gemini implementations)
-returns a strict JSON contract — summary, ≤5 hypotheses, a supported next observation or clarification — which is parsed by Pydantic and then passed through the
-*deterministic* safety validator in `domain/safety.py`. If validation fails,
-the whole diagnosis is rejected with 422; there is no "AI overrides safety"
-path by construction.
+## 7. Evidence and photograph pipeline
 
-**Safety as data, not vibes.** Blocked categories (mains voltage, fuse or
-interlock bypass, battery short/puncture, high current) are keyword+category
-classifiers in pure code with unit tests. Caution tests must both carry the
-flag and begin with a power-off step; the API additionally demands
-`confirm_caution=true` (HTTP 428 otherwise).
+There are three entry paths:
 
-**Workflow as a state machine.** `domain/workflow.py` defines
-NO_PROJECT → PROJECT_READY → OBSERVING → DIAGNOSING → TEST_PROPOSED →
-TEST_RUNNING → RESULT_REQUIRED → (DIAGNOSING | WORKING) → CHECKPOINT_SAVED
-with an explicit transition table. Services apply events; illegal events are
-409s. This is what makes "one test at a time, result required" a guarantee
-rather than a convention.
+- Direct Evidence upload to a project, classified as photo/log/diff/screenshot/document.
+- Symptom form, optionally including a selected or locally captured camera photo.
+- Experimental Capture Inbox for transferred photos and its optional dedicated folder watcher.
 
-**Serial behind an adapter.** `SerialAdapter` Protocol with a PySerial
-implementation and a `FAKE-ESP32` fake (scripted boot log + repeating
-`BUSY = HIGH`, Espressif VID/PID). The fake makes the entire loop — including
-WebSocket streaming and session persistence — testable and demoable with no
-hardware. The manager broadcasts lines over a WebSocket hub and persists them
-as `SerialEntry` rows.
+Services enforce file/content bounds and appropriate decoding/extraction. Capture Inbox accepts JPEG/PNG, strips metadata, normalizes orientation, hashes normalized output, detects duplicates, enforces quotas and requires review plus explicit project attachment. HEIC/HEIF needs conversion. Direct evidence and symptom-photo paths have their own accepted formats; do not assume identical rules across all entry points.
 
-**Read-only firmware tracking.** `git_tracker.py` shells out to git for
-*read* operations only (status/log/diff); `watcher.py` (watchdog) hashes
-tracked extensions (.ino .cpp .c .h .hpp .py .json .yaml .yml .toml .ini)
-and records timeline events. Nothing in the codebase writes to the user's
-firmware or repository.
+Evidence processing may run as a background job. Uploaded, processing, ready and failed are different states. Image quality checks concern readability, not electrical truth. Source labels distinguish manual import, phone transfer, desktop camera and unverified wearable claims. A client-selected label never proves authenticated wearable origin.
 
-**Immutability & append-only history.** Completed/cancelled experiments and
-checkpoints reject mutation (409 "immutable"). The timeline is insert-only.
-Checkpoints store a full snapshot (pins, components, firmware hashes, git
-state + dirty diff, serial config, evidence ids) plus a zipped copy of
-tracked firmware; `domain/comparison.py` produces categorized diffs between
-any two snapshots, and reports render "Restoration Instructions" from them.
+These permissions remain separate:
 
-**Secrets.** API keys live in the OS keychain (via `keyring`), with the
-`ANTHROPIC_API_KEY` env var as fallback. If neither mechanism exists the API
-returns 501 rather than writing a key to disk. Keys never appear in any API
-response, and a logging filter plus `domain/redaction.py` scrub key-shaped
-strings from logs and from all text sent to the AI (`redactions_applied` is
-surfaced in the diagnosis context for transparency).
+**Local import → project attachment → eligibility for diagnosis → selected preview content → approved cloud transmission.**
 
-**Ports & processes.** Dev: backend on 127.0.0.1:8724, Vite on 1420.
-Packaged: the Rust shell binds port 0 to find a free port, passes it via
-`LKG_PORT`, health-polls with a raw-TCP HTTP GET (no extra crate), and kills
-the child on `RunEvent::Exit`. CSP restricts `connect-src` to localhost.
+Toggling eligibility does not send anything. Evidence content is served through authenticated routes. Removal preserves a historical metadata/checksum tombstone while content is unavailable and excluded from future context. Old citations must report missing/removed content rather than pretend it is still inspectable. Removing an inbox copy does not remove already attached project evidence.
 
-## Current implementation and verification
+## 8. Serial and passive board context
 
-See [current feature status](core-feature-status.md) for current observed tests and artifact identity. Three cloud adapters (Anthropic/OpenAI/Gemini) share bounded context, exact provider/model/image-bound approval and structured contracts; live-account capability remains experimental.
+The serial manager uses an adapter interface with PySerial for real devices and a simulated adapter for deterministic demonstrations/tests. The owner selects a device and baud; the app does not automatically assign an ambiguous first device.
 
-Typed action v1 is the authorization boundary: models select a supported observational kind and owned parameters; the backend compiles and revalidates instructions, risk and prerequisites. Hypothesis text and supporting/contradicting evidence IDs are explanatory only. Included-context checks validate provenance; links open the existing Evidence tab. Scores are uncalibrated ranking inputs. Completed unchanged actions yield clarification, while fresh diagnostic inputs can support a new observation.
+Acquired lines are timestamped, persisted in bounded batches and project session logs, and published through bounded subscriber queues. Defaults include 100-line/0.25-second batching, a 5000-line visible/paused display bound, per-project/global subscriber limits, and retention/rotation settings. These are configurable defaults, not promises that every physical byte is captured.
 
-ORM transactions and standalone artifact writers participate in one per-root snapshot barrier. Export uses SQLite backup and staged matching artifacts. Offline import verifies, migrates old recognized schemas in staging and activates through a durable repeatable rollback journal. Capture Inbox normalizes bounded local images and explicitly attaches them through existing Evidence; no auto cloud upload or direct wearable SDK exists. Migration 0007 adds nullable hypothesis grounding history; current head 0008 adds evidence tombstones, report checksums, capture provenance and durable diagnosis request receipts.
+WebSockets validate authentication and active project before subscribing, detect disconnects and clean up listeners. The frontend distinguishes transport from physical connection, clears project buffers when switching, guards stale callbacks, uses bounded reconnect backoff and reconciles persisted history after reconnect. History queries have explicit lower/upper bounds and cursors. Queue/drop, persistence-failure and truncation indicators explain observed loss; unknown device/driver loss remains unknown.
 
-Frozen builds expose an authenticated source/dependency stamp, independently checked by supervised disposable native/smoke runners before mutation. Local ad-hoc packaging and Developer ID/notarized distribution are separate evidence classes.
+A physical adapter connection followed by a metadata failure is compensated by disconnecting so no unreported live session is left behind. Real unplug/reconnect, busy ports, changed device paths and sleep/wake still require physical testing. Opening some adapters can reset the board; serial connection does not authorize firmware upload.
 
-## Design language (frontend)
+Passive board context combines reference profiles, owner records, existing serial output and linked files. It does not discover all wiring, measure power/current/continuity or establish that source files match the running firmware. Context Probe and independent instruments are not implemented.
 
-Dark "bench instrument" theme: near-black panels (`#10161a`/`#171f25`), teal
-accent `#37b8ae`, semantic status colors (working green, broken orange,
-caution amber, blocked red), monospace readouts for anything a multimeter
-would show. The signature element is the top status strip: a physical-looking
-serial LED plus an uppercase workflow-mode readout, echoing lab equipment.
-All interactive elements have visible focus states; motion respects
-`prefers-reduced-motion`.
+## 9. Firmware and Git tracking
+
+Firmware watchers inspect configured folders and hash tracked files to detect changes. Git tracking reads branch/commit/dirty status, changed files and diff information. These observations appear in project state, timeline, context and snapshots as appropriate.
+
+No automatic code editing, compilation, flashing, commit, reset or revert is provided. Source on disk, repository state, compiled artifacts and firmware running on a board must remain distinct. Moving a folder requires relinking; project backups do not magically reconnect external paths on another Mac.
+
+## 10. Diagnosis, context approval and paid-request protection
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant UI as Desktop UI
+    participant API as Local backend
+    participant DB as SQLite
+    participant P as Provider adapter
+    U->>UI: Review context
+    UI->>API: Request preview and selected evidence
+    API-->>UI: Redacted bounded context, image list, provider/model, digest
+    U->>UI: Explicit approval or simulated local run
+    UI->>API: Queue diagnosis with digest, scope and request ID
+    API->>API: Validate ownership, freshness, scope and approval
+    API->>DB: Persist consumed request receipt
+    API->>P: Run approved request or deterministic mock
+    P-->>API: Structured candidate response
+    API->>API: Validate structure, grounding, safety and freshness
+    API->>DB: Persist accepted diagnosis and supported proposal
+    UI->>API: Poll job/project state
+    API-->>UI: Completed result or actionable failure
+```
+
+The context builder gathers bounded project/symptom/configuration/evidence/serial information, performs redaction and produces the reviewable preview. The approval digest binds the chosen content and relevant request settings, including provider/model and image references. Changes can invalidate approval; live data must not silently enter an approved request. The expanded Pencil policy for immutable serial ranges/context versions is not implemented and does not weaken existing stricter freshness checks.
+
+Synchronous diagnosis, queued diagnosis and regeneration share orchestration rather than competing AI engines. Single-flight handling and durable request receipts prevent accidental duplicate dispatch. Reusing a consumed request is rejected; a failed or interrupted cloud job may require a fresh preview/approval rather than silently paying again. Cancellation does not guarantee recall or refund of a request already received by a provider. Explicit offline fallback produces a simulation; no silent provider failover is authorized.
+
+Providers return structured output, validated by Pydantic and application rules. Supporting/contradicting references must resolve to the approved context. New hypotheses remain unconfirmed; model ranking is not a calibrated probability. Generated prose is untrusted explanatory data, never authority to execute hardware operations. A response can be rejected when malformed, ungrounded, stale or unsafe, even if the network request succeeded.
+
+Provider key storage uses the backend/OS keychain or explicitly configured environment sources. The UI accepts a typed key for saving but does not retrieve stored secret values for display. No new provider/account compatibility claim is made by this document.
+
+## 11. Controlled observation lifecycle
+
+The UI may call the activity a test or observation, but the persisted entities remain Experiment and ExperimentResult. There is one system, not separate competing workflows.
+
+1. A supported typed action identifies an observational kind and owned parameters.
+2. The backend compiles/revalidates instructions, risk, prerequisites, allowed scope and current project fingerprint/revision.
+3. The user explicitly starts; caution prerequisites require explicit confirmation.
+4. Starting records a before-state. This preserves information; it cannot undo physical wiring or restore firmware automatically.
+5. The owner performs the supported observation outside the app's control.
+6. The owner records outcome, optional notes and supports/contradicts/inconclusive effect, or explicitly cancels.
+7. Results/history are retained and the backend determines the next legal workflow event. Closing a dialog does not itself complete or cancel a running observation.
+
+The workflow includes ready, observing, diagnosing, proposed, running, result-required, working and checkpoint-saved states. Consult `domain/workflow.py` for the authoritative transition table rather than treating this description as a linear transition list. After a known-good checkpoint, a new symptom can reopen investigation.
+
+The backend rejects unsupported, stale, unsafe and repeated unchanged proposals. It can ask for clarification instead of forcing an action. A model cannot declare the physical project working; working status is owner-reported.
+
+## 12. Jobs, transactions and file coordination
+
+Long-running work uses a persisted Job table with bounded **in-process** asyncio workers, not Redis/Celery or an external queue. Implemented job kinds cover diagnosis, evidence extraction, checkpoint archive, report export and integrity checking. Default worker count is two and queue capacity is 50, both configurable.
+
+Jobs expose status, progress/stage, attempt count, cancellation request, result and stable error information. Restart recovery distinguishes safe recoverable work from cloud requests that need fresh approval. Retry is not a universal permission to repeat external effects. Existing screens expose jobs in several places; the complete Pencil Job/Recovery Center has not been built.
+
+HTTP database dependencies use function scope so a successful response is not sent before commit. Failed transactions roll back; database constraints protect concurrency-sensitive invariants. Artifact writers and ORM transactions coordinate through a per-root barrier for consistent snapshots. Newly created files are registered for rollback cleanup where required; database and filesystem are not assumed to be one automatically atomic storage engine.
+
+## 13. Checkpoints, backup and recovery
+
+| Operation | What actually happens |
+| --- | --- |
+| Save checkpoint | Records an immutable snapshot of selected project/configuration/files and archive manifest/completeness after owner-reported working state. |
+| Compare checkpoints | Categorizes recorded differences in pins, components, firmware, dependencies, evidence, power/board/serial and Git. Does not measure the physical circuit. |
+| Export report | Creates Markdown/JSON project narrative; not a restorable full application backup. |
+| Restore preview | Validates checkpoint archive and intended destination without extraction. |
+| Restore extract | With explicit approval and archive checksum, extracts into a new/empty folder; does not flash hardware or automatically change the active firmware link. |
+| Export all data | Coordinates a SQLite backup and matching private artifacts, produces manifest/checksums and excludes credentials, tokens and unrelated runtime/cache material. |
+| Import full-data export | Native offline operation: stop backend, validate archive/references, stage/migrate, create pre-import safety backup, activate via journal, restart. Replaces app data rather than merely extracting a folder. |
+| Export diagnostics | Creates a local redacted support bundle; does not automatically send it anywhere. Review before sharing. |
+
+Import activation uses a durable journal and restart recovery/rollback paths. Fault-injection tests exercise interruptions, but they do not certify every filesystem or actual power-loss scenario.
+
+Downloads use authenticated endpoints and bounded private copies. Path traversal/symlinks are rejected; available checksums and ZIP integrity are checked before streaming. The prepared copy survives concurrent source deletion and closes staging resources after completion/interruption. Older downloads without an expected source hash expose a weaker assurance class rather than pretending checksum binding exists.
+
+## 14. Security and trust boundaries
+
+- Backend binds to `127.0.0.1`; no unrestricted LAN API is provided.
+- Per-launch credentials protect HTTP, files and WebSocket access. The public health/readiness boundary is deliberately minimal.
+- Origin/host validation and WebView restrictions constrain callers. Localhost alone is not treated as authentication.
+- Launch address/token are supplied in WebView memory, not persisted as browser settings or handed to a phone.
+- Resource ownership, upload/archive bounds, content validation and safe paths are checked on the backend.
+- Evidence and provider prose remain untrusted input. They cannot override safety or consent.
+- Secrets are excluded from normal API output and exports; redaction reduces leakage but is not a guarantee that arbitrary user content contains no sensitive information.
+- Full-data replacement, checkpoint extraction, cloud transmission, evidence eligibility and local attachment are separate actions.
+- Device observations and images do not prove electrical safety. Physical work remains the owner's responsibility.
+
+The separate future phone gateway must have scoped encrypted pairing/revocation and cannot expose the launch token/full API. That gateway does not exist today.
+
+## 15. Packaging, releases and another Mac
+
+PyInstaller freezes the Python backend; Tauri packages the frontend, Rust executable and sidecar into an arm64 macOS app/DMG. Source/dependency build stamps let isolated smoke/native tests compare the running bundle with the intended source. An app version string alone is not enough to identify a binary.
+
+Quality, Security and macOS packaging workflows run on candidate pushes/PRs. Signed candidate build/verification and final manual publication are separate workflows. The publication verifier checks exact tag/source identity, clean source/backend stamps, expected payload and checksums; Apple trust additionally requires real signing/notarization/stapling/Gatekeeper evidence. No manifest flag substitutes for that evidence.
+
+Current source is on the development branch; PR #3 is the reconciliation path. There is no published GitHub Release yet. A local ad-hoc DMG and temporary hosted smoke artifacts are development candidates, not trusted public installers. See [installation.md](installation.md) for exact channels, artifact identity and expiry limits.
+
+The owner's M4 Mac mini, 24 GB RAM and reported macOS 26.6.2 match the candidate's arm64 target, but actual startup/USB/camera/recovery on that configuration remains unverified. Moving projects uses full export/import; keychain credentials are configured separately and external source paths may need relinking. No development tools are needed to run a complete packaged bundle.
+
+## 16. Verification and remaining product scope
+
+The latest local core review passed **338 backend tests**. Existing frontend evidence is **42 tests** and Rust evidence **three tests**; 49 domain checks overlap the backend count. Current-source hosted Quality/Security/packaging evidence and exact source/DMG records are linked from [core-feature-status.md](core-feature-status.md). These counts are recorded evidence, not new test runs caused by this documentation update.
+
+Synthetic packaged acceptance covers guarded startup, source/root identity, capture/evidence/context, mock diagnosis, observation/result, checkpoint/export, normal Quit, offline import/restart and separate forced-stop cleanup with ordinary-data fingerprints unchanged. It does not prove real ESP32 compatibility, live AI quality, camera permissions or a clean-Mac installation.
+
+| Requested area | Current boundary |
+| --- | --- |
+| Pencil shell, sidebar and Greenhouse sample | Missing; canvas has not been inspectable through the available connection. No visual-fidelity claim. |
+| Persistent project conversations/messages | Missing; diagnosis history exists but is not conversation storage. |
+| First-class immutable context versions and selectable serial-range policy | Missing/partial; existing exact preview/digest/revision protection remains authoritative. |
+| Complete Job/Recovery Center and designed resume UX | Partial underlying records/services; full new interface missing. |
+| Context Probe and verified instrument adapters | Future-gated; no reported value should be mislabeled as an independent measurement. |
+| Direct authenticated Ray-Ban capture, phone companion and secure gateway | Future-gated on physical SDK capture and approved architecture. Manual photo import exists. |
+| Web Evidence Vault/accounts/synchronization | Future-gated on privacy, retention and tenancy decisions; no required hosted dependency. |
+| Production distribution and human acceptance | Signing credentials, trusted final DMG, real hardware/photos/live providers, clean/cross-Mac tests and actual participants pending. |
+
+No readiness percentage replaces acceptance evidence. A large UI change should preserve the existing authoritative records/services and connect new screens to them, not replace working backend rules with mock panels.
+
+## 17. Repository map
+
+| Location | Responsibility |
+| --- | --- |
+| `apps/desktop/src/screens/`, `components/workspace/` | Current user journeys and workbench panels. |
+| `apps/desktop/src/api/`, `stores/ui.ts` | Authenticated transport, query hooks, native bridge, serial display lifecycle and local UI state. |
+| `apps/desktop/src-tauri/src/main.rs` | Process supervision, startup/recovery and seven registered native commands: retry backend, open logs/data, directory/import selection, recovery and Quit. |
+| `apps/backend/app/main.py`, `core/bootstrap.py` | API composition and unified application lifecycle. |
+| `apps/backend/app/api/routes/`, `schemas/` | HTTP/WebSocket handlers and typed boundary contracts. |
+| `apps/backend/app/services/` | Project, evidence, capture, diagnosis, serial, firmware, jobs, reports and recovery orchestration. |
+| `apps/backend/app/domain/` | Transport-independent workflow/action/safety/comparison/redaction rules. |
+| `apps/backend/app/db/`, `migrations/versions/` | ORM entities, sessions, integrity/migration preparation and schema history. |
+| `apps/backend/app/core/` | Authentication, configuration, private paths, artifact coordination, archive safety, startup and native isolation. |
+| `packages/shared-types/` | Generated OpenAPI/TypeScript contracts and shared interface types. |
+| `scripts/`, `.github/workflows/` | Development gates, contract checks, audits, build/provenance, packaging, isolated native tests and release controls. |
+| `docs/validation/` | Dated source-specific test records and owner-operated physical protocols. |
+
+For per-operation authorization, inputs, side effects, callers and test references, use [api-endpoint-audit.md](api-endpoint-audit.md) and [api-endpoint-inventory.json](api-endpoint-inventory.json). The inventory currently records 89 HTTP/WebSocket operations and seven native commands; static test references are not branch coverage.

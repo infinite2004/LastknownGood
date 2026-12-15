@@ -138,3 +138,5 @@ The experimental, disabled-by-default [Capture Inbox](docs/capture-inbox.md) imp
 Current engineering results, exact local artifact identity and production blockers: [current core status](docs/core-feature-status.md). The owner approved preparation of alpha.5 locally. No release or tag has been published.
 
 Interface development handoff for pen.dev: [design, user journeys and interaction specification](docs/PEN_DEV_INTERFACE_HANDOFF.md). Includes source-grounded interaction ratings, current versus proposed behavior, state/error handling and implementation acceptance criteria.
+
+Current technical reference: [system architecture and complete operation](docs/architecture.md), updated for alpha.5 before the Benchstate redesign.
