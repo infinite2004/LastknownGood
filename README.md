@@ -12,6 +12,8 @@ the result → repeat → save a known-good checkpoint.**
 
 [Check GitHub Releases for macOS alpha downloads](https://github.com/infinite2004/LastknownGood/releases). A trusted release is not yet verified in this checkout; do not assume a signed downloadable build exists until its release assets and manifest are published and checked.
 
+For the latest development candidate, temporary CI download and the M4 Mac mini test procedure, see [installation and second-Mac acceptance](docs/installation.md). The current code is on [`agent/alpha-reliability-buildout`](https://github.com/infinite2004/LastknownGood/tree/agent/alpha-reliability-buildout); it is not yet a published installer release.
+
 **Supported**
 
 - Apple-silicon Macs

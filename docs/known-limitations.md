@@ -6,13 +6,15 @@
 - Live Anthropic, OpenAI, and Gemini invalid-key, timeout, cancellation, rate-limit, structured-output, and secret-log checks need authorized accounts.
 - Board and peripheral names are visual-model estimates, not electrical measurements. The app reports confidence and uncertainty and rejects missing image inventories, but users must verify labels and wiring before changing hardware.
 - Five-person closed-alpha results do not exist yet.
-- Serial reconnect is bounded to 1, 2, 5, and 10 seconds and then requires manual action; sleep/wake needs physical validation.
+- Live WebSocket reconnect uses capped backoff; physical serial reconnect has its own bounded state and explicit recovery controls. Sleep/wake and physical adapter behavior still need validation.
 - Checkpoint restore extracts into a new/empty folder and never flashes firmware or changes the active project automatically.
 - Full-data import is packaged-macOS-only because it must stop and restart the backend.
 - Apple-silicon macOS only; Intel, Windows, and Linux are unsupported.
 
 
-Production-completion pass (December 6, 2026): project/hardware editors and revision/fingerprint invalidation now exist. Typed diagnostic action allowlists, fully coordinated concurrent data exports, exhaustive power-loss/crash tests and observed native accessibility remain open. Full imports reject incompatible database revisions; older exports may need an application version that can migrate them. Camera preview policy/entitlement is configured, but native permission-state validation is pending. Developer tooling now requires Node 24; downloaded official apps will remain self-contained.
+Current implementation includes backend-defined observational action allowlists, coordinated database/artifact exports, staged migration and crash/rollback injection tests. Actual power-loss durability and observed native accessibility remain pending. Older recognized full exports are migrated in staging; incompatible archives are rejected. Camera entitlement configuration is not proof of permission behavior on another Mac. Developer tooling needs Node 24; packaged users need no development toolchain.
+
+Owner's M4/24 GB/macOS 26.6.2 configuration is a proposed acceptance machine, not a verified platform result. Follow [installation and second-Mac testing](installation.md). No direct wearable connection or automatic board-context measurement is available.
 
 ## Capture Inbox update
 

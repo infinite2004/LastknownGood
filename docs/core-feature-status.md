@@ -58,3 +58,7 @@ Removed superseded status/roadmap reports from the working tree, not the current
 - `next-release-audit.md`
 
 These overlapping reports mixed historical counts, alpha.4 status and now-completed release preparation. Their live links now point here. Historical milestone notes and immutable validation JSON are retained as dated evidence, not as current readiness claims. No subjective readiness percentage replaces the feature/gate matrix above.
+
+## GitHub and Mac mini update
+
+As checked December 14, current source `ba42df2b7e726829ca30611464b88764051f9fa3` has passing hosted [Quality](https://github.com/infinite2004/LastknownGood/actions/runs/49456702403), [Security](https://github.com/infinite2004/LastknownGood/actions/runs/49456702391) and [packaged smoke](https://github.com/infinite2004/LastknownGood/actions/runs/49456702395). No open GitHub issues were returned; this does not prove absence of defects. Draft PR #3 remains unmerged and no GitHub Releases exist. The owner's M4 Mac mini / 24 GB / reported macOS 26.6.2 acceptance session and download channels are documented in [installation](installation.md). Its physical/cross-Mac results remain pending. This update fixes stale alpha.4 installer/checksum instructions and obsolete limitations; it does not rebuild or certify a new DMG.
