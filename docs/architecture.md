@@ -166,7 +166,7 @@ These permissions remain separate:
 
 **Local import → project attachment → eligibility for diagnosis → selected preview content → approved cloud transmission.**
 
-Toggling eligibility does not send anything. Evidence content is served through authenticated routes. Removal preserves a historical metadata/checksum tombstone while content is unavailable and excluded from future context. Old citations must report missing/removed content rather than pretend it is still inspectable. Removing an inbox copy does not remove already attached project evidence.
+Toggling eligibility does not send anything. Evidence content is served through authenticated routes. Removal preserves a historical metadata/checksum tombstone while content is unavailable and excluded from future context. The Workspace state produces a project-scoped, metadata-only diagnosis provenance projection using the persisted reviewed IDs and current scoped records. Current citations focus the evidence dock; removed citations focus historical identity only; missing and unreviewed IDs expose no other-project metadata or navigation. Revision drift is explicit; bound completed frozen receipt/job/context IDs are shown only after project and conversation ownership checks. Old citations report missing/removed content rather than pretend it is still inspectable. Removing an inbox copy does not remove already attached project evidence.
 
 ## 8. Serial and passive board context
 

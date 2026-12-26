@@ -1050,6 +1050,113 @@
         "title": "ConversationOut",
         "type": "object"
       },
+      "DiagnosisCitation": {
+        "properties": {
+          "availability": {
+            "enum": [
+              "current",
+              "removed",
+              "unavailable"
+            ],
+            "title": "Availability",
+            "type": "string"
+          },
+          "checksum": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checksum"
+          },
+          "checksum_matches_review": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checksum Matches Review"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "currently_included": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currently Included"
+          },
+          "deleted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deleted At"
+          },
+          "evidence_id": {
+            "title": "Evidence Id",
+            "type": "integer"
+          },
+          "reviewed": {
+            "title": "Reviewed",
+            "type": "boolean"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "evidence_id",
+          "availability",
+          "reviewed"
+        ],
+        "title": "DiagnosisCitation",
+        "type": "object"
+      },
       "DiagnosisContextPreview": {
         "properties": {
           "context": {
@@ -1555,6 +1662,91 @@
           "symptom_observation_id"
         ],
         "title": "DiagnosisOutboundCandidateRequest",
+        "type": "object"
+      },
+      "DiagnosisProvenance": {
+        "properties": {
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/DiagnosisCitation"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "context_version_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context Version Digest"
+          },
+          "context_version_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context Version Id"
+          },
+          "conversation_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation Id"
+          },
+          "current_revision": {
+            "title": "Current Revision",
+            "type": "integer"
+          },
+          "diagnosis_id": {
+            "title": "Diagnosis Id",
+            "type": "integer"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "integer"
+          },
+          "reviewed_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed Revision"
+          }
+        },
+        "required": [
+          "diagnosis_id",
+          "project_id",
+          "current_revision"
+        ],
+        "title": "DiagnosisProvenance",
         "type": "object"
       },
       "DiagnosisRequest": {
@@ -3336,6 +3528,16 @@
             },
             "title": "Components",
             "type": "array"
+          },
+          "diagnosis_provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DiagnosisProvenance"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "evidence_count": {
             "title": "Evidence Count",

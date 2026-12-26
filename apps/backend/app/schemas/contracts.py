@@ -800,6 +800,31 @@ class TimelineEventOut(ORMModel):
     created_at: datetime
 
 
+class DiagnosisCitation(BaseModel):
+    evidence_id: int
+    availability: Literal["current", "removed", "unavailable"]
+    reviewed: bool
+    title: str | None = None
+    source: str | None = None
+    created_at: datetime | None = None
+    deleted_at: datetime | None = None
+    checksum: str | None = None
+    currently_included: bool | None = None
+    checksum_matches_review: bool | None = None
+
+
+class DiagnosisProvenance(BaseModel):
+    diagnosis_id: int
+    project_id: int
+    reviewed_revision: int | None = None
+    current_revision: int
+    conversation_id: int | None = None
+    context_version_id: int | None = None
+    context_version_digest: str | None = None
+    job_id: int | None = None
+    citations: list[DiagnosisCitation] = Field(default_factory=list)
+
+
 class ProjectStateOut(BaseModel):
     project: ProjectOut
     components: list[ComponentOut]
@@ -808,6 +833,7 @@ class ProjectStateOut(BaseModel):
     latest_symptom: ObservationOut | None
     active_experiment: ExperimentOut | None
     latest_diagnosis: DiagnosisOut | None
+    diagnosis_provenance: DiagnosisProvenance | None = None
     last_checkpoint: CheckpointOut | None
     git: dict[str, Any] | None
     serial_connected: bool

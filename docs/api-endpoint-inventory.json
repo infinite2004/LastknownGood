@@ -1499,6 +1499,7 @@
       "direct_test_call_sites": [
         "apps/backend/tests/test_assistant_conversations.py",
         "apps/backend/tests/test_assistant_diagnosis_review.py",
+        "apps/backend/tests/test_assistant_frozen_submission.py",
         "apps/backend/tests/test_assistant_outbound_candidate.py",
         "apps/backend/tests/test_downloads_and_provenance.py"
       ],
@@ -1699,6 +1700,7 @@
       "deprecated": false,
       "direct_test_call_sites": [
         "apps/backend/tests/test_assistant_conversations.py",
+        "apps/backend/tests/test_assistant_frozen_submission.py",
         "apps/backend/tests/test_capture_inbox.py",
         "apps/backend/tests/test_downloads_and_provenance.py",
         "apps/backend/tests/test_evidence_extraction_and_preview.py"
@@ -4551,6 +4553,7 @@
       "frontend_callers": [
         "apps/desktop/src/api/hooks.ts",
         "apps/desktop/src/components/TopNav.tsx",
+        "apps/desktop/src/components/workspace/DiagnosisPanel.tsx",
         "apps/desktop/src/components/workspace/FrozenDiagnosisApproval.tsx"
       ],
       "handler": "app.api.routes.diagnosis.list_project_jobs",
@@ -5362,6 +5365,7 @@
       "deprecated": false,
       "direct_test_call_sites": [
         "apps/backend/tests/test_api_projects.py",
+        "apps/backend/tests/test_assistant_frozen_submission.py",
         "apps/backend/tests/test_e2e_happy_path.py",
         "apps/backend/tests/test_typed_actions.py"
       ],

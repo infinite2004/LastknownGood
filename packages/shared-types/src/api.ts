@@ -265,6 +265,7 @@ export interface ProjectState {
   project: Project; components: Component[]; pins: PinAssignment[];
   evidence_count: number; latest_symptom: Observation | null;
   active_experiment: Experiment | null; latest_diagnosis: Diagnosis | null;
+  diagnosis_provenance?: import("./generated/models").DiagnosisProvenance | null;
   last_checkpoint: Checkpoint | null; git: GitState | null;
   serial_connected: boolean; allowed_workflow_events: string[];
 }

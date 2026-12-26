@@ -67,6 +67,8 @@ function publicReferenceLabels(result: Record<string, unknown> | null): string[]
   };
   addReference("diagnosis_id", "Diagnosis");
   addReference("proposed_experiment_id", "Proposed experiment");
+  addReference("conversation_id", "Conversation");
+  addReference("context_version_id", "Context version");
   addReference("evidence_id", "Evidence");
   addReference("checkpoint_id", "Checkpoint");
   const reportIds = result["report_ids"];
@@ -180,6 +182,10 @@ function JobCard({
         </p>
       )}
 
+      {job.status === "completed" && job.kind === "diagnosis" && job.result &&
+        isPublicId(job.result.conversation_id) && isPublicId(job.result.context_version_id) && (
+          <p className="small"><Link to={`/projects/${projectId}/assistant`}>Open project assistant</Link> to locate frozen conversation #{job.result.conversation_id}, context version #{job.result.context_version_id}.</p>
+        )}
       {job.cancel_requested && job.status !== "cancelled" && (
         <p className="small dim job-note">
           Cancellation requested. The status remains {statusLabel(job.status).toLowerCase()} until the backend confirms the

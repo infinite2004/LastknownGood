@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom";
+import type { DiagnosisProvenance } from "@shared/generated/models";
 import { useDialogFocus } from "../useDialogFocus";
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -5,12 +7,37 @@ import type { DiagnosisContextPreview, Experiment, Hypothesis, ProjectState } fr
 import { useCancelJob, useDiagnosisPreview, useJob, useRequestDiagnosis, useRetryJob } from "../../api/hooks";
 import { request } from "../../api/client";
 import { EmptyState, RiskBadge } from "../common";
-import { describeError } from "../format";
+import { describeError, formatTime } from "../format";
 import { useUiStore } from "../../stores/ui";
 import { CompleteTestDialog, StartTestDialog } from "./TestDialogs";
 
-export function HypothesisCard({ hypothesis }: { hypothesis: Hypothesis }) {
+function CitationLink({ id, label, provenance }: { id: number; label: string; provenance?: DiagnosisProvenance | null }) {
+  const projectScope = useUiStore((s) => s.projectScope);
   const selectEvidence = useUiStore((s) => s.selectEvidence);
+  const item = provenance?.citations?.find((citation) => citation.evidence_id === id);
+  const canOpen = provenance?.project_id === projectScope && item?.reviewed &&
+    item.availability !== "unavailable" && item.checksum_matches_review !== false;
+  const name = `${label} #${id}`;
+  return (
+    <div className="small evidence-line">
+      {canOpen ? <button type="button" onClick={() => {
+        if (useUiStore.getState().projectScope === provenance?.project_id) selectEvidence(id);
+      }}>{name}</button> : <span>{name}</span>}
+      {" · "}{!item?.reviewed ? "Not verified in reviewed context" :
+        item.availability === "removed" ? "Removed · historical record only" :
+        item.availability === "unavailable" ? "Unavailable in this project" :
+        item.checksum_matches_review === false ? "Changed since review · unavailable for citation navigation" : "Local evidence record"}
+      {item?.availability === "current" && item.currently_included === false && " · now excluded from new diagnoses"}
+    </div>
+  );
+}
+
+function reviewedProvenance(state: ProjectState): DiagnosisProvenance | null {
+  const provenance = state.diagnosis_provenance;
+  return provenance?.project_id === state.project.id && provenance.diagnosis_id === state.latest_diagnosis?.id ? provenance : null;
+}
+
+export function HypothesisCard({ hypothesis, provenance }: { hypothesis: Hypothesis; provenance?: DiagnosisProvenance | null }) {
   return (
     <article className="hypothesis" aria-label={`Hypothesis ${hypothesis.rank}`}>
       <header>
@@ -21,8 +48,8 @@ export function HypothesisCard({ hypothesis }: { hypothesis: Hypothesis }) {
         </span>
       </header>
       <p className="small dim">Ranked explanation · model scores are not calibrated probabilities.</p>
-      {(hypothesis.supporting_evidence_ids ?? []).map((id) => <button key={`support-${id}`} onClick={() => selectEvidence(id)}>Supporting evidence #{id}</button>)}
-      {(hypothesis.contradicting_evidence_ids ?? []).map((id) => <button key={`contra-${id}`} onClick={() => selectEvidence(id)}>Contradicting evidence #{id}</button>)}
+      {(hypothesis.supporting_evidence_ids ?? []).map((id) => <CitationLink key={`support-${id}`} id={id} label="Supporting evidence" provenance={provenance} />)}
+      {(hypothesis.contradicting_evidence_ids ?? []).map((id) => <CitationLink key={`contra-${id}`} id={id} label="Contradicting evidence" provenance={provenance} />)}
       {(hypothesis.uncertainties ?? []).map((line, i) => <p key={`unknown-${i}`} className="small">Unknown: {line}</p>)}
       {hypothesis.supporting_evidence.map((line, i) => (
         <p key={`s${i}`} className="evidence-line">
@@ -291,6 +318,7 @@ function ContextPreviewDialog({
 export function DiagnosisPanel({ state }: { state: ProjectState }) {
   const projectId = state.project.id;
   const diagnosis = state.latest_diagnosis;
+  const provenance = reviewedProvenance(state);
   const experiment = state.active_experiment;
   const previewRequest = useDiagnosisPreview(projectId);
   const [preview, setPreview] = useState<DiagnosisContextPreview | null>(null);
@@ -352,6 +380,28 @@ export function DiagnosisPanel({ state }: { state: ProjectState }) {
             <p className="kv-inline">
               {diagnosis.model_provider} · {diagnosis.model_name} · prompt {diagnosis.prompt_version}
             </p>
+            <p className="small dim">Diagnosis #{diagnosis.id} · {formatTime(diagnosis.created_at)}</p>
+            {provenance && (
+              <div className="section-gap" aria-label="Diagnosis provenance">
+                {provenance.reviewed_revision != null && <p className="small">
+                  Reviewed project revision {provenance.reviewed_revision} · current revision {provenance.current_revision}
+                  {provenance.reviewed_revision !== provenance.current_revision && <strong> · Historical context; project has changed</strong>}
+                </p>}
+                {provenance.context_version_id != null && provenance.conversation_id != null && (
+                  <p className="small">Frozen conversation #{provenance.conversation_id} · context version #{provenance.context_version_id}
+                    {" · "}<Link to={`/projects/${projectId}/assistant`}>Open Engineering Context Assistant</Link>
+                    {provenance.context_version_digest && <span className="mono"> · SHA-256 {provenance.context_version_digest.slice(0, 12)}…</span>}
+                    {provenance.job_id != null && <> · <Link to={`/projects/${projectId}/jobs`}>Job #{provenance.job_id} in Jobs &amp; Recovery</Link></>}
+                  </p>
+                )}
+                {provenance.citations?.some((item) => item.reviewed) && (
+                  <details><summary>Evidence included in this diagnosis review</summary>
+                    {provenance.citations?.filter((item) => item.reviewed).map((item) =>
+                      <CitationLink key={item.evidence_id} id={item.evidence_id} label="Reviewed evidence" provenance={provenance} />)}
+                  </details>
+                )}
+              </div>
+            )}
             {diagnosis.model_provider === "mock" && (
               <div className="callout info"><strong>Simulated offline diagnosis.</strong> No context was sent to a cloud model.</div>
             )}
@@ -375,6 +425,8 @@ export function DiagnosisPanel({ state }: { state: ProjectState }) {
               ) : (
                 <div className="callout warning"><strong>No development board was reliably recognized.</strong></div>
               )}
+              {diagnosis.visual_inspection.image_evidence_ids.map((id) =>
+                <CitationLink key={id} id={id} label="Image reference" provenance={provenance} />)}
               {diagnosis.visual_inspection.peripherals.length > 0 && (
                 <div>
                   <strong className="small">Visible peripherals</strong>
@@ -413,7 +465,7 @@ export function DiagnosisPanel({ state }: { state: ProjectState }) {
           <div className="panel-section">
             <h3>Hypotheses</h3>
             {diagnosis.hypotheses.map((h) => (
-              <HypothesisCard key={h.id} hypothesis={h} />
+              <HypothesisCard key={h.id} hypothesis={h} provenance={provenance} />
             ))}
           </div>
 

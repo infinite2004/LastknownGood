@@ -182,6 +182,19 @@ export interface ConversationOut {
   created_at: string;
 }
 
+export interface DiagnosisCitation {
+  evidence_id: number;
+  availability: "current" | "removed" | "unavailable";
+  reviewed: boolean;
+  title?: string | null;
+  source?: string | null;
+  created_at?: string | null;
+  deleted_at?: string | null;
+  checksum?: string | null;
+  currently_included?: boolean | null;
+  checksum_matches_review?: boolean | null;
+}
+
 export interface DiagnosisContextPreview {
   mode: "offline_demo" | "anthropic_cloud" | "openai_cloud" | "gemini_cloud";
   provider: string;
@@ -274,6 +287,18 @@ export interface DiagnosisOutboundCandidatePreview {
 export interface DiagnosisOutboundCandidateRequest {
   symptom_observation_id: number;
   include_serial?: boolean;
+}
+
+export interface DiagnosisProvenance {
+  diagnosis_id: number;
+  project_id: number;
+  reviewed_revision?: number | null;
+  current_revision: number;
+  conversation_id?: number | null;
+  context_version_id?: number | null;
+  context_version_digest?: string | null;
+  job_id?: number | null;
+  citations?: Array<DiagnosisCitation>;
 }
 
 export interface DiagnosisRequest {
@@ -557,6 +582,7 @@ export interface ProjectStateOut {
   latest_symptom: ObservationOut | null;
   active_experiment: ExperimentOut | null;
   latest_diagnosis: DiagnosisOut | null;
+  diagnosis_provenance?: DiagnosisProvenance | null;
   last_checkpoint: CheckpointOut | null;
   git: Record<string, unknown> | null;
   serial_connected: boolean;

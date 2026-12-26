@@ -30,7 +30,7 @@ export function BottomDock({ state }: { state: ProjectState }) {
       </div>
       <div className="dock-body" role="tabpanel">
         {tab === "serial" && <SerialMonitor state={state} />}
-        {tab === "evidence" && <EvidenceTab projectId={state.project.id} />}
+        {tab === "evidence" && <EvidenceTab projectId={state.project.id} provenance={state.diagnosis_provenance?.diagnosis_id === state.latest_diagnosis?.id ? state.diagnosis_provenance : null} />}
         {tab === "firmware" && <FirmwareTab state={state} />}
       </div>
     </section>

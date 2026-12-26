@@ -30,6 +30,7 @@ from app.schemas.contracts import (
 from app.services import checkpoints as checkpoint_service
 from app.services import experiments as experiment_service
 from app.services import projects as project_service
+from app.services.diagnosis.provenance import build_diagnosis_provenance
 from app.services.diagnosis.service import serialize_diagnosis, serialize_experiment
 from app.services.firmware.git_tracker import get_git_state
 from app.services.firmware.watcher import get_watch_manager
@@ -120,6 +121,9 @@ def project_state(project_id: int, db: Session = Depends(get_db, scope="function
         else None
     )
 
+    diagnosis = (
+        serialize_diagnosis(latest_diagnosis, proposed_experiment_id=proposed_experiment_id) if latest_diagnosis is not None else None
+    )
     return ProjectStateOut(
         project=ProjectOut.model_validate(project),
         components=[ComponentOut.model_validate(c) for c in components],
@@ -127,8 +131,11 @@ def project_state(project_id: int, db: Session = Depends(get_db, scope="function
         evidence_count=db.query(Evidence).filter(Evidence.deleted_at.is_(None)).filter(Evidence.project_id == project_id).count(),
         latest_symptom=ObservationOut.model_validate(latest_symptom) if latest_symptom else None,
         active_experiment=serialize_experiment(current_experiment) if current_experiment is not None else None,
-        latest_diagnosis=(
-            serialize_diagnosis(latest_diagnosis, proposed_experiment_id=proposed_experiment_id) if latest_diagnosis is not None else None
+        latest_diagnosis=diagnosis,
+        diagnosis_provenance=(
+            build_diagnosis_provenance(db, project, latest_diagnosis, diagnosis)
+            if latest_diagnosis is not None and diagnosis is not None
+            else None
         ),
         last_checkpoint=checkpoint_service.serialize_checkpoint(last_checkpoint) if last_checkpoint else None,
         git=get_git_state(project.git_repository_path or project.firmware_path),

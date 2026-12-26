@@ -1,3 +1,4 @@
+import type { DiagnosisProvenance } from "@shared/generated/models";
 import { Link } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 import { useCancelJob, useEvidence, useProjectJobs, useRetryJob, useToggleEvidenceAi, useUploadEvidence } from "../../api/hooks";
@@ -38,15 +39,20 @@ function EvidenceThumbnail({ item }: { item: Evidence }) {
   return source ? <img className="evidence-thumbnail" src={source} alt={`Local preview of ${item.title}`} /> : null;
 }
 
-export function EvidenceTab({ projectId }: { projectId: number }) {
-  const { data: evidence } = useEvidence(projectId);
+export function EvidenceTab({ projectId, provenance }: { projectId: number; provenance?: DiagnosisProvenance | null }) {
+  const { data: records } = useEvidence(projectId);
+  const scoped = provenance?.project_id === projectId ? provenance : null;
+  const removedIds = new Set(scoped?.citations?.filter((item) => item.availability === "removed").map((item) => item.evidence_id));
+  const evidence = records?.filter((item) => item.project_id === projectId && !item.deleted_at && !removedIds.has(item.id));
   const selectedId = useUiStore((s) => s.selectedEvidenceId);
+  const selectedCitation = scoped?.citations?.find((item) => item.evidence_id === selectedId && item.reviewed);
+  const selectedTombstone = selectedCitation?.availability === "removed" ? selectedCitation : null;
   useEffect(() => {
     if (selectedId === null) return;
     const card = document.getElementById(`evidence-${selectedId}`);
     card?.focus();
     card?.scrollIntoView?.({ block: "nearest" });
-  }, [selectedId, evidence]);
+  }, [selectedId, records, selectedTombstone?.deleted_at]);
   const upload = useUploadEvidence(projectId);
   const { data: jobs } = useProjectJobs(projectId);
   const cancelJob = useCancelJob();
@@ -82,7 +88,15 @@ export function EvidenceTab({ projectId }: { projectId: number }) {
   return (
     <div>
       <p className="small"><Link to="/capture-inbox">Review transferred photos in Capture Inbox</Link> and attach them to this project.</p>
-      {selectedId !== null && evidence && !evidence.some((item) => item.id === selectedId) && <p role="status">Referenced evidence #{selectedId} is no longer available in this project.</p>}
+      {selectedTombstone ? (
+        <article id={`evidence-${selectedTombstone.evidence_id}`} tabIndex={-1} className="callout warning" aria-label={`Removed evidence ${selectedTombstone.evidence_id}`}>
+          <strong>Removed evidence #{selectedTombstone.evidence_id}: {selectedTombstone.title}</strong>
+          <p className="small">Historical identity retained. File contents are not available and cannot be shared.</p>
+          {selectedTombstone.source && <p className="small">Source: {selectedTombstone.source} · removed {formatTime(selectedTombstone.deleted_at ?? "")}</p>}
+          {selectedTombstone.checksum && <p className="small mono">SHA-256 {selectedTombstone.checksum}</p>}
+        </article>
+      ) : selectedId !== null && evidence && !evidence.some((item) => item.id === selectedId) &&
+        <p id={`evidence-${selectedId}`} tabIndex={-1} role="status">Referenced evidence #{selectedId} is no longer available in this project.</p>}
       <div className="serial-toolbar">
         <input ref={fileRef} type="file" aria-label="Evidence file" />
         <select aria-label="Evidence type" value={type} onChange={(e) => setType(e.target.value)}>
@@ -136,6 +150,8 @@ export function EvidenceTab({ projectId }: { projectId: number }) {
                 <span className="kv-inline">{item.type}</span>
               </div>
               <p className="small dim mono">{formatTime(item.created_at)}</p>
+              <p className="small dim">Source: {item.source} · evidence #{item.id}</p>
+              {item.checksum && <p className="small dim mono">SHA-256 {item.checksum.slice(0, 12)}…</p>}
               <p className="small dim">
                 {item.mime_type ?? "No file"} · {item.extraction_status.replaceAll("_", " ")}
                 {item.extraction_metadata.truncated === true ? " · truncated to safe limits" : ""}

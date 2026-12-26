@@ -8,7 +8,7 @@ import threading
 from typing import Any
 
 from app.core.config import get_settings
-from app.db.models.entities import DiagnosisRequestReceipt, Job
+from app.db.models.entities import Diagnosis, DiagnosisRequestReceipt, Job
 from app.db.session import get_session_factory
 from app.domain.mock_diagnosis import generate_mock_diagnosis
 from app.schemas.contracts import CandidateDiagnosticContext, DiagnosisResponse, DiagnosticContext
@@ -113,6 +113,56 @@ def test_frozen_job_requires_exact_explicit_consent_and_persists_receipt_and_res
         assert provider.calls == 1
     finally:
         diagnosis_service.set_provider_for_tests(None)
+
+
+def test_workspace_provenance_keeps_tombstone_and_scopes_unreviewed_citations(client: Any, project: Any) -> None:
+    pid = project["id"]
+    path, body, fixture = _setup(client, project)
+    accepted = client.post(path, json=body)
+    assert accepted.status_code == 202, accepted.text
+    job = _wait(client, accepted.json()["id"], {"completed", "failed"})
+    assert job["status"] == "completed", job
+    image_id = fixture["image"]["id"]
+    other = _create_project(client, "Synthetic other project")
+    foreign = _image_evidence(client, other["id"], "Foreign private fixture")
+    unreviewed = _image_evidence(client, pid, "Excluded from frozen review", index=1)
+    # Seed anomalous historical citation IDs to guard the read boundary, not an actual provider output.
+    with get_session_factory()() as db:
+        row = db.get(Diagnosis, job["result"]["diagnosis_id"])
+        assert row is not None and row.hypotheses
+        row.hypotheses[0].grounding_json = json.dumps(
+            {
+                "supporting_evidence_ids": [image_id, foreign["id"], 999999],
+                "contradicting_evidence_ids": [unreviewed["id"]],
+                "uncertainties": [],
+            }
+        )
+        db.commit()
+    state = client.get(f"/api/v1/projects/{pid}/state").json()
+    provenance = state["diagnosis_provenance"]
+    assert provenance["diagnosis_id"] == job["result"]["diagnosis_id"]
+    assert provenance["job_id"] == job["id"]
+    assert provenance["conversation_id"] == fixture["conversation"]["id"]
+    assert provenance["context_version_id"] == fixture["version"]["id"]
+    assert provenance["context_version_digest"] == fixture["version"]["digest"]
+    assert provenance["reviewed_revision"] < provenance["current_revision"]
+    refs = {item["evidence_id"]: item for item in provenance["citations"]}
+    assert refs[image_id]["reviewed"] and refs[image_id]["availability"] == "current"
+    assert refs[image_id]["checksum_matches_review"] is True
+    for item_id in [foreign["id"], unreviewed["id"], 999999]:
+        assert refs[item_id]["availability"] == "unavailable"
+        assert not refs[item_id]["reviewed"] and refs[item_id]["title"] is None
+    assert "Foreign private fixture" not in json.dumps(provenance)
+    assert "file_path" not in json.dumps(provenance)
+    assert "extracted_text" not in json.dumps(provenance)
+    assert client.delete(f"/api/v1/evidence/{image_id}").status_code == 204
+    after = client.get(f"/api/v1/projects/{pid}/state").json()["diagnosis_provenance"]
+    tombstone = next(item for item in after["citations"] if item["evidence_id"] == image_id)
+    assert tombstone["availability"] == "removed" and tombstone["deleted_at"]
+    assert tombstone["checksum"] == refs[image_id]["checksum"]
+    assert not tombstone["currently_included"]
+    assert client.get(f"/api/v1/evidence/{image_id}/content").status_code == 410
+    assert client.get(f"/api/v1/projects/{other['id']}/state").json()["diagnosis_provenance"] is None
 
 
 def test_frozen_job_rechecks_evidence_after_queue_before_provider_dispatch(client: Any, project: Any, monkeypatch: Any) -> None:
