@@ -18,6 +18,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -147,6 +148,20 @@ def run_case(
         )
         with urllib.request.urlopen(request, timeout=10) as response:
             return json.load(response) if response.status != 204 else None
+
+    def expect_http_error(
+        path: str,
+        payload: dict[str, Any] | None,
+        status: int,
+        method: str | None = None,
+    ) -> None:
+        try:
+            api(path, payload, method)
+        except urllib.error.HTTPError as error:
+            if error.code != status:
+                raise
+        else:
+            raise AssertionError(f"Expected HTTP {status} for {path}")
 
     def verify_identity() -> None:
         nonlocal port
@@ -278,6 +293,145 @@ def run_case(
         assert checkpoint["verification_status"] == "passed"
         result["workflow_passed"] = True
         assert diagnosis["visual_inspection"]["quality"] == "not_analyzed"
+        # Exercise the new guided board records and frozen approval contract
+        # against the actual packaged backend, not a source-only substitute.
+        bench = api("/projects", {"name": "Synthetic guided native bench"})
+        bench_id = bench["id"]
+        bench_path = f"/projects/{bench_id}"
+        revision = bench["revision"]
+        api(
+            bench_path,
+            {
+                "expected_revision": revision,
+                "board_profile_id": board["id"],
+                "power_source": "Synthetic USB",
+            },
+            "PATCH",
+        )
+        expect_http_error(
+            bench_path,
+            {"expected_revision": revision, "power_source": "Stale write"},
+            409,
+            "PATCH",
+        )
+        revision = api(f"{bench_path}/state")["project"]["revision"]
+        component = api(
+            f"{bench_path}/components",
+            {"type": "Display", "expected_revision": revision},
+        )
+        expect_http_error(
+            f"{bench_path}/pins",
+            {
+                "signal_name": "SDA",
+                "board_pin": "GPIO17",
+                "expected_revision": revision,
+            },
+            409,
+        )
+        revision = api(f"{bench_path}/state")["project"]["revision"]
+        pin = api(
+            f"{bench_path}/pins",
+            {
+                "signal_name": "SDA",
+                "board_pin": "GPIO17",
+                "component_id": component["id"],
+                "expected_revision": revision,
+            },
+        )
+        assert pin["verified"] is False and pin["voltage"] is None
+        result["guided_board_revision_guard_passed"] = True
+        symptom = api(
+            f"{bench_path}/observations",
+            {"type": "symptom", "content": "Synthetic display freezes"},
+        )
+        conversation = api(
+            f"{bench_path}/conversations", {"title": "Synthetic frozen review"}
+        )
+        conversation_path = f"{bench_path}/conversations/{conversation['id']}"
+        message = api(
+            f"{conversation_path}/messages",
+            {"kind": "note", "content": "Synthetic password=not-real note."},
+        )
+        image_bytes = io.BytesIO()
+        Image.new("RGB", (16, 16), "grey").save(image_bytes, format="PNG")
+        boundary = "lkg-" + secrets.token_hex(16)
+        multipart = (
+            (
+                f'--{boundary}\r\nContent-Disposition: form-data; name="type"\r\n\r\nwiring_photo\r\n'
+                f'--{boundary}\r\nContent-Disposition: form-data; name="title"\r\n\r\nSynthetic frozen bench image\r\n'
+                f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="synthetic-frozen.png"\r\nContent-Type: image/png\r\n\r\n'
+            ).encode()
+            + image_bytes.getvalue()
+            + f"\r\n--{boundary}--\r\n".encode()
+        )
+        evidence_request = urllib.request.Request(
+            f"http://127.0.0.1:{port}/api/v1{bench_path}/evidence",
+            data=multipart,
+            headers={
+                "Authorization": f"Bearer {token}",
+                "Content-Type": f"multipart/form-data; boundary={boundary}",
+            },
+        )
+        with urllib.request.urlopen(evidence_request, timeout=10) as response:
+            evidence = json.load(response)
+        api(f"/evidence/{evidence['id']}", {"include_in_ai_context": True}, "PATCH")
+        version = api(
+            f"{conversation_path}/context-versions",
+            {"message_ids": [message["id"]], "evidence_ids": [evidence["id"]]},
+        )
+        version_path = f"{conversation_path}/context-versions/{version['id']}"
+        preview_body = {
+            "symptom_observation_id": symptom["id"],
+            "include_serial": False,
+        }
+        candidate = api(f"{version_path}/diagnosis-outbound-preview", preview_body)
+        assert "not-real" not in json.dumps(candidate["context"])
+        assert candidate["image_manifest"][0]["evidence_id"] == evidence["id"]
+        submission = {
+            **preview_body,
+            "request_id": f"native-{secrets.token_hex(16)}",
+            "approved": True,
+            "candidate_approval_digest": candidate["candidate_approval_digest"],
+        }
+        jobs_path = f"{version_path}/diagnosis-jobs"
+        expect_http_error(jobs_path, {**submission, "approved": False}, 409)
+        expect_http_error(
+            jobs_path, {**submission, "candidate_approval_digest": "0" * 64}, 409
+        )
+        job = api(jobs_path, submission)
+        job_id = job["id"]
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            job = api(f"/jobs/{job_id}")
+            if job["status"] in {"completed", "failed", "cancelled"}:
+                break
+            time.sleep(0.2)
+        assert (
+            job["status"] == "completed" and job["attempts"] == job["max_attempts"] == 1
+        )
+        expect_http_error(jobs_path, submission, 409)
+        expect_http_error(f"/jobs/{job_id}/retry", None, 409, "POST")
+        provenance = api(f"{bench_path}/state")["diagnosis_provenance"]
+        assert (
+            provenance["job_id"] == job_id
+            and provenance["conversation_id"] == conversation["id"]
+        )
+        assert (
+            provenance["context_version_id"] == version["id"]
+            and provenance["diagnosis_id"] == job["result"]["diagnosis_id"]
+        )
+        citation = next(
+            item
+            for item in provenance["citations"]
+            if item["evidence_id"] == evidence["id"]
+        )
+        assert (
+            citation["reviewed"]
+            and citation["availability"] == "current"
+            and citation["checksum_matches_review"] is True
+        )
+        assert api(f"/projects/{pid}/state")["diagnosis_provenance"]["job_id"] is None
+        result["frozen_approval_and_citation_passed"] = True
         exported = api("/data-exports", {})
         export_path = root / "exports" / exported["filename"]
         assert export_path.is_file() and export_path.resolve().is_relative_to(root)
@@ -361,6 +515,27 @@ def run_case(
             )
             assert len(api("/capture-inbox/items")) == 1
             result["restart_history_and_capture_passed"] = True
+            restored_bench = api(f"{bench_path}/state")
+            assert restored_bench["project"]["power_source"] == "Synthetic USB"
+            assert len(restored_bench["components"]) == len(restored_bench["pins"]) == 1
+            assert restored_bench["diagnosis_provenance"]["job_id"] == job_id
+            assert api(f"/jobs/{job_id}")["status"] == "completed"
+            expect_http_error(jobs_path, submission, 409)
+            api(f"/evidence/{evidence['id']}", method="DELETE")
+            tombstone = next(
+                item
+                for item in api(f"{bench_path}/state")["diagnosis_provenance"][
+                    "citations"
+                ]
+                if item["evidence_id"] == evidence["id"]
+            )
+            assert (
+                tombstone["availability"] == "removed"
+                and tombstone["deleted_at"]
+                and not tombstone["currently_included"]
+            )
+            expect_http_error(f"/evidence/{evidence['id']}/content", None, 410)
+            result["frozen_history_restart_and_tombstone_passed"] = True
             (root / ".native-test-control.json").write_text(
                 json.dumps({"action": "ui_quit", "token": token})
             )

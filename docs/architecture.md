@@ -290,7 +290,7 @@ The owner's M4 Mac mini, 24 GB RAM and reported macOS 26.6.2 match the candidate
 
 The latest local core review passed **338 backend tests**. Existing frontend evidence is **42 tests** and Rust evidence **three tests**; 49 domain checks overlap the backend count. Current-source hosted Quality/Security/packaging evidence and exact source/DMG records are linked from [core-feature-status.md](core-feature-status.md). These counts are recorded evidence, not new test runs caused by this documentation update.
 
-Synthetic packaged acceptance covers guarded startup, source/root identity, capture/evidence/context, mock diagnosis, observation/result, checkpoint/export, normal Quit, offline import/restart and separate forced-stop cleanup with ordinary-data fingerprints unchanged. It does not prove real ESP32 compatibility, live AI quality, camera permissions or a clean-Mac installation.
+Synthetic packaged acceptance covers guarded startup, source/root identity, capture/evidence/context, mock diagnosis, observation/result, checkpoint/export, normal Quit, offline import/restart and separate forced-stop cleanup with ordinary-data fingerprints unchanged. It now also exercises guarded guided board records, a redacted frozen context and public image manifest, rejection of missing or mismatched approval, replay refusal, completed one-attempt mock job provenance, persisted history after export/import/relaunch, and metadata-only citations after evidence removal. It does not prove real ESP32 compatibility, live AI quality, camera permissions or a clean-Mac installation.
 
 | Requested area | Current boundary |
 | --- | --- |
