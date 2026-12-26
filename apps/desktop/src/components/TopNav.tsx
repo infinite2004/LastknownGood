@@ -68,6 +68,7 @@ export function TopNav() {
             </NavLink>
             <NavLink to={`/projects/${validProjectId}/checkpoints`}>Checkpoints</NavLink>
             <NavLink to={`/projects/${validProjectId}/jobs`}>Jobs &amp; Recovery</NavLink>
+            <NavLink to={`/projects/${validProjectId}/assistant`}>Engineering Assistant</NavLink>
             <NavLink to={`/projects/${validProjectId}/settings`}>Project settings</NavLink>
           </>
         )}

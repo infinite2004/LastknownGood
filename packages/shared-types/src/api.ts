@@ -81,6 +81,40 @@ export interface Evidence {
   source: string; include_in_ai_context: boolean; created_at: string;
   extracted_text: string | null; extraction_status: string;
   extraction_metadata: Record<string, unknown>;
+  deleted_at?: string | null;
+}
+
+export type MessageKind = "note" | "draft";
+
+export interface Conversation {
+  id: number; project_id: number; title: string; created_at: string;
+}
+
+export interface ConversationMessage {
+  id: number; project_id: number; conversation_id: number;
+  kind: MessageKind; author_type: "user"; content: string; created_at: string;
+}
+
+export interface ContextVersionSummary {
+  id: number; project_id: number; conversation_id: number;
+  digest: string; created_at: string;
+}
+
+export interface ContextSnapshotMessage {
+  id: number; kind: MessageKind; author_type: "user"; content: string;
+}
+
+export interface ContextSnapshotEvidence {
+  id: number; checksum: string | null;
+}
+
+export interface ContextSnapshot {
+  schema_version: number; project_id: number; conversation_id: number;
+  messages: ContextSnapshotMessage[]; evidence: ContextSnapshotEvidence[];
+}
+
+export interface ContextVersion extends ContextVersionSummary {
+  snapshot: ContextSnapshot;
 }
 
 export interface EvidencePreviewItem {

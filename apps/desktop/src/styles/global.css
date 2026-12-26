@@ -365,3 +365,120 @@ pre.diff-summary { background: var(--bg); border: 1px solid var(--line); border-
   .nav-quit { width: auto; margin-top: 0; }
   .workspace { --stack-dock-h: clamp(280px, 58vh, 420px); }
 }
+
+/* ---- Engineering Assistant: local conversations and frozen context review ---- */
+.assistant-page { max-width: 1180px; }
+.assistant-disclosure { margin-top: 0; }
+.assistant-layout {
+  display: grid; grid-template-columns: minmax(230px, 290px) minmax(0, 1fr);
+  gap: 14px; align-items: start;
+}
+.assistant-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.assistant-panel {
+  min-width: 0; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--panel); padding: 14px;
+}
+.assistant-panel-head { margin-bottom: 12px; }
+.assistant-panel-head h2, .assistant-panel-head h3, .assistant-panel-head h4 { margin: 2px 0 4px; overflow-wrap: anywhere; }
+.assistant-panel-head h2 { font-size: 17px; }
+.assistant-panel-head h4 { font-size: 14px; }
+.assistant-panel-head p { margin: 4px 0 0; }
+.assistant-form { display: flex; flex-direction: column; gap: 8px; }
+.assistant-form .field { margin-bottom: 0; }
+.assistant-form h3 { margin: 0; font-size: 13px; color: var(--ink-dim); }
+.assistant-list-head { margin: 16px 0 8px; }
+.assistant-list-head h3 { margin: 0 0 3px; font-size: 13px; }
+.assistant-list-head p { margin: 0; }
+.assistant-conversation-list, .assistant-message-list, .assistant-version-list {
+  list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px;
+}
+.assistant-conversation-button {
+  width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
+  text-align: left; padding: 9px 10px; background: var(--surface);
+}
+.assistant-conversation-button.selected { border-color: var(--accent); background: var(--panel-2); }
+.assistant-conversation-title { font-weight: 600; overflow-wrap: anywhere; line-height: 1.3; }
+.assistant-meta { font-family: var(--mono); }
+.assistant-pagination { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.assistant-pagination p { margin: 0; }
+.assistant-section-head { margin: 12px 0 8px; }
+.assistant-section-head h3 { margin: 0 0 3px; font-size: 14px; }
+.assistant-section-head p { margin: 0; }
+.assistant-message {
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface);
+  padding: 10px; min-width: 0;
+}
+.assistant-message-head {
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+  flex-wrap: wrap; margin-bottom: 7px;
+}
+.assistant-message-head .check { font-size: 12px; color: var(--ink-dim); margin-bottom: 0; }
+.assistant-message-content {
+  margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px;
+}
+.badge.assistant-kind-note { color: var(--accent); border-color: var(--accent); }
+.badge.assistant-kind-draft { color: var(--caution); border-color: var(--caution); }
+.assistant-composer {
+  margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line);
+}
+.assistant-composer-row { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+.assistant-kind-field { flex: 0 0 150px; }
+.assistant-content-field { flex: 1 1 280px; min-width: 0; }
+.assistant-content-field textarea { resize: vertical; min-height: 74px; }
+.assistant-form-footer { align-items: flex-end; }
+.assistant-form-footer p { flex: 1 1 220px; margin: 0; }
+.assistant-feedback { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.assistant-feedback p { margin: 0; }
+.assistant-notice { color: var(--working); }
+.assistant-context-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 12px 0;
+}
+.assistant-fieldset {
+  min-width: 0; margin: 0; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--surface); padding: 10px 12px;
+}
+.assistant-fieldset legend { padding: 0 4px; font-size: 12px; color: var(--ink-dim); }
+.assistant-fieldset > p { margin: 0 0 8px; }
+.assistant-check-list {
+  list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column;
+  gap: 7px; max-height: 230px; overflow-y: auto;
+}
+.assistant-check-list li { min-width: 0; }
+.assistant-check-list .check { margin: 0; overflow-wrap: anywhere; }
+.assistant-context-actions { align-items: flex-end; margin: 4px 0 16px; }
+.assistant-context-actions p { margin: 0; flex: 1 1 220px; }
+.assistant-history-head { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 0; }
+.assistant-version {
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 10px;
+  min-width: 0;
+}
+.assistant-version-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+.assistant-version-head p { margin: 3px 0 0; }
+.assistant-digest-line { margin: 8px 0 0; overflow-wrap: anywhere; }
+.assistant-digest { font-size: 11px; overflow-wrap: anywhere; word-break: break-all; }
+.assistant-break { overflow-wrap: anywhere; }
+.assistant-snapshot-detail {
+  margin-top: 14px; border-color: var(--accent); background: var(--panel-2);
+}
+.assistant-readout { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 8px 0; margin: 10px 0; }
+.assistant-snapshot-section { margin-top: 12px; }
+.assistant-snapshot-section h5, .assistant-newer h5 { margin: 0 0 6px; font-size: 12px; color: var(--ink-dim); }
+.assistant-snapshot-list {
+  margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 7px; font-size: 13px;
+}
+.assistant-snapshot-message .assistant-message-content { margin-top: 5px; }
+.assistant-snapshot-evidence { display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.assistant-newer { margin: 12px 0 0; }
+.assistant-newer p { margin: 0 0 8px; }
+.assistant-snapshot-json { max-height: 360px; margin: 0; }
+@media (max-width: 980px) {
+  .assistant-layout { grid-template-columns: minmax(0, 1fr); }
+  .assistant-context-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .assistant-composer-row { flex-direction: column; align-items: stretch; }
+  .assistant-kind-field { flex: 1 1 auto; }
+  .assistant-form-footer, .assistant-context-actions, .assistant-version-head {
+    align-items: flex-start; flex-direction: column;
+  }
+}

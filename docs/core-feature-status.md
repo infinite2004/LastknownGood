@@ -33,8 +33,8 @@ The exact existing local DMG and sanitized native results remain in [December 8 
 The master directive requests additional work. Do not represent these as working features:
 
 - The approved Pencil sidebar/shell and Greenhouse Node 04 first-run journey: not implemented; actual canvas access is currently unavailable.
-- Persistent multiple engineering conversations and messages: missing. Existing diagnosis history is not a conversation subsystem.
-- First-class immutable context versions, conversation history scopes and selected serial-range freshness policy: partially covered by existing exact preview/digest/revision checks, but the expanded product model is missing. Retain existing stricter freshness until owner approval.
+- Persistent multiple engineering conversations and messages: local-only project slice implemented on `/projects/{id}/assistant` (user-authored notes/drafts, no model replies or provider calls); existing diagnosis history remains separate.
+- First-class immutable context versions, conversation history scopes and selected serial-range freshness policy: local project conversations can freeze explicit message/evidence selections into immutable context versions with digest/full snapshot review; selected serial-range freshness and any model send/consent flow remain missing. Retain existing stricter diagnosis freshness until owner approval.
 - Full Job/Recovery Center and designed interruption/resume interface: partially covered by persisted jobs/experiment records, not implemented as the requested complete surface.
 - Optional Context Probe, verified instruments, authenticated wearable SDK capture, phone companion and secure gateway: future-gated; no physical support is claimed.
 - Web Evidence Vault/accounts/sync: future-gated on explicit privacy/tenancy/retention decisions. Desktop stays independent.

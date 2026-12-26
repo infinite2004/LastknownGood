@@ -1,8 +1,10 @@
 /** TanStack Query hooks — all server state lives here. */
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { InfiniteData } from "@tanstack/react-query";
 import type {
-  BoardProfile, Checkpoint, Component, Diagnosis, DiagnosisContextPreview, Evidence, Experiment, Job,
-  Observation, PinAssignment, Project, ProjectState, SerialConnectionState, SerialPortInfo, SerialSession, TimelineEvent,
+  BoardProfile, Checkpoint, Component, ContextVersion, ContextVersionSummary, Conversation, ConversationMessage,
+  Diagnosis, DiagnosisContextPreview, Evidence, Experiment, Job, MessageKind, Observation, PinAssignment, Project,
+  ProjectState, SerialConnectionState, SerialPortInfo, SerialSession, TimelineEvent,
 } from "@shared/api";
 import { del, get, patch, post, postForm } from "./client";
 
@@ -19,7 +21,27 @@ const keys = {
   diagnoses: (id: number) => ["projects", id, "diagnoses"] as const,
   experiments: (id: number) => ["projects", id, "experiments"] as const,
   checkpoints: (id: number) => ["projects", id, "checkpoints"] as const,
+  conversations: (id: number) => ["projects", id, "conversations"] as const,
+  messages: (id: number, conversationId: number) =>
+    ["projects", id, "conversations", conversationId, "messages"] as const,
+  contextVersions: (id: number, conversationId: number) =>
+    ["projects", id, "conversations", conversationId, "context-versions", "list"] as const,
+  contextVersion: (id: number, conversationId: number, versionId: number) =>
+    ["projects", id, "conversations", conversationId, "context-versions", "detail", versionId] as const,
 };
+
+export const CONVERSATION_PAGE_SIZE = 20;
+export const MESSAGE_PAGE_SIZE = 50;
+export const CONTEXT_VERSION_PAGE_SIZE = 20;
+
+interface ConversationPage { items: Conversation[]; nextCursor: number | null }
+interface MessagePage { items: ConversationMessage[]; nextCursor: number | null }
+interface ContextVersionPage { items: ContextVersionSummary[]; nextCursor: number | null }
+
+function nextPageCursor<T extends { id: number }>(items: T[], pageSize: number): number | null {
+  if (items.length !== pageSize) return null;
+  return items[items.length - 1]?.id ?? null;
+}
 
 export function useProjects() {
   return useQuery({ queryKey: keys.projects, queryFn: () => get<Project[]>("/projects") });
@@ -244,5 +266,158 @@ export function useCompareCheckpoints() {
 export function useExportReport(projectId: number) {
   return useMutation({
     mutationFn: (format: "markdown" | "json" | "both") => post<Job>(`/projects/${projectId}/report-jobs`, { format }),
+  });
+}
+
+export function useConversations(projectId: number) {
+  return useInfiniteQuery({
+    queryKey: keys.conversations(projectId),
+    enabled: projectId > 0,
+    initialPageParam: null as number | null,
+    queryFn: async ({ pageParam }) => {
+      const beforeQuery = pageParam !== null ? "&before_id=" + String(pageParam) : "";
+      const items = await get<Conversation[]>(
+        `/projects/${projectId}/conversations?limit=${CONVERSATION_PAGE_SIZE}${beforeQuery}`,
+      );
+      return { items, nextCursor: nextPageCursor(items, CONVERSATION_PAGE_SIZE) } satisfies ConversationPage;
+    },
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+  });
+}
+
+export function useCreateConversation(projectId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { title: string }) => post<Conversation>(`/projects/${projectId}/conversations`, body),
+    onSuccess: (created) => {
+      const key = keys.conversations(projectId);
+      const existing = queryClient.getQueryData<InfiniteData<ConversationPage, number | null>>(key);
+      if (!existing) {
+        void queryClient.invalidateQueries({ queryKey: key });
+        return;
+      }
+      queryClient.setQueryData<InfiniteData<ConversationPage, number | null>>(key, (old) => {
+        if (!old || old.pages.length === 0) return old;
+        if (old.pages.some((page) => page.items.some((item) => item.id === created.id))) return old;
+        const first = old.pages[0];
+        if (!first) return old;
+        return {
+          ...old,
+          pages: [{ ...first, items: [created, ...first.items] }, ...old.pages.slice(1)],
+        };
+      });
+    },
+  });
+}
+
+export function useMessages(projectId: number, conversationId: number) {
+  return useInfiniteQuery({
+    queryKey: keys.messages(projectId, conversationId),
+    enabled: projectId > 0 && conversationId > 0,
+    initialPageParam: null as number | null,
+    queryFn: async ({ pageParam }) => {
+      const afterQuery = pageParam !== null ? "&after_id=" + String(pageParam) : "";
+      const items = await get<ConversationMessage[]>(
+        `/projects/${projectId}/conversations/${conversationId}/messages?limit=${MESSAGE_PAGE_SIZE}${afterQuery}`,
+      );
+      return { items, nextCursor: nextPageCursor(items, MESSAGE_PAGE_SIZE) } satisfies MessagePage;
+    },
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+  });
+}
+
+export function useAppendMessage(projectId: number, conversationId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { kind: MessageKind; content: string }) =>
+      post<ConversationMessage>(`/projects/${projectId}/conversations/${conversationId}/messages`, body),
+    onSuccess: (created) => {
+      const key = keys.messages(projectId, conversationId);
+      const existing = queryClient.getQueryData<InfiniteData<MessagePage, number | null>>(key);
+      if (!existing) {
+        void queryClient.invalidateQueries({ queryKey: key });
+        return;
+      }
+      queryClient.setQueryData<InfiniteData<MessagePage, number | null>>(key, (old) => {
+        if (!old || old.pages.length === 0) return old;
+        if (old.pages.some((page) => page.items.some((item) => item.id === created.id))) return old;
+        const pages = [...old.pages];
+        const lastIndex = pages.length - 1;
+        const last = pages[lastIndex];
+        if (!last) return old;
+        pages[lastIndex] = { ...last, items: [...last.items, created] };
+        return { ...old, pages };
+      });
+    },
+  });
+}
+
+export function useContextVersions(projectId: number, conversationId: number) {
+  return useInfiniteQuery({
+    queryKey: keys.contextVersions(projectId, conversationId),
+    enabled: projectId > 0 && conversationId > 0,
+    initialPageParam: null as number | null,
+    queryFn: async ({ pageParam }) => {
+      const beforeQuery = pageParam !== null ? "&before_id=" + String(pageParam) : "";
+      const items = await get<ContextVersionSummary[]>(
+        `/projects/${projectId}/conversations/${conversationId}/context-versions?limit=${CONTEXT_VERSION_PAGE_SIZE}${beforeQuery}`,
+      );
+      return {
+        items,
+        nextCursor: nextPageCursor(items, CONTEXT_VERSION_PAGE_SIZE),
+      } satisfies ContextVersionPage;
+    },
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+  });
+}
+
+export function useContextVersion(projectId: number, conversationId: number, versionId: number | null) {
+  return useQuery({
+    queryKey: keys.contextVersion(projectId, conversationId, versionId ?? 0),
+    enabled: projectId > 0 && conversationId > 0 && versionId !== null,
+    queryFn: () =>
+      get<ContextVersion>(
+        `/projects/${projectId}/conversations/${conversationId}/context-versions/${versionId}`,
+      ),
+  });
+}
+
+export function useCreateContextVersion(projectId: number, conversationId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { message_ids: number[]; evidence_ids: number[] }) =>
+      post<ContextVersion>(
+        `/projects/${projectId}/conversations/${conversationId}/context-versions`,
+        body,
+      ),
+    onSuccess: (created) => {
+      queryClient.setQueryData(
+        keys.contextVersion(projectId, conversationId, created.id),
+        created,
+      );
+      const listKey = keys.contextVersions(projectId, conversationId);
+      const existing = queryClient.getQueryData<InfiniteData<ContextVersionPage, number | null>>(listKey);
+      if (!existing) {
+        void queryClient.invalidateQueries({ queryKey: listKey });
+        return;
+      }
+      queryClient.setQueryData<InfiniteData<ContextVersionPage, number | null>>(listKey, (old) => {
+        if (!old || old.pages.length === 0) return old;
+        if (old.pages.some((page) => page.items.some((item) => item.id === created.id))) return old;
+        const first = old.pages[0];
+        if (!first) return old;
+        const summary: ContextVersionSummary = {
+          id: created.id,
+          project_id: created.project_id,
+          conversation_id: created.conversation_id,
+          digest: created.digest,
+          created_at: created.created_at,
+        };
+        return {
+          ...old,
+          pages: [{ ...first, items: [summary, ...first.items] }, ...old.pages.slice(1)],
+        };
+      });
+    },
   });
 }

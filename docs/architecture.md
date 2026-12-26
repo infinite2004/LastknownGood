@@ -122,7 +122,7 @@ SQLite holds structured records and references to private artifacts. It is the s
 
 Services check that referenced records belong to the selected project. The database also enforces the one-active-experiment constraint. Configuration changes increment relevant revisions so outdated proposals cannot silently operate against a new setup.
 
-Migration 0009 adds project-owned Conversation, append-only local user Message notes/drafts, and immutable canonical-JSON ContextVersion snapshots with owned evidence references/checksums. Conversation/message/version listings use cursor pagination; version lists return only metadata, and frozen payloads are capped at 1 MiB. A local snapshot is not provider approval. This is a local persistence slice only: no frontend conversation UI and no provider/cloud request is added, and the existing exact diagnosis consent boundary is unchanged.
+Migration 0009 adds project-owned Conversation, append-only local user Message notes/drafts, and immutable canonical-JSON ContextVersion snapshots with owned evidence references/checksums. Conversation/message/version listings use cursor pagination; version lists return only metadata, and frozen payloads are capped at 1 MiB. A local snapshot is not provider approval. The project route `/projects/{id}/assistant` exposes local conversation, note/draft, explicit evidence/message selection, frozen-context digest/full snapshot review and newer-unselected indicators only; there are no simulated model replies and no provider/cloud request, and the existing exact diagnosis consent boundary is unchanged.
 
 ## 6. Local storage and migrations
 
@@ -292,8 +292,8 @@ Synthetic packaged acceptance covers guarded startup, source/root identity, capt
 | Requested area | Current boundary |
 | --- | --- |
 | Pencil shell, sidebar and Greenhouse sample | Missing; canvas has not been inspectable through the available connection. No visual-fidelity claim. |
-| Persistent project conversations/messages | Partial: local backend storage/API exists (Conversation, append-only user Message notes/drafts); no conversation UI and no model replies. Diagnosis history remains separate. |
-| First-class immutable context versions and selectable serial-range policy | Partial: local immutable JSON ContextVersion snapshots of selected messages/evidence references exist without provider calls; serial-range selection policy and UI remain missing. Existing exact preview/digest/revision protection remains authoritative for diagnosis. |
+| Persistent project conversations/messages | Partial local-only slice: backend storage/API and visible project route `/projects/{id}/assistant` (Conversation, append-only user Message notes/drafts, immutable local ContextVersion review); no model replies or provider/cloud request. Diagnosis history remains separate. |
+| First-class immutable context versions and selectable serial-range policy | Partial: local immutable JSON ContextVersion snapshots of selected messages/evidence references exist without provider calls, with visible digest/full-snapshot review on `/projects/{id}/assistant`; serial-range selection policy and any model send/consent flow remain missing. Existing exact preview/digest/revision protection remains authoritative for diagnosis. |
 | Complete Job/Recovery Center and designed resume UX | Partial underlying records/services; full new interface missing. |
 | Context Probe and verified instrument adapters | Future-gated; no reported value should be mislabeled as an independent measurement. |
 | Direct authenticated Ray-Ban capture, phone companion and secure gateway | Future-gated on physical SDK capture and approved architecture. Manual photo import exists. |

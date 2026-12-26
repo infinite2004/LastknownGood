@@ -2559,6 +2559,7 @@
         "apps/desktop/src/components/TopNav.tsx",
         "apps/desktop/src/screens/CaptureInbox.tsx",
         "apps/desktop/src/screens/Checkpoints.tsx",
+        "apps/desktop/src/screens/EngineeringAssistant.tsx",
         "apps/desktop/src/screens/JobsRecovery.tsx",
         "apps/desktop/src/screens/NewProject.tsx",
         "apps/desktop/src/screens/ProjectList.tsx",
@@ -2621,6 +2622,7 @@
         "apps/desktop/src/components/TopNav.tsx",
         "apps/desktop/src/screens/CaptureInbox.tsx",
         "apps/desktop/src/screens/Checkpoints.tsx",
+        "apps/desktop/src/screens/EngineeringAssistant.tsx",
         "apps/desktop/src/screens/JobsRecovery.tsx",
         "apps/desktop/src/screens/NewProject.tsx",
         "apps/desktop/src/screens/ProjectList.tsx",
@@ -2698,6 +2700,7 @@
         "apps/desktop/src/components/TopNav.tsx",
         "apps/desktop/src/screens/CaptureInbox.tsx",
         "apps/desktop/src/screens/Checkpoints.tsx",
+        "apps/desktop/src/screens/EngineeringAssistant.tsx",
         "apps/desktop/src/screens/JobsRecovery.tsx",
         "apps/desktop/src/screens/NewProject.tsx",
         "apps/desktop/src/screens/ProjectList.tsx",
@@ -3113,7 +3116,9 @@
         "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
       ],
       "filesystem_network": "Local SQLite storage only; snapshots hold references/checksums without file bytes or paths; no provider/network calls.",
-      "frontend_callers": [],
+      "frontend_callers": [
+        "apps/desktop/src/api/hooks.ts"
+      ],
       "handler": "app.api.routes.assistant.list_conversations",
       "method": "GET",
       "missing_tests": "Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.",
@@ -3205,7 +3210,9 @@
         "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
       ],
       "filesystem_network": "Local SQLite storage only; snapshots hold references/checksums without file bytes or paths; no provider/network calls.",
-      "frontend_callers": [],
+      "frontend_callers": [
+        "apps/desktop/src/api/hooks.ts"
+      ],
       "handler": "app.api.routes.assistant.create_conversation",
       "method": "POST",
       "missing_tests": "Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.",
@@ -3272,7 +3279,9 @@
         "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
       ],
       "filesystem_network": "Local SQLite storage only; snapshots hold references/checksums without file bytes or paths; no provider/network calls.",
-      "frontend_callers": [],
+      "frontend_callers": [
+        "apps/desktop/src/api/hooks.ts"
+      ],
       "handler": "app.api.routes.assistant.list_context_versions",
       "method": "GET",
       "missing_tests": "Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.",
@@ -3373,7 +3382,9 @@
         "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
       ],
       "filesystem_network": "Local SQLite storage only; snapshots hold references/checksums without file bytes or paths; no provider/network calls.",
-      "frontend_callers": [],
+      "frontend_callers": [
+        "apps/desktop/src/api/hooks.ts"
+      ],
       "handler": "app.api.routes.assistant.create_context_version",
       "method": "POST",
       "missing_tests": "Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.",
@@ -3449,7 +3460,9 @@
         "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
       ],
       "filesystem_network": "Local SQLite storage only; snapshots hold references/checksums without file bytes or paths; no provider/network calls.",
-      "frontend_callers": [],
+      "frontend_callers": [
+        "apps/desktop/src/api/hooks.ts"
+      ],
       "handler": "app.api.routes.assistant.get_context_version",
       "method": "GET",
       "missing_tests": "Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.",
@@ -3525,7 +3538,9 @@
         "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
       ],
       "filesystem_network": "Local SQLite storage only; snapshots hold references/checksums without file bytes or paths; no provider/network calls.",
-      "frontend_callers": [],
+      "frontend_callers": [
+        "apps/desktop/src/api/hooks.ts"
+      ],
       "handler": "app.api.routes.assistant.list_messages",
       "method": "GET",
       "missing_tests": "Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.",
@@ -3626,7 +3641,9 @@
         "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
       ],
       "filesystem_network": "Local SQLite storage only; snapshots hold references/checksums without file bytes or paths; no provider/network calls.",
-      "frontend_callers": [],
+      "frontend_callers": [
+        "apps/desktop/src/api/hooks.ts"
+      ],
       "handler": "app.api.routes.assistant.append_message",
       "method": "POST",
       "missing_tests": "Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.",

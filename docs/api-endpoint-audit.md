@@ -681,7 +681,7 @@ Inventory: **96 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Side effects: Project/workflow/revision/timeline changes on mutations; firmware/Git tracking is read-only.
 - Filesystem/network: Owned project directories/watchers/checkpoints; local Git status/diff only, no remote push.
 - Expected errors: 204, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
-- Frontend callers: `apps/desktop/src/api/hooks.ts`, `apps/desktop/src/components/TopNav.tsx`, `apps/desktop/src/screens/CaptureInbox.tsx`, `apps/desktop/src/screens/Checkpoints.tsx`, `apps/desktop/src/screens/JobsRecovery.tsx`, `apps/desktop/src/screens/NewProject.tsx`, `apps/desktop/src/screens/ProjectList.tsx`, `apps/desktop/src/screens/ProjectSettings.tsx`.
+- Frontend callers: `apps/desktop/src/api/hooks.ts`, `apps/desktop/src/components/TopNav.tsx`, `apps/desktop/src/screens/CaptureInbox.tsx`, `apps/desktop/src/screens/Checkpoints.tsx`, `apps/desktop/src/screens/EngineeringAssistant.tsx`, `apps/desktop/src/screens/JobsRecovery.tsx`, `apps/desktop/src/screens/NewProject.tsx`, `apps/desktop/src/screens/ProjectList.tsx`, `apps/desktop/src/screens/ProjectSettings.tsx`.
 - Existing direct test call sites: `apps/backend/tests/test_api_projects.py`, `apps/backend/tests/test_assistant_conversations.py`, `apps/backend/tests/test_serial_endpoint_hardening.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Preserve archival/revision boundaries; real firmware/device validation pending.
@@ -697,7 +697,7 @@ Inventory: **96 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Side effects: Read/prepare response; see handler/service effects below.
 - Filesystem/network: Owned project directories/watchers/checkpoints; local Git status/diff only, no remote push.
 - Expected errors: 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
-- Frontend callers: `apps/desktop/src/api/hooks.ts`, `apps/desktop/src/components/TopNav.tsx`, `apps/desktop/src/screens/CaptureInbox.tsx`, `apps/desktop/src/screens/Checkpoints.tsx`, `apps/desktop/src/screens/JobsRecovery.tsx`, `apps/desktop/src/screens/NewProject.tsx`, `apps/desktop/src/screens/ProjectList.tsx`, `apps/desktop/src/screens/ProjectSettings.tsx`.
+- Frontend callers: `apps/desktop/src/api/hooks.ts`, `apps/desktop/src/components/TopNav.tsx`, `apps/desktop/src/screens/CaptureInbox.tsx`, `apps/desktop/src/screens/Checkpoints.tsx`, `apps/desktop/src/screens/EngineeringAssistant.tsx`, `apps/desktop/src/screens/JobsRecovery.tsx`, `apps/desktop/src/screens/NewProject.tsx`, `apps/desktop/src/screens/ProjectList.tsx`, `apps/desktop/src/screens/ProjectSettings.tsx`.
 - Existing direct test call sites: `apps/backend/tests/test_api_projects.py`, `apps/backend/tests/test_capture_inbox.py`, `apps/backend/tests/test_project_revision_integrity.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Preserve archival/revision boundaries; real firmware/device validation pending.
@@ -713,7 +713,7 @@ Inventory: **96 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Side effects: Project/workflow/revision/timeline changes on mutations; firmware/Git tracking is read-only.
 - Filesystem/network: Owned project directories/watchers/checkpoints; local Git status/diff only, no remote push.
 - Expected errors: 409, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
-- Frontend callers: `apps/desktop/src/api/hooks.ts`, `apps/desktop/src/components/TopNav.tsx`, `apps/desktop/src/screens/CaptureInbox.tsx`, `apps/desktop/src/screens/Checkpoints.tsx`, `apps/desktop/src/screens/JobsRecovery.tsx`, `apps/desktop/src/screens/NewProject.tsx`, `apps/desktop/src/screens/ProjectList.tsx`, `apps/desktop/src/screens/ProjectSettings.tsx`.
+- Frontend callers: `apps/desktop/src/api/hooks.ts`, `apps/desktop/src/components/TopNav.tsx`, `apps/desktop/src/screens/CaptureInbox.tsx`, `apps/desktop/src/screens/Checkpoints.tsx`, `apps/desktop/src/screens/EngineeringAssistant.tsx`, `apps/desktop/src/screens/JobsRecovery.tsx`, `apps/desktop/src/screens/NewProject.tsx`, `apps/desktop/src/screens/ProjectList.tsx`, `apps/desktop/src/screens/ProjectSettings.tsx`.
 - Existing direct test call sites: `apps/backend/tests/test_api_projects.py`, `apps/backend/tests/test_checkpoints_and_reports.py`, `apps/backend/tests/test_diagnostic_benchmark.py`, `apps/backend/tests/test_e2e_happy_path.py`, `apps/backend/tests/test_hypothesis_grounding.py`, `apps/backend/tests/test_jobs.py`, `apps/backend/tests/test_project_revision_integrity.py`, `apps/backend/tests/test_recovery_boundaries.py`, `apps/backend/tests/test_snapshot_producers.py`, `apps/backend/tests/test_typed_actions.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Preserve archival/revision boundaries; real firmware/device validation pending.
@@ -809,7 +809,7 @@ Inventory: **96 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Side effects: Read/prepare response; see handler/service effects below.
 - Filesystem/network: Local SQLite storage only; snapshots hold references/checksums without file bytes or paths; no provider/network calls.
 - Expected errors: 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
-- Frontend callers: No exact active literal found; compatibility/native/dynamic review required.
+- Frontend callers: `apps/desktop/src/api/hooks.ts`.
 - Existing direct test call sites: `apps/backend/tests/test_assistant_conversations.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Persistent local assistant storage only; no automatic provider request; future cloud use needs separate exact review/approval.
@@ -825,7 +825,7 @@ Inventory: **96 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Side effects: Append-only local user notes/drafts and immutable canonical-JSON context snapshots; no project workflow or consent mutation.
 - Filesystem/network: Local SQLite storage only; snapshots hold references/checksums without file bytes or paths; no provider/network calls.
 - Expected errors: 201, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
-- Frontend callers: No exact active literal found; compatibility/native/dynamic review required.
+- Frontend callers: `apps/desktop/src/api/hooks.ts`.
 - Existing direct test call sites: `apps/backend/tests/test_assistant_conversations.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Persistent local assistant storage only; no automatic provider request; future cloud use needs separate exact review/approval.
@@ -841,7 +841,7 @@ Inventory: **96 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Side effects: Read/prepare response; see handler/service effects below.
 - Filesystem/network: Local SQLite storage only; snapshots hold references/checksums without file bytes or paths; no provider/network calls.
 - Expected errors: 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
-- Frontend callers: No exact active literal found; compatibility/native/dynamic review required.
+- Frontend callers: `apps/desktop/src/api/hooks.ts`.
 - Existing direct test call sites: `apps/backend/tests/test_assistant_conversations.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Persistent local assistant storage only; no automatic provider request; future cloud use needs separate exact review/approval.
@@ -857,7 +857,7 @@ Inventory: **96 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Side effects: Append-only local user notes/drafts and immutable canonical-JSON context snapshots; no project workflow or consent mutation.
 - Filesystem/network: Local SQLite storage only; snapshots hold references/checksums without file bytes or paths; no provider/network calls.
 - Expected errors: 201, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
-- Frontend callers: No exact active literal found; compatibility/native/dynamic review required.
+- Frontend callers: `apps/desktop/src/api/hooks.ts`.
 - Existing direct test call sites: `apps/backend/tests/test_assistant_conversations.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Persistent local assistant storage only; no automatic provider request; future cloud use needs separate exact review/approval.
@@ -873,7 +873,7 @@ Inventory: **96 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Side effects: Read/prepare response; see handler/service effects below.
 - Filesystem/network: Local SQLite storage only; snapshots hold references/checksums without file bytes or paths; no provider/network calls.
 - Expected errors: 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
-- Frontend callers: No exact active literal found; compatibility/native/dynamic review required.
+- Frontend callers: `apps/desktop/src/api/hooks.ts`.
 - Existing direct test call sites: `apps/backend/tests/test_assistant_conversations.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Persistent local assistant storage only; no automatic provider request; future cloud use needs separate exact review/approval.
@@ -889,7 +889,7 @@ Inventory: **96 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Side effects: Read/prepare response; see handler/service effects below.
 - Filesystem/network: Local SQLite storage only; snapshots hold references/checksums without file bytes or paths; no provider/network calls.
 - Expected errors: 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
-- Frontend callers: No exact active literal found; compatibility/native/dynamic review required.
+- Frontend callers: `apps/desktop/src/api/hooks.ts`.
 - Existing direct test call sites: `apps/backend/tests/test_assistant_conversations.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Persistent local assistant storage only; no automatic provider request; future cloud use needs separate exact review/approval.
@@ -905,7 +905,7 @@ Inventory: **96 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Side effects: Append-only local user notes/drafts and immutable canonical-JSON context snapshots; no project workflow or consent mutation.
 - Filesystem/network: Local SQLite storage only; snapshots hold references/checksums without file bytes or paths; no provider/network calls.
 - Expected errors: 201, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
-- Frontend callers: No exact active literal found; compatibility/native/dynamic review required.
+- Frontend callers: `apps/desktop/src/api/hooks.ts`.
 - Existing direct test call sites: `apps/backend/tests/test_assistant_conversations.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Persistent local assistant storage only; no automatic provider request; future cloud use needs separate exact review/approval.
