@@ -73,10 +73,10 @@ POLICIES = {
         "Authenticated wearable provenance is reserved/unavailable until physical SDK capture and scoped bridge are independently demonstrated.",
     ),
     "assistant": (
-        "Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected; local review bridge verifies snapshot digest, current message/evidence identity, eligibility and selected file-backed evidence bytes (including images).",
-        "Append-only local user notes/drafts, immutable canonical-JSON context snapshots and read-only local diagnosis-review previews; no project workflow, job, receipt or consent mutation.",
-        "Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image preview; snapshots hold references/checksums without file bytes or paths; no provider/network calls.",
-        "Local storage and preview-only bridge; not provider consent; review digest is domain-separated from normal diagnosis approval; future cloud use needs separate exact review/approval.",
+        "Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected; local review and outbound-candidate bridges verify snapshot digest, current message/evidence identity, eligibility and selected file-backed evidence bytes (including images).",
+        "Append-only local user notes/drafts, immutable canonical-JSON context snapshots, read-only local diagnosis-review previews and preview-only exact outbound-candidate previews; no project workflow, job, receipt, consent, provider or dispatch mutation.",
+        "Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image metadata/preview; snapshots and candidate bindings hold references/checksums/manifests without file bytes or paths; no provider/network calls.",
+        "Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and future send needs a separate explicit submission/consent gate.",
     ),
 }
 

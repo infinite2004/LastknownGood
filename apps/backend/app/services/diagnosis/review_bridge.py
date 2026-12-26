@@ -3,6 +3,10 @@
 The bridge validates the immutable snapshot against current local records and
 reuses the existing diagnosis preview builder with an explicit evidence list.
 It never writes project/consent records, queues jobs, or calls a provider.
+
+The validated preparation is shared with the exact outbound candidate preview
+in ``outbound_candidate`` so both paths revalidate identical snapshot, message,
+evidence, file/image and budget-bound data.
 """
 
 from __future__ import annotations
@@ -10,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -254,7 +259,87 @@ def _validate_preview_selection(
             )
 
 
-def _review_digest(
+@dataclass(frozen=True)
+class ValidatedFrozenContext:
+    """Shared revalidated frozen-context data for review and candidate previews."""
+
+    snapshot_messages: list[dict[str, Any]]
+    snapshot_evidence: list[dict[str, Any]]
+    selected_evidence_rows: list[Evidence]
+    symptom: Observation
+    base_preview: DiagnosisContextPreview
+    review_messages: list[DiagnosisReviewMessage]
+    review_redactions_applied: int
+
+
+def prepare_frozen_context(
+    db: Session,
+    project: Project,
+    conversation: Conversation,
+    version: ContextVersion,
+    *,
+    symptom_observation_id: int,
+    include_serial: bool,
+) -> ValidatedFrozenContext:
+    """Revalidate frozen snapshot/current references and build shared preview data."""
+    if project.archived_at is not None or conversation.project_id != project.id:
+        raise ApplicationError(status_code=404, detail="Project conversation not found.")
+    if version.project_id != project.id or version.conversation_id != conversation.id:
+        raise ApplicationError(status_code=404, detail="Context version not found.")
+    snapshot_messages, snapshot_evidence = _parse_snapshot(version, project, conversation)
+    _validate_current_messages(db, project, conversation, snapshot_messages)
+    selected_rows = _validate_current_evidence(db, project, snapshot_evidence)
+
+    symptom = (
+        db.query(Observation)
+        .filter(
+            Observation.id == symptom_observation_id,
+            Observation.project_id == project.id,
+            Observation.type == "symptom",
+        )
+        .first()
+    )
+    if symptom is None:
+        raise ApplicationError(
+            status_code=409,
+            detail="Select an existing symptom observation for this project before reviewing frozen context.",
+        )
+
+    selected_evidence_ids = [int(item["id"]) for item in snapshot_evidence]
+    base = build_context_preview(
+        db,
+        project,
+        symptom,
+        included_evidence_ids=selected_evidence_ids,
+        include_serial=include_serial,
+    )
+    _validate_preview_selection(base, selected_evidence_ids, selected_rows)
+
+    review_messages: list[DiagnosisReviewMessage] = []
+    review_redactions = 0
+    for item in snapshot_messages:
+        content, hits = redact_secrets(str(item["content"]))
+        review_redactions += hits
+        review_messages.append(
+            DiagnosisReviewMessage(
+                id=int(item["id"]),
+                kind=item["kind"],
+                author_type=item["author_type"],
+                content=content,
+            )
+        )
+    return ValidatedFrozenContext(
+        snapshot_messages=snapshot_messages,
+        snapshot_evidence=snapshot_evidence,
+        selected_evidence_rows=selected_rows,
+        symptom=symptom,
+        base_preview=base,
+        review_messages=review_messages,
+        review_redactions_applied=review_redactions,
+    )
+
+
+def review_digest(
     base: DiagnosisContextPreview,
     version: ContextVersion,
     review_messages: list[DiagnosisReviewMessage],
@@ -281,62 +366,28 @@ def build_diagnosis_review_preview(
     version: ContextVersion,
     payload: DiagnosisReviewRequest,
 ) -> DiagnosisReviewPreview:
-    snapshot_messages, snapshot_evidence = _parse_snapshot(version, project, conversation)
-    _validate_current_messages(db, project, conversation, snapshot_messages)
-    selected_rows = _validate_current_evidence(db, project, snapshot_evidence)
-
-    symptom = (
-        db.query(Observation)
-        .filter(
-            Observation.id == payload.symptom_observation_id,
-            Observation.project_id == project.id,
-            Observation.type == "symptom",
-        )
-        .first()
-    )
-    if symptom is None:
-        raise ApplicationError(
-            status_code=409,
-            detail="Select an existing symptom observation for this project before reviewing frozen context.",
-        )
-
-    selected_evidence_ids = [int(item["id"]) for item in snapshot_evidence]
-    base = build_context_preview(
+    prepared = prepare_frozen_context(
         db,
         project,
-        symptom,
-        included_evidence_ids=selected_evidence_ids,
+        conversation,
+        version,
+        symptom_observation_id=payload.symptom_observation_id,
         include_serial=payload.include_serial,
     )
-    _validate_preview_selection(base, selected_evidence_ids, selected_rows)
-
-    review_messages: list[DiagnosisReviewMessage] = []
-    review_redactions = 0
-    for item in snapshot_messages:
-        content, hits = redact_secrets(str(item["content"]))
-        review_redactions += hits
-        review_messages.append(
-            DiagnosisReviewMessage(
-                id=int(item["id"]),
-                kind=item["kind"],
-                author_type=item["author_type"],
-                content=content,
-            )
-        )
-
+    base = prepared.base_preview
     data = base.model_dump()
     data.update(
         {
-            "preview_digest": _review_digest(base, version, review_messages),
-            "redactions_applied": base.redactions_applied + review_redactions,
+            "preview_digest": review_digest(base, version, prepared.review_messages),
+            "redactions_applied": base.redactions_applied + prepared.review_redactions_applied,
             "local_only": True,
             "consent_for_diagnosis": False,
             "submission_allowed": False,
             "context_version_id": version.id,
             "context_version_digest": version.digest,
             "review_input_authority": "user_authored_context_only",
-            "review_messages": [message.model_dump() for message in review_messages],
-            "review_redactions_applied": review_redactions,
+            "review_messages": [message.model_dump() for message in prepared.review_messages],
+            "review_redactions_applied": prepared.review_redactions_applied,
         }
     )
     return DiagnosisReviewPreview.model_validate(data)

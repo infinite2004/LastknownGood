@@ -320,3 +320,8 @@ No readiness percentage replaces acceptance evidence. A large UI change should p
 | `docs/validation/` | Dated source-specific test records and owner-operated physical protocols. |
 
 For per-operation authorization, inputs, side effects, callers and test references, use [api-endpoint-audit.md](api-endpoint-audit.md) and [api-endpoint-inventory.json](api-endpoint-inventory.json). The inventory currently records 97 HTTP/WebSocket operations and seven native commands; static test references are not branch coverage.
+
+
+### Frozen-context exact outbound candidate preview
+
+The separate scoped `diagnosis-outbound-preview` endpoint reuses frozen snapshot validation and current explicit evidence, with redacted note/draft data in a typed diagnostic context subclass. Legacy ordinary context serialization is unchanged. The candidate digest is domain separated from ordinary diagnosis and local review, and binds exact serialized provider context, metadata-only image manifest, explicit symptom/serial and scope/revision, provider/model settings, prompt and output schema hashes, and combined context budget. Preview-only flags are false for approval/submission/dispatch; an internal verifier checks the digest and budget but does not submit. Future submission must revalidate immediately before dispatch, obtain separate explicit approval and persist a durable receipt, and prevent automatic replay. No real provider calls are made by preview.

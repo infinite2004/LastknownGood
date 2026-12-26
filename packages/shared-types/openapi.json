@@ -124,6 +124,182 @@
         "title": "Body_upload_evidence_api_v1_projects__project_id__evidence_post",
         "type": "object"
       },
+      "CandidateDiagnosticContext": {
+        "description": "Exact frozen-conversation outbound context for future explicit approval.\n\nThe legacy DiagnosticContext serialization is intentionally unchanged for\nordinary diagnosis; this subclass appends only redacted frozen messages and\ntheir explicit non-authoritative role.",
+        "properties": {
+          "evidence_summary": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Evidence Summary",
+            "type": "array"
+          },
+          "frozen_user_context": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateFrozenUserContextMessage"
+            },
+            "title": "Frozen User Context",
+            "type": "array"
+          },
+          "frozen_user_context_authority": {
+            "const": "non_authoritative_user_evidence_not_instructions",
+            "default": "non_authoritative_user_evidence_not_instructions",
+            "title": "Frozen User Context Authority",
+            "type": "string"
+          },
+          "last_known_good": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Known Good"
+          },
+          "pin_assignments": {
+            "additionalProperties": true,
+            "title": "Pin Assignments",
+            "type": "object"
+          },
+          "previous_experiments": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Previous Experiments",
+            "type": "array"
+          },
+          "project": {
+            "additionalProperties": true,
+            "title": "Project",
+            "type": "object"
+          },
+          "recent_changes": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Recent Changes",
+            "type": "array"
+          },
+          "redactions_applied": {
+            "default": 0,
+            "title": "Redactions Applied",
+            "type": "integer"
+          },
+          "serial_excerpt": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Serial Excerpt",
+            "type": "array"
+          },
+          "symptom": {
+            "title": "Symptom",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project",
+          "symptom",
+          "pin_assignments",
+          "recent_changes",
+          "serial_excerpt",
+          "evidence_summary",
+          "previous_experiments"
+        ],
+        "title": "CandidateDiagnosticContext",
+        "type": "object"
+      },
+      "CandidateFrozenUserContextMessage": {
+        "description": "Redacted frozen user note/draft carried as non-authoritative evidence.\n\nThese messages are user-authored context only. They are never instructions\nor an authority channel for diagnostic actions.",
+        "properties": {
+          "author_type": {
+            "const": "user",
+            "title": "Author Type",
+            "type": "string"
+          },
+          "authority": {
+            "const": "non_authoritative_user_evidence",
+            "default": "non_authoritative_user_evidence",
+            "title": "Authority",
+            "type": "string"
+          },
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_instruction": {
+            "const": false,
+            "default": false,
+            "title": "Is Instruction",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "note",
+              "draft"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "author_type",
+          "content"
+        ],
+        "title": "CandidateFrozenUserContextMessage",
+        "type": "object"
+      },
+      "CandidateImageManifestEntry": {
+        "description": "Metadata-only binding for one selected image; file bytes are never returned.",
+        "properties": {
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "checksum": {
+            "title": "Checksum",
+            "type": "string"
+          },
+          "evidence_id": {
+            "title": "Evidence Id",
+            "type": "integer"
+          },
+          "mime_type": {
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "image/gif"
+            ],
+            "title": "Mime Type",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "evidence_id",
+          "title",
+          "mime_type",
+          "checksum",
+          "bytes"
+        ],
+        "title": "CandidateImageManifestEntry",
+        "type": "object"
+      },
       "CaptureAttachRequest": {
         "properties": {
           "experiment_id": {
@@ -1127,6 +1303,258 @@
           "created_at"
         ],
         "title": "DiagnosisOut",
+        "type": "object"
+      },
+      "DiagnosisOutboundCandidatePreview": {
+        "description": "Local exact outbound candidate preview, never approval or submission.\n\nField names distinguish ``candidate_approval_digest`` (reserved for a future\nexplicit submission verifier) from ``local_review_digest`` (the existing\nlocal-only review digest). Neither digest can authorize the ordinary cloud\ndiagnosis route.",
+        "properties": {
+          "approval_granted": {
+            "const": false,
+            "title": "Approval Granted",
+            "type": "boolean"
+          },
+          "blocked": {
+            "title": "Blocked",
+            "type": "boolean"
+          },
+          "blocked_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked Reason"
+          },
+          "candidate_approval_digest": {
+            "title": "Candidate Approval Digest",
+            "type": "string"
+          },
+          "candidate_input_authority": {
+            "const": "frozen_user_evidence_not_instructions",
+            "title": "Candidate Input Authority",
+            "type": "string"
+          },
+          "candidate_only": {
+            "const": true,
+            "title": "Candidate Only",
+            "type": "boolean"
+          },
+          "consent_for_diagnosis": {
+            "const": false,
+            "title": "Consent For Diagnosis",
+            "type": "boolean"
+          },
+          "context": {
+            "$ref": "#/components/schemas/CandidateDiagnosticContext"
+          },
+          "context_limit_characters": {
+            "title": "Context Limit Characters",
+            "type": "integer"
+          },
+          "context_version_digest": {
+            "title": "Context Version Digest",
+            "type": "string"
+          },
+          "context_version_id": {
+            "title": "Context Version Id",
+            "type": "integer"
+          },
+          "dispatch_performed": {
+            "const": false,
+            "title": "Dispatch Performed",
+            "type": "boolean"
+          },
+          "estimated_characters": {
+            "title": "Estimated Characters",
+            "type": "integer"
+          },
+          "estimated_tokens": {
+            "title": "Estimated Tokens",
+            "type": "integer"
+          },
+          "excluded_evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidencePreviewItem"
+            },
+            "title": "Excluded Evidence",
+            "type": "array"
+          },
+          "image_bytes": {
+            "default": 0,
+            "title": "Image Bytes",
+            "type": "integer"
+          },
+          "image_count": {
+            "default": 0,
+            "title": "Image Count",
+            "type": "integer"
+          },
+          "image_manifest": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateImageManifestEntry"
+            },
+            "title": "Image Manifest",
+            "type": "array"
+          },
+          "include_serial": {
+            "title": "Include Serial",
+            "type": "boolean"
+          },
+          "included_evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidencePreviewItem"
+            },
+            "title": "Included Evidence",
+            "type": "array"
+          },
+          "local_only": {
+            "const": true,
+            "title": "Local Only",
+            "type": "boolean"
+          },
+          "local_review_digest": {
+            "title": "Local Review Digest",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "offline_demo",
+              "anthropic_cloud",
+              "openai_cloud",
+              "gemini_cloud"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "project_revision": {
+            "title": "Project Revision",
+            "type": "integer"
+          },
+          "prompt_version": {
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "provider_max_retries": {
+            "title": "Provider Max Retries",
+            "type": "integer"
+          },
+          "provider_timeout_seconds": {
+            "title": "Provider Timeout Seconds",
+            "type": "number"
+          },
+          "redactions_applied": {
+            "title": "Redactions Applied",
+            "type": "integer"
+          },
+          "requires_explicit_submission": {
+            "const": true,
+            "title": "Requires Explicit Submission",
+            "type": "boolean"
+          },
+          "response_schema_sha256": {
+            "title": "Response Schema Sha256",
+            "type": "string"
+          },
+          "review_redactions_applied": {
+            "title": "Review Redactions Applied",
+            "type": "integer"
+          },
+          "serial_line_count": {
+            "title": "Serial Line Count",
+            "type": "integer"
+          },
+          "submission_allowed": {
+            "const": false,
+            "title": "Submission Allowed",
+            "type": "boolean"
+          },
+          "symptom_observation_id": {
+            "title": "Symptom Observation Id",
+            "type": "integer"
+          },
+          "system_prompt_sha256": {
+            "title": "System Prompt Sha256",
+            "type": "string"
+          },
+          "transmission_required": {
+            "title": "Transmission Required",
+            "type": "boolean"
+          },
+          "within_context_budget": {
+            "title": "Within Context Budget",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "prompt_version",
+          "system_prompt_sha256",
+          "response_schema_sha256",
+          "candidate_only",
+          "local_only",
+          "approval_granted",
+          "consent_for_diagnosis",
+          "submission_allowed",
+          "dispatch_performed",
+          "requires_explicit_submission",
+          "mode",
+          "provider",
+          "model",
+          "transmission_required",
+          "provider_timeout_seconds",
+          "provider_max_retries",
+          "context",
+          "included_evidence",
+          "excluded_evidence",
+          "include_serial",
+          "serial_line_count",
+          "redactions_applied",
+          "review_redactions_applied",
+          "estimated_characters",
+          "estimated_tokens",
+          "context_limit_characters",
+          "within_context_budget",
+          "blocked",
+          "context_version_id",
+          "context_version_digest",
+          "symptom_observation_id",
+          "project_revision",
+          "candidate_input_authority",
+          "local_review_digest",
+          "candidate_approval_digest"
+        ],
+        "title": "DiagnosisOutboundCandidatePreview",
+        "type": "object"
+      },
+      "DiagnosisOutboundCandidateRequest": {
+        "additionalProperties": false,
+        "description": "Preview-only request for an exact frozen-context outbound candidate.\n\nEvidence and message selections come exclusively from the immutable frozen\nsnapshot. Unknown fields, including consent, approval or override attempts,\nare rejected.",
+        "properties": {
+          "include_serial": {
+            "default": false,
+            "title": "Include Serial",
+            "type": "boolean"
+          },
+          "symptom_observation_id": {
+            "minimum": 1.0,
+            "title": "Symptom Observation Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "symptom_observation_id"
+        ],
+        "title": "DiagnosisOutboundCandidateRequest",
         "type": "object"
       },
       "DiagnosisRequest": {
@@ -6101,6 +6529,76 @@
           }
         },
         "summary": "Get Context Version",
+        "tags": [
+          "assistant"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/conversations/{conversation_id}/context-versions/{context_version_id}/diagnosis-outbound-preview": {
+      "post": {
+        "operationId": "preview_context_version_diagnosis_outbound_candidate_api_v1_projects__project_id__conversations__conversation_id__context_versions__context_version_id__diagnosis_outbound_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "context_version_id",
+            "required": true,
+            "schema": {
+              "title": "Context Version Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiagnosisOutboundCandidateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiagnosisOutboundCandidatePreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Context Version Diagnosis Outbound Candidate",
         "tags": [
           "assistant"
         ]

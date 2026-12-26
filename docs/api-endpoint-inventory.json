@@ -74,6 +74,7 @@
         "apps/backend/tests/test_api_projects.py",
         "apps/backend/tests/test_assistant_conversations.py",
         "apps/backend/tests/test_assistant_diagnosis_review.py",
+        "apps/backend/tests/test_assistant_outbound_candidate.py",
         "apps/backend/tests/test_auth_boundary.py",
         "apps/backend/tests/test_e2e_happy_path.py"
       ],
@@ -1497,6 +1498,7 @@
       "direct_test_call_sites": [
         "apps/backend/tests/test_assistant_conversations.py",
         "apps/backend/tests/test_assistant_diagnosis_review.py",
+        "apps/backend/tests/test_assistant_outbound_candidate.py",
         "apps/backend/tests/test_downloads_and_provenance.py"
       ],
       "errors": [
@@ -1619,6 +1621,7 @@
       "deprecated": false,
       "direct_test_call_sites": [
         "apps/backend/tests/test_assistant_diagnosis_review.py",
+        "apps/backend/tests/test_assistant_outbound_candidate.py",
         "apps/backend/tests/test_evidence_extraction_and_preview.py",
         "apps/backend/tests/test_hypothesis_grounding.py"
       ],
@@ -2485,6 +2488,7 @@
         "apps/backend/tests/test_api_projects.py",
         "apps/backend/tests/test_assistant_conversations.py",
         "apps/backend/tests/test_assistant_diagnosis_review.py",
+        "apps/backend/tests/test_assistant_outbound_candidate.py",
         "apps/backend/tests/test_capture_inbox.py",
         "apps/backend/tests/test_e2e_happy_path.py",
         "apps/backend/tests/test_hypothesis_grounding.py",
@@ -2552,6 +2556,7 @@
         "apps/backend/tests/test_api_projects.py",
         "apps/backend/tests/test_assistant_conversations.py",
         "apps/backend/tests/test_assistant_diagnosis_review.py",
+        "apps/backend/tests/test_assistant_outbound_candidate.py",
         "apps/backend/tests/test_serial_endpoint_hardening.py"
       ],
       "errors": [
@@ -2616,6 +2621,7 @@
       "direct_test_call_sites": [
         "apps/backend/tests/test_api_projects.py",
         "apps/backend/tests/test_assistant_diagnosis_review.py",
+        "apps/backend/tests/test_assistant_outbound_candidate.py",
         "apps/backend/tests/test_capture_inbox.py",
         "apps/backend/tests/test_project_revision_integrity.py"
       ],
@@ -2687,6 +2693,7 @@
       "direct_test_call_sites": [
         "apps/backend/tests/test_api_projects.py",
         "apps/backend/tests/test_assistant_diagnosis_review.py",
+        "apps/backend/tests/test_assistant_outbound_candidate.py",
         "apps/backend/tests/test_checkpoints_and_reports.py",
         "apps/backend/tests/test_diagnostic_benchmark.py",
         "apps/backend/tests/test_e2e_happy_path.py",
@@ -3122,7 +3129,7 @@
       "errors": [
         "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
       ],
-      "filesystem_network": "Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image preview; snapshots hold references/checksums without file bytes or paths; no provider/network calls.",
+      "filesystem_network": "Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image metadata/preview; snapshots and candidate bindings hold references/checksums/manifests without file bytes or paths; no provider/network calls.",
       "frontend_callers": [
         "apps/desktop/src/api/hooks.ts"
       ],
@@ -3131,7 +3138,7 @@
       "missing_tests": "Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.",
       "observed_handler_checks": [],
       "openapi_included": true,
-      "ownership": "Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected; local review bridge verifies snapshot digest, current message/evidence identity, eligibility and selected file-backed evidence bytes (including images).",
+      "ownership": "Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected; local review and outbound-candidate bridges verify snapshot digest, current message/evidence identity, eligibility and selected file-backed evidence bytes (including images).",
       "parameters": [
         {
           "in": "path",
@@ -3173,7 +3180,7 @@
         }
       ],
       "path": "/api/v1/projects/{project_id}/conversations",
-      "recommended_action": "Local storage and preview-only bridge; not provider consent; review digest is domain-separated from normal diagnosis approval; future cloud use needs separate exact review/approval.",
+      "recommended_action": "Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and future send needs a separate explicit submission/consent gate.",
       "request_schema": {},
       "response_schema": {
         "200": {
@@ -3211,13 +3218,14 @@
       "deprecated": false,
       "direct_test_call_sites": [
         "apps/backend/tests/test_assistant_conversations.py",
-        "apps/backend/tests/test_assistant_diagnosis_review.py"
+        "apps/backend/tests/test_assistant_diagnosis_review.py",
+        "apps/backend/tests/test_assistant_outbound_candidate.py"
       ],
       "errors": [
         "201",
         "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
       ],
-      "filesystem_network": "Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image preview; snapshots hold references/checksums without file bytes or paths; no provider/network calls.",
+      "filesystem_network": "Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image metadata/preview; snapshots and candidate bindings hold references/checksums/manifests without file bytes or paths; no provider/network calls.",
       "frontend_callers": [
         "apps/desktop/src/api/hooks.ts"
       ],
@@ -3226,7 +3234,7 @@
       "missing_tests": "Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.",
       "observed_handler_checks": [],
       "openapi_included": true,
-      "ownership": "Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected; local review bridge verifies snapshot digest, current message/evidence identity, eligibility and selected file-backed evidence bytes (including images).",
+      "ownership": "Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected; local review and outbound-candidate bridges verify snapshot digest, current message/evidence identity, eligibility and selected file-backed evidence bytes (including images).",
       "parameters": [
         {
           "in": "path",
@@ -3239,7 +3247,7 @@
         }
       ],
       "path": "/api/v1/projects/{project_id}/conversations",
-      "recommended_action": "Local storage and preview-only bridge; not provider consent; review digest is domain-separated from normal diagnosis approval; future cloud use needs separate exact review/approval.",
+      "recommended_action": "Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and future send needs a separate explicit submission/consent gate.",
       "request_schema": {
         "content": {
           "application/json": {
@@ -3272,7 +3280,7 @@
           "description": "Validation Error"
         }
       },
-      "side_effects": "Append-only local user notes/drafts, immutable canonical-JSON context snapshots and read-only local diagnosis-review previews; no project workflow, job, receipt or consent mutation.",
+      "side_effects": "Append-only local user notes/drafts, immutable canonical-JSON context snapshots, read-only local diagnosis-review previews and preview-only exact outbound-candidate previews; no project workflow, job, receipt, consent, provider or dispatch mutation.",
       "source": "apps/backend/app/api/routes/assistant.py",
       "transaction": "Commit/rollback + artifact callbacks before response (function-scoped get_db)."
     },
@@ -3286,7 +3294,7 @@
       "errors": [
         "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
       ],
-      "filesystem_network": "Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image preview; snapshots hold references/checksums without file bytes or paths; no provider/network calls.",
+      "filesystem_network": "Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image metadata/preview; snapshots and candidate bindings hold references/checksums/manifests without file bytes or paths; no provider/network calls.",
       "frontend_callers": [
         "apps/desktop/src/api/hooks.ts"
       ],
@@ -3295,7 +3303,7 @@
       "missing_tests": "Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.",
       "observed_handler_checks": [],
       "openapi_included": true,
-      "ownership": "Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected; local review bridge verifies snapshot digest, current message/evidence identity, eligibility and selected file-backed evidence bytes (including images).",
+      "ownership": "Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected; local review and outbound-candidate bridges verify snapshot digest, current message/evidence identity, eligibility and selected file-backed evidence bytes (including images).",
       "parameters": [
         {
           "in": "path",
@@ -3346,7 +3354,7 @@
         }
       ],
       "path": "/api/v1/projects/{project_id}/conversations/{conversation_id}/context-versions",
-      "recommended_action": "Local storage and preview-only bridge; not provider consent; review digest is domain-separated from normal diagnosis approval; future cloud use needs separate exact review/approval.",
+      "recommended_action": "Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and future send needs a separate explicit submission/consent gate.",
       "request_schema": {},
       "response_schema": {
         "200": {
@@ -3384,13 +3392,14 @@
       "deprecated": false,
       "direct_test_call_sites": [
         "apps/backend/tests/test_assistant_conversations.py",
-        "apps/backend/tests/test_assistant_diagnosis_review.py"
+        "apps/backend/tests/test_assistant_diagnosis_review.py",
+        "apps/backend/tests/test_assistant_outbound_candidate.py"
       ],
       "errors": [
         "201",
         "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
       ],
-      "filesystem_network": "Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image preview; snapshots hold references/checksums without file bytes or paths; no provider/network calls.",
+      "filesystem_network": "Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image metadata/preview; snapshots and candidate bindings hold references/checksums/manifests without file bytes or paths; no provider/network calls.",
       "frontend_callers": [
         "apps/desktop/src/api/hooks.ts"
       ],
@@ -3399,7 +3408,7 @@
       "missing_tests": "Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.",
       "observed_handler_checks": [],
       "openapi_included": true,
-      "ownership": "Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected; local review bridge verifies snapshot digest, current message/evidence identity, eligibility and selected file-backed evidence bytes (including images).",
+      "ownership": "Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected; local review and outbound-candidate bridges verify snapshot digest, current message/evidence identity, eligibility and selected file-backed evidence bytes (including images).",
       "parameters": [
         {
           "in": "path",
@@ -3421,7 +3430,7 @@
         }
       ],
       "path": "/api/v1/projects/{project_id}/conversations/{conversation_id}/context-versions",
-      "recommended_action": "Local storage and preview-only bridge; not provider consent; review digest is domain-separated from normal diagnosis approval; future cloud use needs separate exact review/approval.",
+      "recommended_action": "Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and future send needs a separate explicit submission/consent gate.",
       "request_schema": {
         "content": {
           "application/json": {
@@ -3454,7 +3463,7 @@
           "description": "Validation Error"
         }
       },
-      "side_effects": "Append-only local user notes/drafts, immutable canonical-JSON context snapshots and read-only local diagnosis-review previews; no project workflow, job, receipt or consent mutation.",
+      "side_effects": "Append-only local user notes/drafts, immutable canonical-JSON context snapshots, read-only local diagnosis-review previews and preview-only exact outbound-candidate previews; no project workflow, job, receipt, consent, provider or dispatch mutation.",
       "source": "apps/backend/app/api/routes/assistant.py",
       "transaction": "Commit/rollback + artifact callbacks before response (function-scoped get_db)."
     },
@@ -3469,7 +3478,7 @@
       "errors": [
         "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
       ],
-      "filesystem_network": "Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image preview; snapshots hold references/checksums without file bytes or paths; no provider/network calls.",
+      "filesystem_network": "Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image metadata/preview; snapshots and candidate bindings hold references/checksums/manifests without file bytes or paths; no provider/network calls.",
       "frontend_callers": [
         "apps/desktop/src/api/hooks.ts"
       ],
@@ -3478,7 +3487,7 @@
       "missing_tests": "Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.",
       "observed_handler_checks": [],
       "openapi_included": true,
-      "ownership": "Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected; local review bridge verifies snapshot digest, current message/evidence identity, eligibility and selected file-backed evidence bytes (including images).",
+      "ownership": "Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected; local review and outbound-candidate bridges verify snapshot digest, current message/evidence identity, eligibility and selected file-backed evidence bytes (including images).",
       "parameters": [
         {
           "in": "path",
@@ -3509,7 +3518,7 @@
         }
       ],
       "path": "/api/v1/projects/{project_id}/conversations/{conversation_id}/context-versions/{context_version_id}",
-      "recommended_action": "Local storage and preview-only bridge; not provider consent; review digest is domain-separated from normal diagnosis approval; future cloud use needs separate exact review/approval.",
+      "recommended_action": "Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and future send needs a separate explicit submission/consent gate.",
       "request_schema": {},
       "response_schema": {
         "200": {
@@ -3541,13 +3550,97 @@
       "authentication": "LaunchAuthMiddleware: per-launch Bearer + allowed Origin",
       "coverage_limit": "Static literal route references only; not measured branch coverage or a claim every behavior is tested.",
       "deprecated": false,
+      "direct_test_call_sites": [],
+      "errors": [
+        "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
+      ],
+      "filesystem_network": "Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image metadata/preview; snapshots and candidate bindings hold references/checksums/manifests without file bytes or paths; no provider/network calls.",
+      "frontend_callers": [],
+      "handler": "app.api.routes.assistant.preview_context_version_diagnosis_outbound_candidate",
+      "method": "POST",
+      "missing_tests": "No exact literal call-site match. May be covered indirectly; add targeted regression for changed behavior.",
+      "observed_handler_checks": [],
+      "openapi_included": true,
+      "ownership": "Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected; local review and outbound-candidate bridges verify snapshot digest, current message/evidence identity, eligibility and selected file-backed evidence bytes (including images).",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "project_id",
+          "required": true,
+          "schema": {
+            "title": "Project Id",
+            "type": "integer"
+          }
+        },
+        {
+          "in": "path",
+          "name": "conversation_id",
+          "required": true,
+          "schema": {
+            "title": "Conversation Id",
+            "type": "integer"
+          }
+        },
+        {
+          "in": "path",
+          "name": "context_version_id",
+          "required": true,
+          "schema": {
+            "title": "Context Version Id",
+            "type": "integer"
+          }
+        }
+      ],
+      "path": "/api/v1/projects/{project_id}/conversations/{conversation_id}/context-versions/{context_version_id}/diagnosis-outbound-preview",
+      "recommended_action": "Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and future send needs a separate explicit submission/consent gate.",
+      "request_schema": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/DiagnosisOutboundCandidateRequest"
+            }
+          }
+        },
+        "required": true
+      },
+      "response_schema": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiagnosisOutboundCandidatePreview"
+              }
+            }
+          },
+          "description": "Successful Response"
+        },
+        "422": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HTTPValidationError"
+              }
+            }
+          },
+          "description": "Validation Error"
+        }
+      },
+      "side_effects": "Append-only local user notes/drafts, immutable canonical-JSON context snapshots, read-only local diagnosis-review previews and preview-only exact outbound-candidate previews; no project workflow, job, receipt, consent, provider or dispatch mutation.",
+      "source": "apps/backend/app/api/routes/assistant.py",
+      "transaction": "Commit/rollback + artifact callbacks before response (function-scoped get_db)."
+    },
+    {
+      "authentication": "LaunchAuthMiddleware: per-launch Bearer + allowed Origin",
+      "coverage_limit": "Static literal route references only; not measured branch coverage or a claim every behavior is tested.",
+      "deprecated": false,
       "direct_test_call_sites": [
-        "apps/backend/tests/test_assistant_diagnosis_review.py"
+        "apps/backend/tests/test_assistant_diagnosis_review.py",
+        "apps/backend/tests/test_assistant_outbound_candidate.py"
       ],
       "errors": [
         "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
       ],
-      "filesystem_network": "Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image preview; snapshots hold references/checksums without file bytes or paths; no provider/network calls.",
+      "filesystem_network": "Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image metadata/preview; snapshots and candidate bindings hold references/checksums/manifests without file bytes or paths; no provider/network calls.",
       "frontend_callers": [
         "apps/desktop/src/api/hooks.ts"
       ],
@@ -3556,7 +3649,7 @@
       "missing_tests": "Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.",
       "observed_handler_checks": [],
       "openapi_included": true,
-      "ownership": "Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected; local review bridge verifies snapshot digest, current message/evidence identity, eligibility and selected file-backed evidence bytes (including images).",
+      "ownership": "Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected; local review and outbound-candidate bridges verify snapshot digest, current message/evidence identity, eligibility and selected file-backed evidence bytes (including images).",
       "parameters": [
         {
           "in": "path",
@@ -3587,7 +3680,7 @@
         }
       ],
       "path": "/api/v1/projects/{project_id}/conversations/{conversation_id}/context-versions/{context_version_id}/diagnosis-review",
-      "recommended_action": "Local storage and preview-only bridge; not provider consent; review digest is domain-separated from normal diagnosis approval; future cloud use needs separate exact review/approval.",
+      "recommended_action": "Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and future send needs a separate explicit submission/consent gate.",
       "request_schema": {
         "content": {
           "application/json": {
@@ -3620,7 +3713,7 @@
           "description": "Validation Error"
         }
       },
-      "side_effects": "Append-only local user notes/drafts, immutable canonical-JSON context snapshots and read-only local diagnosis-review previews; no project workflow, job, receipt or consent mutation.",
+      "side_effects": "Append-only local user notes/drafts, immutable canonical-JSON context snapshots, read-only local diagnosis-review previews and preview-only exact outbound-candidate previews; no project workflow, job, receipt, consent, provider or dispatch mutation.",
       "source": "apps/backend/app/api/routes/assistant.py",
       "transaction": "Commit/rollback + artifact callbacks before response (function-scoped get_db)."
     },
@@ -3634,7 +3727,7 @@
       "errors": [
         "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
       ],
-      "filesystem_network": "Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image preview; snapshots hold references/checksums without file bytes or paths; no provider/network calls.",
+      "filesystem_network": "Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image metadata/preview; snapshots and candidate bindings hold references/checksums/manifests without file bytes or paths; no provider/network calls.",
       "frontend_callers": [
         "apps/desktop/src/api/hooks.ts"
       ],
@@ -3643,7 +3736,7 @@
       "missing_tests": "Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.",
       "observed_handler_checks": [],
       "openapi_included": true,
-      "ownership": "Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected; local review bridge verifies snapshot digest, current message/evidence identity, eligibility and selected file-backed evidence bytes (including images).",
+      "ownership": "Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected; local review and outbound-candidate bridges verify snapshot digest, current message/evidence identity, eligibility and selected file-backed evidence bytes (including images).",
       "parameters": [
         {
           "in": "path",
@@ -3694,7 +3787,7 @@
         }
       ],
       "path": "/api/v1/projects/{project_id}/conversations/{conversation_id}/messages",
-      "recommended_action": "Local storage and preview-only bridge; not provider consent; review digest is domain-separated from normal diagnosis approval; future cloud use needs separate exact review/approval.",
+      "recommended_action": "Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and future send needs a separate explicit submission/consent gate.",
       "request_schema": {},
       "response_schema": {
         "200": {
@@ -3732,13 +3825,14 @@
       "deprecated": false,
       "direct_test_call_sites": [
         "apps/backend/tests/test_assistant_conversations.py",
-        "apps/backend/tests/test_assistant_diagnosis_review.py"
+        "apps/backend/tests/test_assistant_diagnosis_review.py",
+        "apps/backend/tests/test_assistant_outbound_candidate.py"
       ],
       "errors": [
         "201",
         "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
       ],
-      "filesystem_network": "Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image preview; snapshots hold references/checksums without file bytes or paths; no provider/network calls.",
+      "filesystem_network": "Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image metadata/preview; snapshots and candidate bindings hold references/checksums/manifests without file bytes or paths; no provider/network calls.",
       "frontend_callers": [
         "apps/desktop/src/api/hooks.ts"
       ],
@@ -3747,7 +3841,7 @@
       "missing_tests": "Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.",
       "observed_handler_checks": [],
       "openapi_included": true,
-      "ownership": "Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected; local review bridge verifies snapshot digest, current message/evidence identity, eligibility and selected file-backed evidence bytes (including images).",
+      "ownership": "Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected; local review and outbound-candidate bridges verify snapshot digest, current message/evidence identity, eligibility and selected file-backed evidence bytes (including images).",
       "parameters": [
         {
           "in": "path",
@@ -3769,7 +3863,7 @@
         }
       ],
       "path": "/api/v1/projects/{project_id}/conversations/{conversation_id}/messages",
-      "recommended_action": "Local storage and preview-only bridge; not provider consent; review digest is domain-separated from normal diagnosis approval; future cloud use needs separate exact review/approval.",
+      "recommended_action": "Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and future send needs a separate explicit submission/consent gate.",
       "request_schema": {
         "content": {
           "application/json": {
@@ -3802,7 +3896,7 @@
           "description": "Validation Error"
         }
       },
-      "side_effects": "Append-only local user notes/drafts, immutable canonical-JSON context snapshots and read-only local diagnosis-review previews; no project workflow, job, receipt or consent mutation.",
+      "side_effects": "Append-only local user notes/drafts, immutable canonical-JSON context snapshots, read-only local diagnosis-review previews and preview-only exact outbound-candidate previews; no project workflow, job, receipt, consent, provider or dispatch mutation.",
       "source": "apps/backend/app/api/routes/assistant.py",
       "transaction": "Commit/rollback + artifact callbacks before response (function-scoped get_db)."
     },
@@ -3812,6 +3906,7 @@
       "deprecated": false,
       "direct_test_call_sites": [
         "apps/backend/tests/test_assistant_diagnosis_review.py",
+        "apps/backend/tests/test_assistant_outbound_candidate.py",
         "apps/backend/tests/test_diagnosis_and_experiments.py",
         "apps/backend/tests/test_jobs.py"
       ],
@@ -3878,6 +3973,7 @@
       "deprecated": false,
       "direct_test_call_sites": [
         "apps/backend/tests/test_assistant_diagnosis_review.py",
+        "apps/backend/tests/test_assistant_outbound_candidate.py",
         "apps/backend/tests/test_capture_inbox.py",
         "apps/backend/tests/test_diagnosis_and_experiments.py",
         "apps/backend/tests/test_diagnosis_request_receipts.py",
@@ -3965,6 +4061,7 @@
       "deprecated": false,
       "direct_test_call_sites": [
         "apps/backend/tests/test_assistant_diagnosis_review.py",
+        "apps/backend/tests/test_assistant_outbound_candidate.py",
         "apps/backend/tests/test_diagnosis_request_receipts.py",
         "apps/backend/tests/test_evidence_extraction_and_preview.py",
         "apps/backend/tests/test_hypothesis_grounding.py",
@@ -4046,6 +4143,7 @@
       "deprecated": false,
       "direct_test_call_sites": [
         "apps/backend/tests/test_assistant_diagnosis_review.py",
+        "apps/backend/tests/test_assistant_outbound_candidate.py",
         "apps/backend/tests/test_diagnosis_request_receipts.py",
         "apps/backend/tests/test_jobs.py"
       ],
@@ -4193,6 +4291,7 @@
       "direct_test_call_sites": [
         "apps/backend/tests/test_assistant_conversations.py",
         "apps/backend/tests/test_assistant_diagnosis_review.py",
+        "apps/backend/tests/test_assistant_outbound_candidate.py",
         "apps/backend/tests/test_diagnosis_and_experiments.py",
         "apps/backend/tests/test_diagnostic_benchmark.py",
         "apps/backend/tests/test_downloads_and_provenance.py",
@@ -4342,6 +4441,7 @@
       "direct_test_call_sites": [
         "apps/backend/tests/test_assistant_conversations.py",
         "apps/backend/tests/test_assistant_diagnosis_review.py",
+        "apps/backend/tests/test_assistant_outbound_candidate.py",
         "apps/backend/tests/test_diagnosis_request_receipts.py",
         "apps/backend/tests/test_jobs.py"
       ],
@@ -4471,6 +4571,7 @@
       "deprecated": false,
       "direct_test_call_sites": [
         "apps/backend/tests/test_assistant_diagnosis_review.py",
+        "apps/backend/tests/test_assistant_outbound_candidate.py",
         "apps/backend/tests/test_capture_inbox.py",
         "apps/backend/tests/test_checkpoints_and_reports.py",
         "apps/backend/tests/test_diagnosis_and_experiments.py",
@@ -5229,6 +5330,7 @@
       "direct_test_call_sites": [
         "apps/backend/tests/test_api_projects.py",
         "apps/backend/tests/test_assistant_diagnosis_review.py",
+        "apps/backend/tests/test_assistant_outbound_candidate.py",
         "apps/backend/tests/test_capture_inbox.py",
         "apps/backend/tests/test_e2e_happy_path.py",
         "apps/backend/tests/test_firmware_watcher_lifecycle.py",

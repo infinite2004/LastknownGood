@@ -12,7 +12,7 @@ Deprecated restore-dry-run retains legacy extraction behavior; only generated-cl
 
 Diagnosis sync/regenerate/jobs share orchestration. The UI prefers jobs. Cloud request receipts consume request IDs before I/O; interrupted cloud work cannot auto-retry. Explicit evidence deletion retains tombstones/IDs/checksums; content is gone (410) and current context excludes it. Import source labels remain unverified claims.
 
-Inventory: **97 HTTP-method/WebSocket operations**, **7 native commands**. No duplicate mounted method/path pairs found.
+Inventory: **98 HTTP-method/WebSocket operations**, **7 native commands**. No duplicate mounted method/path pairs found.
 
 ## GET `/api/v1/boards`
 
@@ -26,7 +26,7 @@ Inventory: **97 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Filesystem/network: No filesystem mutation; no network.
 - Expected errors: 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/api/hooks.ts`.
-- Existing direct test call sites: `apps/backend/tests/test_api_projects.py`, `apps/backend/tests/test_assistant_conversations.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_auth_boundary.py`, `apps/backend/tests/test_e2e_happy_path.py`.
+- Existing direct test call sites: `apps/backend/tests/test_api_projects.py`, `apps/backend/tests/test_assistant_conversations.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`, `apps/backend/tests/test_auth_boundary.py`, `apps/backend/tests/test_e2e_happy_path.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Keep health minimal/public; catalogue is authenticated.
 
@@ -410,7 +410,7 @@ Inventory: **97 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Filesystem/network: Bounded evidence files/context; approved cloud generation or explicit health only; jobs use independent sessions.
 - Expected errors: 204, 404, 410, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/api/hooks.ts`.
-- Existing direct test call sites: `apps/backend/tests/test_assistant_conversations.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_downloads_and_provenance.py`.
+- Existing direct test call sites: `apps/backend/tests/test_assistant_conversations.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`, `apps/backend/tests/test_downloads_and_provenance.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Desktop uses diagnosis-jobs; keep synchronous/regenerate compatibility. Cloud retry requires new review; offline fallback is explicit.
 
@@ -442,7 +442,7 @@ Inventory: **97 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Filesystem/network: Bounded evidence files/context; approved cloud generation or explicit health only; jobs use independent sessions.
 - Expected errors: 404, 410, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/api/hooks.ts`.
-- Existing direct test call sites: `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_evidence_extraction_and_preview.py`, `apps/backend/tests/test_hypothesis_grounding.py`.
+- Existing direct test call sites: `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`, `apps/backend/tests/test_evidence_extraction_and_preview.py`, `apps/backend/tests/test_hypothesis_grounding.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Desktop uses diagnosis-jobs; keep synchronous/regenerate compatibility. Cloud retry requires new review; offline fallback is explicit.
 
@@ -666,7 +666,7 @@ Inventory: **97 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Filesystem/network: Owned project directories/watchers/checkpoints; local Git status/diff only, no remote push.
 - Expected errors: 201, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/api/hooks.ts`.
-- Existing direct test call sites: `apps/backend/tests/test_api_projects.py`, `apps/backend/tests/test_assistant_conversations.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_capture_inbox.py`, `apps/backend/tests/test_e2e_happy_path.py`, `apps/backend/tests/test_hypothesis_grounding.py`, `apps/backend/tests/test_project_revision_integrity.py`, `apps/backend/tests/test_typed_actions.py`.
+- Existing direct test call sites: `apps/backend/tests/test_api_projects.py`, `apps/backend/tests/test_assistant_conversations.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`, `apps/backend/tests/test_capture_inbox.py`, `apps/backend/tests/test_e2e_happy_path.py`, `apps/backend/tests/test_hypothesis_grounding.py`, `apps/backend/tests/test_project_revision_integrity.py`, `apps/backend/tests/test_typed_actions.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Preserve archival/revision boundaries; real firmware/device validation pending.
 
@@ -682,7 +682,7 @@ Inventory: **97 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Filesystem/network: Owned project directories/watchers/checkpoints; local Git status/diff only, no remote push.
 - Expected errors: 204, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/api/hooks.ts`, `apps/desktop/src/components/TopNav.tsx`, `apps/desktop/src/screens/CaptureInbox.tsx`, `apps/desktop/src/screens/Checkpoints.tsx`, `apps/desktop/src/screens/EngineeringAssistant.tsx`, `apps/desktop/src/screens/JobsRecovery.tsx`, `apps/desktop/src/screens/NewProject.tsx`, `apps/desktop/src/screens/ProjectList.tsx`, `apps/desktop/src/screens/ProjectSettings.tsx`.
-- Existing direct test call sites: `apps/backend/tests/test_api_projects.py`, `apps/backend/tests/test_assistant_conversations.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_serial_endpoint_hardening.py`.
+- Existing direct test call sites: `apps/backend/tests/test_api_projects.py`, `apps/backend/tests/test_assistant_conversations.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`, `apps/backend/tests/test_serial_endpoint_hardening.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Preserve archival/revision boundaries; real firmware/device validation pending.
 
@@ -698,7 +698,7 @@ Inventory: **97 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Filesystem/network: Owned project directories/watchers/checkpoints; local Git status/diff only, no remote push.
 - Expected errors: 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/api/hooks.ts`, `apps/desktop/src/components/TopNav.tsx`, `apps/desktop/src/screens/CaptureInbox.tsx`, `apps/desktop/src/screens/Checkpoints.tsx`, `apps/desktop/src/screens/EngineeringAssistant.tsx`, `apps/desktop/src/screens/JobsRecovery.tsx`, `apps/desktop/src/screens/NewProject.tsx`, `apps/desktop/src/screens/ProjectList.tsx`, `apps/desktop/src/screens/ProjectSettings.tsx`.
-- Existing direct test call sites: `apps/backend/tests/test_api_projects.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_capture_inbox.py`, `apps/backend/tests/test_project_revision_integrity.py`.
+- Existing direct test call sites: `apps/backend/tests/test_api_projects.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`, `apps/backend/tests/test_capture_inbox.py`, `apps/backend/tests/test_project_revision_integrity.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Preserve archival/revision boundaries; real firmware/device validation pending.
 
@@ -714,7 +714,7 @@ Inventory: **97 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Filesystem/network: Owned project directories/watchers/checkpoints; local Git status/diff only, no remote push.
 - Expected errors: 409, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/api/hooks.ts`, `apps/desktop/src/components/TopNav.tsx`, `apps/desktop/src/screens/CaptureInbox.tsx`, `apps/desktop/src/screens/Checkpoints.tsx`, `apps/desktop/src/screens/EngineeringAssistant.tsx`, `apps/desktop/src/screens/JobsRecovery.tsx`, `apps/desktop/src/screens/NewProject.tsx`, `apps/desktop/src/screens/ProjectList.tsx`, `apps/desktop/src/screens/ProjectSettings.tsx`.
-- Existing direct test call sites: `apps/backend/tests/test_api_projects.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_checkpoints_and_reports.py`, `apps/backend/tests/test_diagnostic_benchmark.py`, `apps/backend/tests/test_e2e_happy_path.py`, `apps/backend/tests/test_hypothesis_grounding.py`, `apps/backend/tests/test_jobs.py`, `apps/backend/tests/test_project_revision_integrity.py`, `apps/backend/tests/test_recovery_boundaries.py`, `apps/backend/tests/test_snapshot_producers.py`, `apps/backend/tests/test_typed_actions.py`.
+- Existing direct test call sites: `apps/backend/tests/test_api_projects.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`, `apps/backend/tests/test_checkpoints_and_reports.py`, `apps/backend/tests/test_diagnostic_benchmark.py`, `apps/backend/tests/test_e2e_happy_path.py`, `apps/backend/tests/test_hypothesis_grounding.py`, `apps/backend/tests/test_jobs.py`, `apps/backend/tests/test_project_revision_integrity.py`, `apps/backend/tests/test_recovery_boundaries.py`, `apps/backend/tests/test_snapshot_producers.py`, `apps/backend/tests/test_typed_actions.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Preserve archival/revision boundaries; real firmware/device validation pending.
 
@@ -804,15 +804,15 @@ Inventory: **97 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Request schema / limits: `{"body":{},"parameters":[{"in":"path","name":"project_id","required":true,"schema":{"title":"Project Id","type":"integer"}},{"in":"query","name":"limit","required":false,"schema":{"default":100,"maximum":200,"minimum":1,"title":"Limit","type":"integer"}},{"in":"query","name":"before_id","required":false,"schema":{"anyOf":[{"minimum":1,"type":"integer"},{"type":"null"}],"title":"Before Id"}}]}`.
 - Response schema: `{"200":{"content":{"application/json":{"schema":{"items":{"$ref":"#/components/schemas/ConversationOut"},"title":"Response List Conversations Api V1 Projects  Project Id  Conversations Get","type":"array"}}},"description":"Successful Response"},"422":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}},"description":"Validation Error"}}`.
 - Authentication: LaunchAuthMiddleware: per-launch Bearer + allowed Origin.
-- Ownership: Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected; local review bridge verifies snapshot digest, current message/evidence identity, eligibility and selected file-backed evidence bytes (including images). Observed handler checks: `delegated/global`.
+- Ownership: Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected; local review and outbound-candidate bridges verify snapshot digest, current message/evidence identity, eligibility and selected file-backed evidence bytes (including images). Observed handler checks: `delegated/global`.
 - Transaction: Commit/rollback + artifact callbacks before response (function-scoped get_db).
 - Side effects: Read/prepare response; see handler/service effects below.
-- Filesystem/network: Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image preview; snapshots hold references/checksums without file bytes or paths; no provider/network calls.
+- Filesystem/network: Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image metadata/preview; snapshots and candidate bindings hold references/checksums/manifests without file bytes or paths; no provider/network calls.
 - Expected errors: 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/api/hooks.ts`.
 - Existing direct test call sites: `apps/backend/tests/test_assistant_conversations.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
-- Action: Local storage and preview-only bridge; not provider consent; review digest is domain-separated from normal diagnosis approval; future cloud use needs separate exact review/approval.
+- Action: Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and future send needs a separate explicit submission/consent gate.
 
 ## POST `/api/v1/projects/{project_id}/conversations`
 
@@ -820,15 +820,15 @@ Inventory: **97 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Request schema / limits: `{"body":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ConversationCreate"}}},"required":true},"parameters":[{"in":"path","name":"project_id","required":true,"schema":{"title":"Project Id","type":"integer"}}]}`.
 - Response schema: `{"201":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ConversationOut"}}},"description":"Successful Response"},"422":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}},"description":"Validation Error"}}`.
 - Authentication: LaunchAuthMiddleware: per-launch Bearer + allowed Origin.
-- Ownership: Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected; local review bridge verifies snapshot digest, current message/evidence identity, eligibility and selected file-backed evidence bytes (including images). Observed handler checks: `delegated/global`.
+- Ownership: Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected; local review and outbound-candidate bridges verify snapshot digest, current message/evidence identity, eligibility and selected file-backed evidence bytes (including images). Observed handler checks: `delegated/global`.
 - Transaction: Commit/rollback + artifact callbacks before response (function-scoped get_db).
-- Side effects: Append-only local user notes/drafts, immutable canonical-JSON context snapshots and read-only local diagnosis-review previews; no project workflow, job, receipt or consent mutation.
-- Filesystem/network: Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image preview; snapshots hold references/checksums without file bytes or paths; no provider/network calls.
+- Side effects: Append-only local user notes/drafts, immutable canonical-JSON context snapshots, read-only local diagnosis-review previews and preview-only exact outbound-candidate previews; no project workflow, job, receipt, consent, provider or dispatch mutation.
+- Filesystem/network: Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image metadata/preview; snapshots and candidate bindings hold references/checksums/manifests without file bytes or paths; no provider/network calls.
 - Expected errors: 201, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/api/hooks.ts`.
-- Existing direct test call sites: `apps/backend/tests/test_assistant_conversations.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`.
+- Existing direct test call sites: `apps/backend/tests/test_assistant_conversations.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
-- Action: Local storage and preview-only bridge; not provider consent; review digest is domain-separated from normal diagnosis approval; future cloud use needs separate exact review/approval.
+- Action: Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and future send needs a separate explicit submission/consent gate.
 
 ## GET `/api/v1/projects/{project_id}/conversations/{conversation_id}/context-versions`
 
@@ -836,15 +836,15 @@ Inventory: **97 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Request schema / limits: `{"body":{},"parameters":[{"in":"path","name":"project_id","required":true,"schema":{"title":"Project Id","type":"integer"}},{"in":"path","name":"conversation_id","required":true,"schema":{"title":"Conversation Id","type":"integer"}},{"in":"query","name":"limit","required":false,"schema":{"default":50,"maximum":200,"minimum":1,"title":"Limit","type":"integer"}},{"in":"query","name":"before_id","required":false,"schema":{"anyOf":[{"minimum":1,"type":"integer"},{"type":"null"}],"title":"Before Id"}}]}`.
 - Response schema: `{"200":{"content":{"application/json":{"schema":{"items":{"$ref":"#/components/schemas/ContextVersionSummary"},"title":"Response List Context Versions Api V1 Projects  Project Id  Conversations  Conversation Id  Context Versions Get","type":"array"}}},"description":"Successful Response"},"422":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}},"description":"Validation Error"}}`.
 - Authentication: LaunchAuthMiddleware: per-launch Bearer + allowed Origin.
-- Ownership: Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected; local review bridge verifies snapshot digest, current message/evidence identity, eligibility and selected file-backed evidence bytes (including images). Observed handler checks: `delegated/global`.
+- Ownership: Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected; local review and outbound-candidate bridges verify snapshot digest, current message/evidence identity, eligibility and selected file-backed evidence bytes (including images). Observed handler checks: `delegated/global`.
 - Transaction: Commit/rollback + artifact callbacks before response (function-scoped get_db).
 - Side effects: Read/prepare response; see handler/service effects below.
-- Filesystem/network: Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image preview; snapshots hold references/checksums without file bytes or paths; no provider/network calls.
+- Filesystem/network: Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image metadata/preview; snapshots and candidate bindings hold references/checksums/manifests without file bytes or paths; no provider/network calls.
 - Expected errors: 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/api/hooks.ts`.
 - Existing direct test call sites: `apps/backend/tests/test_assistant_conversations.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
-- Action: Local storage and preview-only bridge; not provider consent; review digest is domain-separated from normal diagnosis approval; future cloud use needs separate exact review/approval.
+- Action: Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and future send needs a separate explicit submission/consent gate.
 
 ## POST `/api/v1/projects/{project_id}/conversations/{conversation_id}/context-versions`
 
@@ -852,15 +852,15 @@ Inventory: **97 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Request schema / limits: `{"body":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ContextVersionCreate"}}},"required":true},"parameters":[{"in":"path","name":"project_id","required":true,"schema":{"title":"Project Id","type":"integer"}},{"in":"path","name":"conversation_id","required":true,"schema":{"title":"Conversation Id","type":"integer"}}]}`.
 - Response schema: `{"201":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ContextVersionOut"}}},"description":"Successful Response"},"422":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}},"description":"Validation Error"}}`.
 - Authentication: LaunchAuthMiddleware: per-launch Bearer + allowed Origin.
-- Ownership: Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected; local review bridge verifies snapshot digest, current message/evidence identity, eligibility and selected file-backed evidence bytes (including images). Observed handler checks: `delegated/global`.
+- Ownership: Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected; local review and outbound-candidate bridges verify snapshot digest, current message/evidence identity, eligibility and selected file-backed evidence bytes (including images). Observed handler checks: `delegated/global`.
 - Transaction: Commit/rollback + artifact callbacks before response (function-scoped get_db).
-- Side effects: Append-only local user notes/drafts, immutable canonical-JSON context snapshots and read-only local diagnosis-review previews; no project workflow, job, receipt or consent mutation.
-- Filesystem/network: Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image preview; snapshots hold references/checksums without file bytes or paths; no provider/network calls.
+- Side effects: Append-only local user notes/drafts, immutable canonical-JSON context snapshots, read-only local diagnosis-review previews and preview-only exact outbound-candidate previews; no project workflow, job, receipt, consent, provider or dispatch mutation.
+- Filesystem/network: Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image metadata/preview; snapshots and candidate bindings hold references/checksums/manifests without file bytes or paths; no provider/network calls.
 - Expected errors: 201, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/api/hooks.ts`.
-- Existing direct test call sites: `apps/backend/tests/test_assistant_conversations.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`.
+- Existing direct test call sites: `apps/backend/tests/test_assistant_conversations.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
-- Action: Local storage and preview-only bridge; not provider consent; review digest is domain-separated from normal diagnosis approval; future cloud use needs separate exact review/approval.
+- Action: Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and future send needs a separate explicit submission/consent gate.
 
 ## GET `/api/v1/projects/{project_id}/conversations/{conversation_id}/context-versions/{context_version_id}`
 
@@ -868,15 +868,31 @@ Inventory: **97 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Request schema / limits: `{"body":{},"parameters":[{"in":"path","name":"project_id","required":true,"schema":{"title":"Project Id","type":"integer"}},{"in":"path","name":"conversation_id","required":true,"schema":{"title":"Conversation Id","type":"integer"}},{"in":"path","name":"context_version_id","required":true,"schema":{"title":"Context Version Id","type":"integer"}}]}`.
 - Response schema: `{"200":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ContextVersionOut"}}},"description":"Successful Response"},"422":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}},"description":"Validation Error"}}`.
 - Authentication: LaunchAuthMiddleware: per-launch Bearer + allowed Origin.
-- Ownership: Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected; local review bridge verifies snapshot digest, current message/evidence identity, eligibility and selected file-backed evidence bytes (including images). Observed handler checks: `delegated/global`.
+- Ownership: Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected; local review and outbound-candidate bridges verify snapshot digest, current message/evidence identity, eligibility and selected file-backed evidence bytes (including images). Observed handler checks: `delegated/global`.
 - Transaction: Commit/rollback + artifact callbacks before response (function-scoped get_db).
 - Side effects: Read/prepare response; see handler/service effects below.
-- Filesystem/network: Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image preview; snapshots hold references/checksums without file bytes or paths; no provider/network calls.
+- Filesystem/network: Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image metadata/preview; snapshots and candidate bindings hold references/checksums/manifests without file bytes or paths; no provider/network calls.
 - Expected errors: 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/api/hooks.ts`.
 - Existing direct test call sites: `apps/backend/tests/test_assistant_conversations.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
-- Action: Local storage and preview-only bridge; not provider consent; review digest is domain-separated from normal diagnosis approval; future cloud use needs separate exact review/approval.
+- Action: Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and future send needs a separate explicit submission/consent gate.
+
+## POST `/api/v1/projects/{project_id}/conversations/{conversation_id}/context-versions/{context_version_id}/diagnosis-outbound-preview`
+
+- Handler: `app.api.routes.assistant.preview_context_version_diagnosis_outbound_candidate` (`apps/backend/app/api/routes/assistant.py`).
+- Request schema / limits: `{"body":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DiagnosisOutboundCandidateRequest"}}},"required":true},"parameters":[{"in":"path","name":"project_id","required":true,"schema":{"title":"Project Id","type":"integer"}},{"in":"path","name":"conversation_id","required":true,"schema":{"title":"Conversation Id","type":"integer"}},{"in":"path","name":"context_version_id","required":true,"schema":{"title":"Context Version Id","type":"integer"}}]}`.
+- Response schema: `{"200":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DiagnosisOutboundCandidatePreview"}}},"description":"Successful Response"},"422":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}},"description":"Validation Error"}}`.
+- Authentication: LaunchAuthMiddleware: per-launch Bearer + allowed Origin.
+- Ownership: Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected; local review and outbound-candidate bridges verify snapshot digest, current message/evidence identity, eligibility and selected file-backed evidence bytes (including images). Observed handler checks: `delegated/global`.
+- Transaction: Commit/rollback + artifact callbacks before response (function-scoped get_db).
+- Side effects: Append-only local user notes/drafts, immutable canonical-JSON context snapshots, read-only local diagnosis-review previews and preview-only exact outbound-candidate previews; no project workflow, job, receipt, consent, provider or dispatch mutation.
+- Filesystem/network: Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image metadata/preview; snapshots and candidate bindings hold references/checksums/manifests without file bytes or paths; no provider/network calls.
+- Expected errors: 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
+- Frontend callers: No exact active literal found; compatibility/native/dynamic review required.
+- Existing direct test call sites: None matched statically.
+- Missing tests: No exact literal call-site match. May be covered indirectly; add targeted regression for changed behavior.
+- Action: Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and future send needs a separate explicit submission/consent gate.
 
 ## POST `/api/v1/projects/{project_id}/conversations/{conversation_id}/context-versions/{context_version_id}/diagnosis-review`
 
@@ -884,15 +900,15 @@ Inventory: **97 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Request schema / limits: `{"body":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DiagnosisReviewRequest"}}},"required":true},"parameters":[{"in":"path","name":"project_id","required":true,"schema":{"title":"Project Id","type":"integer"}},{"in":"path","name":"conversation_id","required":true,"schema":{"title":"Conversation Id","type":"integer"}},{"in":"path","name":"context_version_id","required":true,"schema":{"title":"Context Version Id","type":"integer"}}]}`.
 - Response schema: `{"200":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/DiagnosisReviewPreview"}}},"description":"Successful Response"},"422":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}},"description":"Validation Error"}}`.
 - Authentication: LaunchAuthMiddleware: per-launch Bearer + allowed Origin.
-- Ownership: Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected; local review bridge verifies snapshot digest, current message/evidence identity, eligibility and selected file-backed evidence bytes (including images). Observed handler checks: `delegated/global`.
+- Ownership: Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected; local review and outbound-candidate bridges verify snapshot digest, current message/evidence identity, eligibility and selected file-backed evidence bytes (including images). Observed handler checks: `delegated/global`.
 - Transaction: Commit/rollback + artifact callbacks before response (function-scoped get_db).
-- Side effects: Append-only local user notes/drafts, immutable canonical-JSON context snapshots and read-only local diagnosis-review previews; no project workflow, job, receipt or consent mutation.
-- Filesystem/network: Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image preview; snapshots hold references/checksums without file bytes or paths; no provider/network calls.
+- Side effects: Append-only local user notes/drafts, immutable canonical-JSON context snapshots, read-only local diagnosis-review previews and preview-only exact outbound-candidate previews; no project workflow, job, receipt, consent, provider or dispatch mutation.
+- Filesystem/network: Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image metadata/preview; snapshots and candidate bindings hold references/checksums/manifests without file bytes or paths; no provider/network calls.
 - Expected errors: 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/api/hooks.ts`.
-- Existing direct test call sites: `apps/backend/tests/test_assistant_diagnosis_review.py`.
+- Existing direct test call sites: `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
-- Action: Local storage and preview-only bridge; not provider consent; review digest is domain-separated from normal diagnosis approval; future cloud use needs separate exact review/approval.
+- Action: Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and future send needs a separate explicit submission/consent gate.
 
 ## GET `/api/v1/projects/{project_id}/conversations/{conversation_id}/messages`
 
@@ -900,15 +916,15 @@ Inventory: **97 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Request schema / limits: `{"body":{},"parameters":[{"in":"path","name":"project_id","required":true,"schema":{"title":"Project Id","type":"integer"}},{"in":"path","name":"conversation_id","required":true,"schema":{"title":"Conversation Id","type":"integer"}},{"in":"query","name":"limit","required":false,"schema":{"default":200,"maximum":500,"minimum":1,"title":"Limit","type":"integer"}},{"in":"query","name":"after_id","required":false,"schema":{"anyOf":[{"minimum":1,"type":"integer"},{"type":"null"}],"title":"After Id"}}]}`.
 - Response schema: `{"200":{"content":{"application/json":{"schema":{"items":{"$ref":"#/components/schemas/MessageOut"},"title":"Response List Messages Api V1 Projects  Project Id  Conversations  Conversation Id  Messages Get","type":"array"}}},"description":"Successful Response"},"422":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}},"description":"Validation Error"}}`.
 - Authentication: LaunchAuthMiddleware: per-launch Bearer + allowed Origin.
-- Ownership: Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected; local review bridge verifies snapshot digest, current message/evidence identity, eligibility and selected file-backed evidence bytes (including images). Observed handler checks: `delegated/global`.
+- Ownership: Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected; local review and outbound-candidate bridges verify snapshot digest, current message/evidence identity, eligibility and selected file-backed evidence bytes (including images). Observed handler checks: `delegated/global`.
 - Transaction: Commit/rollback + artifact callbacks before response (function-scoped get_db).
 - Side effects: Read/prepare response; see handler/service effects below.
-- Filesystem/network: Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image preview; snapshots hold references/checksums without file bytes or paths; no provider/network calls.
+- Filesystem/network: Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image metadata/preview; snapshots and candidate bindings hold references/checksums/manifests without file bytes or paths; no provider/network calls.
 - Expected errors: 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/api/hooks.ts`.
 - Existing direct test call sites: `apps/backend/tests/test_assistant_conversations.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
-- Action: Local storage and preview-only bridge; not provider consent; review digest is domain-separated from normal diagnosis approval; future cloud use needs separate exact review/approval.
+- Action: Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and future send needs a separate explicit submission/consent gate.
 
 ## POST `/api/v1/projects/{project_id}/conversations/{conversation_id}/messages`
 
@@ -916,15 +932,15 @@ Inventory: **97 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Request schema / limits: `{"body":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/MessageCreate"}}},"required":true},"parameters":[{"in":"path","name":"project_id","required":true,"schema":{"title":"Project Id","type":"integer"}},{"in":"path","name":"conversation_id","required":true,"schema":{"title":"Conversation Id","type":"integer"}}]}`.
 - Response schema: `{"201":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/MessageOut"}}},"description":"Successful Response"},"422":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}},"description":"Validation Error"}}`.
 - Authentication: LaunchAuthMiddleware: per-launch Bearer + allowed Origin.
-- Ownership: Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected; local review bridge verifies snapshot digest, current message/evidence identity, eligibility and selected file-backed evidence bytes (including images). Observed handler checks: `delegated/global`.
+- Ownership: Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected; local review and outbound-candidate bridges verify snapshot digest, current message/evidence identity, eligibility and selected file-backed evidence bytes (including images). Observed handler checks: `delegated/global`.
 - Transaction: Commit/rollback + artifact callbacks before response (function-scoped get_db).
-- Side effects: Append-only local user notes/drafts, immutable canonical-JSON context snapshots and read-only local diagnosis-review previews; no project workflow, job, receipt or consent mutation.
-- Filesystem/network: Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image preview; snapshots hold references/checksums without file bytes or paths; no provider/network calls.
+- Side effects: Append-only local user notes/drafts, immutable canonical-JSON context snapshots, read-only local diagnosis-review previews and preview-only exact outbound-candidate previews; no project workflow, job, receipt, consent, provider or dispatch mutation.
+- Filesystem/network: Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image metadata/preview; snapshots and candidate bindings hold references/checksums/manifests without file bytes or paths; no provider/network calls.
 - Expected errors: 201, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/api/hooks.ts`.
-- Existing direct test call sites: `apps/backend/tests/test_assistant_conversations.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`.
+- Existing direct test call sites: `apps/backend/tests/test_assistant_conversations.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
-- Action: Local storage and preview-only bridge; not provider consent; review digest is domain-separated from normal diagnosis approval; future cloud use needs separate exact review/approval.
+- Action: Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and future send needs a separate explicit submission/consent gate.
 
 ## GET `/api/v1/projects/{project_id}/diagnoses`
 
@@ -938,7 +954,7 @@ Inventory: **97 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Filesystem/network: Bounded evidence files/context; approved cloud generation or explicit health only; jobs use independent sessions.
 - Expected errors: 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/api/hooks.ts`.
-- Existing direct test call sites: `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_diagnosis_and_experiments.py`, `apps/backend/tests/test_jobs.py`.
+- Existing direct test call sites: `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`, `apps/backend/tests/test_diagnosis_and_experiments.py`, `apps/backend/tests/test_jobs.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Desktop uses diagnosis-jobs; keep synchronous/regenerate compatibility. Cloud retry requires new review; offline fallback is explicit.
 
@@ -954,7 +970,7 @@ Inventory: **97 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Filesystem/network: Bounded evidence files/context; approved cloud generation or explicit health only; jobs use independent sessions.
 - Expected errors: 201, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/api/hooks.ts`.
-- Existing direct test call sites: `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_capture_inbox.py`, `apps/backend/tests/test_diagnosis_and_experiments.py`, `apps/backend/tests/test_diagnosis_request_receipts.py`, `apps/backend/tests/test_diagnostic_benchmark.py`, `apps/backend/tests/test_e2e_happy_path.py`, `apps/backend/tests/test_evidence_extraction_and_preview.py`, `apps/backend/tests/test_hypothesis_grounding.py`, `apps/backend/tests/test_project_revision_integrity.py`, `apps/backend/tests/test_serial_resilience.py`, `apps/backend/tests/test_typed_actions.py`.
+- Existing direct test call sites: `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`, `apps/backend/tests/test_capture_inbox.py`, `apps/backend/tests/test_diagnosis_and_experiments.py`, `apps/backend/tests/test_diagnosis_request_receipts.py`, `apps/backend/tests/test_diagnostic_benchmark.py`, `apps/backend/tests/test_e2e_happy_path.py`, `apps/backend/tests/test_evidence_extraction_and_preview.py`, `apps/backend/tests/test_hypothesis_grounding.py`, `apps/backend/tests/test_project_revision_integrity.py`, `apps/backend/tests/test_serial_resilience.py`, `apps/backend/tests/test_typed_actions.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Desktop uses diagnosis-jobs; keep synchronous/regenerate compatibility. Cloud retry requires new review; offline fallback is explicit.
 
@@ -970,7 +986,7 @@ Inventory: **97 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Filesystem/network: Bounded evidence files/context; approved cloud generation or explicit health only; jobs use independent sessions.
 - Expected errors: 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/api/hooks.ts`.
-- Existing direct test call sites: `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_diagnosis_request_receipts.py`, `apps/backend/tests/test_evidence_extraction_and_preview.py`, `apps/backend/tests/test_hypothesis_grounding.py`, `apps/backend/tests/test_project_revision_integrity.py`, `apps/backend/tests/test_serial_resilience.py`.
+- Existing direct test call sites: `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`, `apps/backend/tests/test_diagnosis_request_receipts.py`, `apps/backend/tests/test_evidence_extraction_and_preview.py`, `apps/backend/tests/test_hypothesis_grounding.py`, `apps/backend/tests/test_project_revision_integrity.py`, `apps/backend/tests/test_serial_resilience.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Desktop uses diagnosis-jobs; keep synchronous/regenerate compatibility. Cloud retry requires new review; offline fallback is explicit.
 
@@ -986,7 +1002,7 @@ Inventory: **97 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Filesystem/network: Bounded evidence files/context; approved cloud generation or explicit health only; jobs use independent sessions.
 - Expected errors: 202, 409, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/api/hooks.ts`.
-- Existing direct test call sites: `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_diagnosis_request_receipts.py`, `apps/backend/tests/test_jobs.py`.
+- Existing direct test call sites: `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`, `apps/backend/tests/test_diagnosis_request_receipts.py`, `apps/backend/tests/test_jobs.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Desktop uses diagnosis-jobs; keep synchronous/regenerate compatibility. Cloud retry requires new review; offline fallback is explicit.
 
@@ -1018,7 +1034,7 @@ Inventory: **97 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Filesystem/network: Bounded evidence files/context; approved cloud generation or explicit health only; jobs use independent sessions.
 - Expected errors: 201, 409, 422, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/api/hooks.ts`.
-- Existing direct test call sites: `apps/backend/tests/test_assistant_conversations.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_diagnosis_and_experiments.py`, `apps/backend/tests/test_diagnostic_benchmark.py`, `apps/backend/tests/test_downloads_and_provenance.py`, `apps/backend/tests/test_evidence_extraction_and_preview.py`, `apps/backend/tests/test_hypothesis_grounding.py`, `apps/backend/tests/test_jobs.py`, `apps/backend/tests/test_snapshot_producers.py`, `apps/backend/tests/test_typed_actions.py`.
+- Existing direct test call sites: `apps/backend/tests/test_assistant_conversations.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`, `apps/backend/tests/test_diagnosis_and_experiments.py`, `apps/backend/tests/test_diagnostic_benchmark.py`, `apps/backend/tests/test_downloads_and_provenance.py`, `apps/backend/tests/test_evidence_extraction_and_preview.py`, `apps/backend/tests/test_hypothesis_grounding.py`, `apps/backend/tests/test_jobs.py`, `apps/backend/tests/test_snapshot_producers.py`, `apps/backend/tests/test_typed_actions.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Desktop uses diagnosis-jobs; keep synchronous/regenerate compatibility. Cloud retry requires new review; offline fallback is explicit.
 
@@ -1050,7 +1066,7 @@ Inventory: **97 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Filesystem/network: Bounded evidence files/context; approved cloud generation or explicit health only; jobs use independent sessions.
 - Expected errors: 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/api/hooks.ts`, `apps/desktop/src/components/TopNav.tsx`.
-- Existing direct test call sites: `apps/backend/tests/test_assistant_conversations.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_diagnosis_request_receipts.py`, `apps/backend/tests/test_jobs.py`.
+- Existing direct test call sites: `apps/backend/tests/test_assistant_conversations.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`, `apps/backend/tests/test_diagnosis_request_receipts.py`, `apps/backend/tests/test_jobs.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Desktop uses diagnosis-jobs; keep synchronous/regenerate compatibility. Cloud retry requires new review; offline fallback is explicit.
 
@@ -1082,7 +1098,7 @@ Inventory: **97 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Filesystem/network: Bounded evidence files/context; approved cloud generation or explicit health only; jobs use independent sessions.
 - Expected errors: 201, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/api/hooks.ts`.
-- Existing direct test call sites: `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_capture_inbox.py`, `apps/backend/tests/test_checkpoints_and_reports.py`, `apps/backend/tests/test_diagnosis_and_experiments.py`, `apps/backend/tests/test_diagnosis_request_receipts.py`, `apps/backend/tests/test_diagnostic_benchmark.py`, `apps/backend/tests/test_e2e_happy_path.py`, `apps/backend/tests/test_evidence_extraction_and_preview.py`, `apps/backend/tests/test_hypothesis_grounding.py`, `apps/backend/tests/test_jobs.py`, `apps/backend/tests/test_project_revision_integrity.py`, `apps/backend/tests/test_serial_resilience.py`, `apps/backend/tests/test_typed_actions.py`.
+- Existing direct test call sites: `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`, `apps/backend/tests/test_capture_inbox.py`, `apps/backend/tests/test_checkpoints_and_reports.py`, `apps/backend/tests/test_diagnosis_and_experiments.py`, `apps/backend/tests/test_diagnosis_request_receipts.py`, `apps/backend/tests/test_diagnostic_benchmark.py`, `apps/backend/tests/test_e2e_happy_path.py`, `apps/backend/tests/test_evidence_extraction_and_preview.py`, `apps/backend/tests/test_hypothesis_grounding.py`, `apps/backend/tests/test_jobs.py`, `apps/backend/tests/test_project_revision_integrity.py`, `apps/backend/tests/test_serial_resilience.py`, `apps/backend/tests/test_typed_actions.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Desktop uses diagnosis-jobs; keep synchronous/regenerate compatibility. Cloud retry requires new review; offline fallback is explicit.
 
@@ -1258,7 +1274,7 @@ Inventory: **97 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Filesystem/network: Owned project directories/watchers/checkpoints; local Git status/diff only, no remote push.
 - Expected errors: 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/api/hooks.ts`.
-- Existing direct test call sites: `apps/backend/tests/test_api_projects.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_capture_inbox.py`, `apps/backend/tests/test_e2e_happy_path.py`, `apps/backend/tests/test_firmware_watcher_lifecycle.py`, `apps/backend/tests/test_project_revision_integrity.py`.
+- Existing direct test call sites: `apps/backend/tests/test_api_projects.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`, `apps/backend/tests/test_capture_inbox.py`, `apps/backend/tests/test_e2e_happy_path.py`, `apps/backend/tests/test_firmware_watcher_lifecycle.py`, `apps/backend/tests/test_project_revision_integrity.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Preserve archival/revision boundaries; real firmware/device validation pending.
 

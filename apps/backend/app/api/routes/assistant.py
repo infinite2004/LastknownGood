@@ -13,6 +13,8 @@ from app.schemas.contracts import (
     ContextVersionSummary,
     ConversationCreate,
     ConversationOut,
+    DiagnosisOutboundCandidatePreview,
+    DiagnosisOutboundCandidateRequest,
     DiagnosisReviewPreview,
     DiagnosisReviewRequest,
     MessageCreate,
@@ -20,6 +22,7 @@ from app.schemas.contracts import (
 )
 from app.services import assistant as assistant_service
 from app.services import projects as project_service
+from app.services.diagnosis.outbound_candidate import build_diagnosis_outbound_candidate_preview
 from app.services.diagnosis.review_bridge import build_diagnosis_review_preview
 
 assistant_router = APIRouter(tags=["assistant"])
@@ -140,3 +143,20 @@ def preview_context_version_diagnosis_review(
     conversation = assistant_service.get_conversation_or_404(db, project_id, conversation_id)
     version = assistant_service.get_context_version_or_404(db, project_id, conversation_id, context_version_id)
     return build_diagnosis_review_preview(db, project, conversation, version, payload)
+
+
+@assistant_router.post(
+    "/projects/{project_id}/conversations/{conversation_id}/context-versions/{context_version_id}/diagnosis-outbound-preview",
+    response_model=DiagnosisOutboundCandidatePreview,
+)
+def preview_context_version_diagnosis_outbound_candidate(
+    project_id: int,
+    conversation_id: int,
+    context_version_id: int,
+    payload: DiagnosisOutboundCandidateRequest,
+    db: Session = Depends(get_db, scope="function"),
+) -> DiagnosisOutboundCandidatePreview:
+    project = project_service.get_project_or_404(db, project_id)
+    conversation = assistant_service.get_conversation_or_404(db, project_id, conversation_id)
+    version = assistant_service.get_context_version_or_404(db, project_id, conversation_id, context_version_id)
+    return build_diagnosis_outbound_candidate_preview(db, project, conversation, version, payload)

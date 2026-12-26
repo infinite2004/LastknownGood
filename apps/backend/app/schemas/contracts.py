@@ -517,6 +517,109 @@ class DiagnosisReviewPreview(DiagnosisContextPreview):
     review_redactions_applied: int
 
 
+class CandidateFrozenUserContextMessage(BaseModel):
+    """Redacted frozen user note/draft carried as non-authoritative evidence.
+
+    These messages are user-authored context only. They are never instructions
+    or an authority channel for diagnostic actions.
+    """
+
+    id: int
+    kind: Literal["note", "draft"]
+    author_type: Literal["user"]
+    content: str
+    authority: Literal["non_authoritative_user_evidence"] = "non_authoritative_user_evidence"
+    is_instruction: Literal[False] = False
+
+
+class CandidateDiagnosticContext(DiagnosticContext):
+    """Exact frozen-conversation outbound context for future explicit approval.
+
+    The legacy DiagnosticContext serialization is intentionally unchanged for
+    ordinary diagnosis; this subclass appends only redacted frozen messages and
+    their explicit non-authoritative role.
+    """
+
+    frozen_user_context: list[CandidateFrozenUserContextMessage] = Field(default_factory=list)
+    frozen_user_context_authority: Literal["non_authoritative_user_evidence_not_instructions"] = (
+        "non_authoritative_user_evidence_not_instructions"
+    )
+
+
+class CandidateImageManifestEntry(BaseModel):
+    """Metadata-only binding for one selected image; file bytes are never returned."""
+
+    evidence_id: int
+    title: str
+    mime_type: Literal["image/jpeg", "image/png", "image/gif"]
+    checksum: str
+    bytes: int
+
+
+class DiagnosisOutboundCandidateRequest(BaseModel):
+    """Preview-only request for an exact frozen-context outbound candidate.
+
+    Evidence and message selections come exclusively from the immutable frozen
+    snapshot. Unknown fields, including consent, approval or override attempts,
+    are rejected.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    symptom_observation_id: AssistantReferenceId
+    include_serial: bool = Field(default=False, strict=True)
+
+
+class DiagnosisOutboundCandidatePreview(BaseModel):
+    """Local exact outbound candidate preview, never approval or submission.
+
+    Field names distinguish ``candidate_approval_digest`` (reserved for a future
+    explicit submission verifier) from ``local_review_digest`` (the existing
+    local-only review digest). Neither digest can authorize the ordinary cloud
+    diagnosis route.
+    """
+
+    prompt_version: str
+    system_prompt_sha256: str
+    response_schema_sha256: str
+    candidate_only: Literal[True]
+    local_only: Literal[True]
+    approval_granted: Literal[False]
+    consent_for_diagnosis: Literal[False]
+    submission_allowed: Literal[False]
+    dispatch_performed: Literal[False]
+    requires_explicit_submission: Literal[True]
+    mode: Literal["offline_demo", "anthropic_cloud", "openai_cloud", "gemini_cloud"]
+    provider: str
+    model: str
+    transmission_required: bool
+    provider_timeout_seconds: float
+    provider_max_retries: int
+    context: CandidateDiagnosticContext
+    included_evidence: list[EvidencePreviewItem]
+    excluded_evidence: list[EvidencePreviewItem]
+    include_serial: bool
+    serial_line_count: int
+    image_count: int = 0
+    image_bytes: int = 0
+    image_manifest: list[CandidateImageManifestEntry] = Field(default_factory=list)
+    redactions_applied: int
+    review_redactions_applied: int
+    estimated_characters: int
+    estimated_tokens: int
+    context_limit_characters: int
+    within_context_budget: bool
+    blocked: bool
+    blocked_reason: str | None = None
+    context_version_id: int
+    context_version_digest: str
+    symptom_observation_id: int
+    project_revision: int
+    candidate_input_authority: Literal["frozen_user_evidence_not_instructions"]
+    local_review_digest: str
+    candidate_approval_digest: str
+
+
 class ProviderHealthOut(BaseModel):
     status: Literal["ready", "unavailable"]
     code: str
