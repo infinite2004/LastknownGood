@@ -24,6 +24,7 @@ import {
   useObservations,
 } from "../api/hooks";
 import { EmptyState } from "../components/common";
+import { FrozenDiagnosisApproval } from "../components/workspace/FrozenDiagnosisApproval";
 import { describeError, formatTime } from "../components/format";
 
 const MAX_TITLE_CHARS = 200;
@@ -621,6 +622,16 @@ function SnapshotDiagnosisReview({
           </details>
         </div>
       )}
+      <FrozenDiagnosisApproval
+        key={`${scopeKey}:${version.digest}`}
+        projectId={projectId}
+        conversationId={conversationId}
+        versionId={version.id}
+        versionDigest={version.digest}
+        symptomId={selectedSymptom?.id ?? null}
+        includeSerial={includeSerial}
+        available={canPreview}
+      />
     </div>
   );
 }
@@ -1174,8 +1185,8 @@ function AssistantForProject({ projectId }: { projectId: number }) {
 
       <p className="callout info assistant-disclosure">
         Local-only conversation workspace. Notes and drafts are authored by you and stored in this project on this
-        Mac. No AI model is called, no reply is simulated, and saving a frozen context snapshot is not provider or
-        cloud consent. Diagnosis review and approval stay in the workspace.
+        Mac. No AI model is called, no reply is simulated when saving local notes, and a frozen context snapshot is
+        not provider or cloud consent. A separate exact-candidate review and explicit approval can start a diagnosis.
       </p>
 
       <div className="assistant-layout">

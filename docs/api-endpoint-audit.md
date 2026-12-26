@@ -681,7 +681,7 @@ Inventory: **99 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Side effects: Project/workflow/revision/timeline changes on mutations; firmware/Git tracking is read-only.
 - Filesystem/network: Owned project directories/watchers/checkpoints; local Git status/diff only, no remote push.
 - Expected errors: 204, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
-- Frontend callers: `apps/desktop/src/api/hooks.ts`, `apps/desktop/src/components/TopNav.tsx`, `apps/desktop/src/screens/CaptureInbox.tsx`, `apps/desktop/src/screens/Checkpoints.tsx`, `apps/desktop/src/screens/EngineeringAssistant.tsx`, `apps/desktop/src/screens/JobsRecovery.tsx`, `apps/desktop/src/screens/NewProject.tsx`, `apps/desktop/src/screens/ProjectList.tsx`, `apps/desktop/src/screens/ProjectSettings.tsx`.
+- Frontend callers: `apps/desktop/src/api/hooks.ts`, `apps/desktop/src/components/TopNav.tsx`, `apps/desktop/src/components/workspace/FrozenDiagnosisApproval.tsx`, `apps/desktop/src/screens/CaptureInbox.tsx`, `apps/desktop/src/screens/Checkpoints.tsx`, `apps/desktop/src/screens/EngineeringAssistant.tsx`, `apps/desktop/src/screens/JobsRecovery.tsx`, `apps/desktop/src/screens/NewProject.tsx`, `apps/desktop/src/screens/ProjectList.tsx`, `apps/desktop/src/screens/ProjectSettings.tsx`.
 - Existing direct test call sites: `apps/backend/tests/test_api_projects.py`, `apps/backend/tests/test_assistant_conversations.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`, `apps/backend/tests/test_serial_endpoint_hardening.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Preserve archival/revision boundaries; real firmware/device validation pending.
@@ -697,7 +697,7 @@ Inventory: **99 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Side effects: Read/prepare response; see handler/service effects below.
 - Filesystem/network: Owned project directories/watchers/checkpoints; local Git status/diff only, no remote push.
 - Expected errors: 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
-- Frontend callers: `apps/desktop/src/api/hooks.ts`, `apps/desktop/src/components/TopNav.tsx`, `apps/desktop/src/screens/CaptureInbox.tsx`, `apps/desktop/src/screens/Checkpoints.tsx`, `apps/desktop/src/screens/EngineeringAssistant.tsx`, `apps/desktop/src/screens/JobsRecovery.tsx`, `apps/desktop/src/screens/NewProject.tsx`, `apps/desktop/src/screens/ProjectList.tsx`, `apps/desktop/src/screens/ProjectSettings.tsx`.
+- Frontend callers: `apps/desktop/src/api/hooks.ts`, `apps/desktop/src/components/TopNav.tsx`, `apps/desktop/src/components/workspace/FrozenDiagnosisApproval.tsx`, `apps/desktop/src/screens/CaptureInbox.tsx`, `apps/desktop/src/screens/Checkpoints.tsx`, `apps/desktop/src/screens/EngineeringAssistant.tsx`, `apps/desktop/src/screens/JobsRecovery.tsx`, `apps/desktop/src/screens/NewProject.tsx`, `apps/desktop/src/screens/ProjectList.tsx`, `apps/desktop/src/screens/ProjectSettings.tsx`.
 - Existing direct test call sites: `apps/backend/tests/test_api_projects.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`, `apps/backend/tests/test_capture_inbox.py`, `apps/backend/tests/test_project_revision_integrity.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Preserve archival/revision boundaries; real firmware/device validation pending.
@@ -713,7 +713,7 @@ Inventory: **99 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Side effects: Project/workflow/revision/timeline changes on mutations; firmware/Git tracking is read-only.
 - Filesystem/network: Owned project directories/watchers/checkpoints; local Git status/diff only, no remote push.
 - Expected errors: 409, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
-- Frontend callers: `apps/desktop/src/api/hooks.ts`, `apps/desktop/src/components/TopNav.tsx`, `apps/desktop/src/screens/CaptureInbox.tsx`, `apps/desktop/src/screens/Checkpoints.tsx`, `apps/desktop/src/screens/EngineeringAssistant.tsx`, `apps/desktop/src/screens/JobsRecovery.tsx`, `apps/desktop/src/screens/NewProject.tsx`, `apps/desktop/src/screens/ProjectList.tsx`, `apps/desktop/src/screens/ProjectSettings.tsx`.
+- Frontend callers: `apps/desktop/src/api/hooks.ts`, `apps/desktop/src/components/TopNav.tsx`, `apps/desktop/src/components/workspace/FrozenDiagnosisApproval.tsx`, `apps/desktop/src/screens/CaptureInbox.tsx`, `apps/desktop/src/screens/Checkpoints.tsx`, `apps/desktop/src/screens/EngineeringAssistant.tsx`, `apps/desktop/src/screens/JobsRecovery.tsx`, `apps/desktop/src/screens/NewProject.tsx`, `apps/desktop/src/screens/ProjectList.tsx`, `apps/desktop/src/screens/ProjectSettings.tsx`.
 - Existing direct test call sites: `apps/backend/tests/test_api_projects.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`, `apps/backend/tests/test_checkpoints_and_reports.py`, `apps/backend/tests/test_diagnostic_benchmark.py`, `apps/backend/tests/test_e2e_happy_path.py`, `apps/backend/tests/test_hypothesis_grounding.py`, `apps/backend/tests/test_jobs.py`, `apps/backend/tests/test_project_revision_integrity.py`, `apps/backend/tests/test_recovery_boundaries.py`, `apps/backend/tests/test_snapshot_producers.py`, `apps/backend/tests/test_typed_actions.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Preserve archival/revision boundaries; real firmware/device validation pending.
@@ -889,7 +889,7 @@ Inventory: **99 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Side effects: Atomic durable queued diagnosis job and one-use receipt; worker claims the receipt before inference and links result, no auto-replay after cancellation/restart.
 - Filesystem/network: Revalidates selected local files; the worker may call the explicitly approved provider using the bound candidate, otherwise rejects. Mock mode is simulated.
 - Expected errors: 202, 409, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
-- Frontend callers: No exact active literal found; compatibility/native/dynamic review required.
+- Frontend callers: `apps/desktop/src/api/hooks.ts`.
 - Existing direct test call sites: None matched statically.
 - Missing tests: No exact literal call-site match. May be covered indirectly; add targeted regression for changed behavior.
 - Action: Require separate explicit confirmation per request. Never reuse a local review digest, bypass a stale or blocked candidate, or retry frozen approval.
@@ -905,7 +905,7 @@ Inventory: **99 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Side effects: Append-only local user notes/drafts, immutable canonical-JSON context snapshots, read-only local diagnosis-review previews and preview-only exact outbound-candidate previews; no project workflow, job, receipt, consent, provider or dispatch mutation.
 - Filesystem/network: Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image metadata/preview; snapshots and candidate bindings hold references/checksums/manifests without file bytes or paths; no provider/network calls.
 - Expected errors: 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
-- Frontend callers: No exact active literal found; compatibility/native/dynamic review required.
+- Frontend callers: `apps/desktop/src/api/hooks.ts`.
 - Existing direct test call sites: None matched statically.
 - Missing tests: No exact literal call-site match. May be covered indirectly; add targeted regression for changed behavior.
 - Action: Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and any send needs the separate explicit submission/consent gate.
@@ -1081,7 +1081,7 @@ Inventory: **99 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Side effects: Read/prepare response; see handler/service effects below.
 - Filesystem/network: Bounded evidence files/context; approved cloud generation or explicit health only; jobs use independent sessions.
 - Expected errors: 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
-- Frontend callers: `apps/desktop/src/api/hooks.ts`, `apps/desktop/src/components/TopNav.tsx`.
+- Frontend callers: `apps/desktop/src/api/hooks.ts`, `apps/desktop/src/components/TopNav.tsx`, `apps/desktop/src/components/workspace/FrozenDiagnosisApproval.tsx`.
 - Existing direct test call sites: `apps/backend/tests/test_assistant_conversations.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`, `apps/backend/tests/test_diagnosis_request_receipts.py`, `apps/backend/tests/test_jobs.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Desktop uses diagnosis-jobs; keep synchronous/regenerate compatibility. Cloud retry requires new review; offline fallback is explicit.

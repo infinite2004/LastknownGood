@@ -7,6 +7,9 @@ import type {
   MessageKind, Observation, PinAssignment, Project, ProjectState, SerialConnectionState, SerialPortInfo,
   SerialSession, TimelineEvent,
 } from "@shared/api";
+import type {
+  DiagnosisOutboundCandidatePreview, DiagnosisOutboundCandidateRequest, FrozenDiagnosisSubmissionRequest,
+} from "@shared/generated/models";
 import { del, get, patch, post, postForm } from "./client";
 
 const keys = {
@@ -390,6 +393,32 @@ export function useDiagnosisReviewPreview(projectId: number, conversationId: num
         `/projects/${projectId}/conversations/${conversationId}/context-versions/${versionId}/diagnosis-review`,
         body,
       ),
+  });
+}
+
+export function useFrozenDiagnosisCandidate(projectId: number, conversationId: number, versionId: number) {
+  return useMutation({
+    retry: false,
+    mutationFn: (body: DiagnosisOutboundCandidateRequest) =>
+      post<DiagnosisOutboundCandidatePreview>(
+        `/projects/${projectId}/conversations/${conversationId}/context-versions/${versionId}/diagnosis-outbound-preview`,
+        body,
+      ),
+  });
+}
+
+export function useSubmitFrozenDiagnosis(projectId: number, conversationId: number, versionId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    retry: false,
+    mutationFn: (body: FrozenDiagnosisSubmissionRequest) =>
+      post<Job>(
+        `/projects/${projectId}/conversations/${conversationId}/context-versions/${versionId}/diagnosis-jobs`,
+        body,
+      ),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ["projects", projectId, "jobs"] });
+    },
   });
 }
 

@@ -77,7 +77,7 @@ export function TopNav() {
         <NavLink to="/help">Help</NavLink>
       </nav>
       <div className="nav-spacer" />
-      <p className="nav-note">Project data stays on this Mac. Simulated modes and hardware are labeled.</p>
+      <p className="nav-note">Project data is stored on this Mac. Cloud diagnosis requires explicit approval. Simulated modes and hardware are labeled.</p>
       {window.__TAURI__ && (
         <button
           type="button"

@@ -2571,6 +2571,7 @@
       "frontend_callers": [
         "apps/desktop/src/api/hooks.ts",
         "apps/desktop/src/components/TopNav.tsx",
+        "apps/desktop/src/components/workspace/FrozenDiagnosisApproval.tsx",
         "apps/desktop/src/screens/CaptureInbox.tsx",
         "apps/desktop/src/screens/Checkpoints.tsx",
         "apps/desktop/src/screens/EngineeringAssistant.tsx",
@@ -2636,6 +2637,7 @@
       "frontend_callers": [
         "apps/desktop/src/api/hooks.ts",
         "apps/desktop/src/components/TopNav.tsx",
+        "apps/desktop/src/components/workspace/FrozenDiagnosisApproval.tsx",
         "apps/desktop/src/screens/CaptureInbox.tsx",
         "apps/desktop/src/screens/Checkpoints.tsx",
         "apps/desktop/src/screens/EngineeringAssistant.tsx",
@@ -2716,6 +2718,7 @@
       "frontend_callers": [
         "apps/desktop/src/api/hooks.ts",
         "apps/desktop/src/components/TopNav.tsx",
+        "apps/desktop/src/components/workspace/FrozenDiagnosisApproval.tsx",
         "apps/desktop/src/screens/CaptureInbox.tsx",
         "apps/desktop/src/screens/Checkpoints.tsx",
         "apps/desktop/src/screens/EngineeringAssistant.tsx",
@@ -3561,7 +3564,9 @@
         "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
       ],
       "filesystem_network": "Revalidates selected local files; the worker may call the explicitly approved provider using the bound candidate, otherwise rejects. Mock mode is simulated.",
-      "frontend_callers": [],
+      "frontend_callers": [
+        "apps/desktop/src/api/hooks.ts"
+      ],
       "handler": "app.api.routes.assistant.submit_frozen_context_diagnosis_job",
       "method": "POST",
       "missing_tests": "No exact literal call-site match. May be covered indirectly; add targeted regression for changed behavior.",
@@ -3646,7 +3651,9 @@
         "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
       ],
       "filesystem_network": "Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image metadata/preview; snapshots and candidate bindings hold references/checksums/manifests without file bytes or paths; no provider/network calls.",
-      "frontend_callers": [],
+      "frontend_callers": [
+        "apps/desktop/src/api/hooks.ts"
+      ],
       "handler": "app.api.routes.assistant.preview_context_version_diagnosis_outbound_candidate",
       "method": "POST",
       "missing_tests": "No exact literal call-site match. May be covered indirectly; add targeted regression for changed behavior.",
@@ -4543,7 +4550,8 @@
       "filesystem_network": "Bounded evidence files/context; approved cloud generation or explicit health only; jobs use independent sessions.",
       "frontend_callers": [
         "apps/desktop/src/api/hooks.ts",
-        "apps/desktop/src/components/TopNav.tsx"
+        "apps/desktop/src/components/TopNav.tsx",
+        "apps/desktop/src/components/workspace/FrozenDiagnosisApproval.tsx"
       ],
       "handler": "app.api.routes.diagnosis.list_project_jobs",
       "method": "GET",
