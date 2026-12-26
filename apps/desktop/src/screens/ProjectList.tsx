@@ -9,13 +9,21 @@ export function ProjectList() {
   return (
     <main className="page">
       <div className="page-head">
-        <h1>Projects</h1>
+        <div>
+          <span className="page-eyebrow">Local workspace</span>
+          <h1>Projects</h1>
+        </div>
         <Link to="/projects/new" className="button primary">
           New project
         </Link>
       </div>
 
-      <div className="callout info"><strong>Start with one problem.</strong> Open the simulated Frozen E-Ink project or create your own. Record hardware in Project settings, describe expected versus observed behavior, collect evidence, and run one reversible test. <Link to="/help">Read the debugging guide</Link>.</div>
+      <div className="callout info">
+        <strong>Start with one problem.</strong> Projects, evidence, and checkpoints stay on this Mac. The bundled Frozen E-Ink
+        sample is simulated; Offline Demo diagnosis runs a labeled local mock, and Cloud Mode sends only the exact context
+        you review and approve. Record hardware in Project settings, describe expected versus observed behavior, collect
+        evidence, and run one reversible test. <Link to="/help">Read the debugging guide</Link>.
+      </div>
       {error && (
         <div className="callout error" role="alert">
           {describeError(error)}

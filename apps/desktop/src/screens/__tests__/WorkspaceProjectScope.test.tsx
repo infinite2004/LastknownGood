@@ -1,0 +1,208 @@
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter, useNavigate } from "react-router-dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Project, ProjectState } from "@shared/api";
+import App from "../../App";
+import { useUiStore } from "../../stores/ui";
+
+class FakeSocket {
+  onopen: (() => void) | null = null;
+  onmessage: ((event: { data: string }) => void) | null = null;
+  onclose: ((event: { code: number }) => void) | null = null;
+  close = vi.fn();
+  constructor(public url: string) {}
+}
+
+function makeProject(id: number, name: string, status: Project["status"]): Project {
+  return {
+    id,
+    name,
+    description: `${name} description`,
+    status,
+    workflow_state: status === "working" ? "working" : "observing",
+    board_profile_id: null,
+    board_profile: null,
+    firmware_path: null,
+    git_repository_path: null,
+    active_serial_port: null,
+    baud_rate: null,
+    power_source: "USB 5V",
+    created_at: "2026-01-01T00:00:00",
+    updated_at: "2026-01-01T00:00:00",
+  };
+}
+
+function makeState(project: Project): ProjectState {
+  return {
+    project,
+    components: [],
+    pins: [],
+    evidence_count: 0,
+    latest_symptom: null,
+    active_experiment: null,
+    latest_diagnosis: null,
+    last_checkpoint: null,
+    git: null,
+    serial_connected: false,
+    allowed_workflow_events: [],
+  };
+}
+
+function installBackend() {
+  const project1 = makeProject(1, "Alpha Bench", "working");
+  const project2 = makeProject(2, "Beta Bench", "broken");
+  const states: Record<string, ProjectState> = {
+    "/projects/1/state": makeState(project1),
+    "/projects/2/state": makeState(project2),
+  };
+  const serialStatus = {
+    state: "disconnected",
+    selected_port: null,
+    device_identity: null,
+    baud_rate: null,
+    active_session_id: null,
+    last_successful_connection: null,
+    last_error_code: null,
+    last_error: null,
+    recovery_action: null,
+    reconnect_attempt: 0,
+    reconnect_attempts_max: 0,
+    available_actions: [],
+  };
+  vi.stubGlobal("WebSocket", FakeSocket);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((input: RequestInfo | URL) => {
+      const raw = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      const path = new URL(raw, "http://localhost").pathname.replace("/api/v1", "");
+      const json = (data: unknown) =>
+        Promise.resolve(new Response(JSON.stringify(data), { status: 200, headers: { "Content-Type": "application/json" } }));
+      if (path === "/projects") return json([project1, project2]);
+      if (path in states) return json(states[path]);
+      if (path === "/devices/serial-ports") return json([]);
+      if (path.endsWith("/serial/status")) return json(serialStatus);
+      if (path.endsWith("/serial/sessions") || path.endsWith("/timeline") || path.endsWith("/evidence") || path.endsWith("/jobs")) {
+        return json([]);
+      }
+      return json([]);
+    }),
+  );
+}
+
+function RouteDriver() {
+  const navigate = useNavigate();
+  return (
+    <div>
+      <button type="button" onClick={() => { void navigate("/projects/1"); }}>
+        Switch to project 1
+      </button>
+      <button type="button" onClick={() => { void navigate("/projects/2"); }}>
+        Switch to project 2
+      </button>
+    </div>
+  );
+}
+
+function renderApp(initialPath: string) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[initialPath]}>
+        <RouteDriver />
+        <App />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  act(() => {
+    useUiStore.getState().setProjectScope(null);
+    useUiStore.getState().resetProjectUi();
+    useUiStore.setState({ toasts: [] });
+  });
+});
+
+describe("local UI project scope", () => {
+  it("clears project-scoped selection and component-local workspace UI when switching projects", async () => {
+    installBackend();
+    const user = userEvent.setup();
+    renderApp("/projects/1");
+
+    expect(await screen.findByRole("region", { name: "Project state" })).toHaveTextContent("Alpha Bench");
+    await user.click(screen.getByRole("button", { name: /Report a symptom/i }));
+    expect(screen.getByLabelText("What happens instead?")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save checkpoint" }));
+    expect(screen.getByRole("dialog", { name: "Save known-good checkpoint" })).toBeInTheDocument();
+
+    act(() => {
+      useUiStore.getState().selectEvidence(12);
+      useUiStore.getState().setSerialPaused(true);
+      useUiStore.getState().setSerialAutoScroll(false);
+      useUiStore.getState().setSerialFilter("panic");
+    });
+    expect(useUiStore.getState()).toMatchObject({
+      selectedEvidenceId: 12,
+      bottomTab: "evidence",
+      serialPaused: true,
+      serialAutoScroll: false,
+      serialFilter: "panic",
+    });
+
+    await user.click(screen.getByRole("button", { name: "Switch to project 2" }));
+
+    expect(await screen.findByRole("region", { name: "Project state" })).toHaveTextContent("Beta Bench");
+    await waitFor(() => expect(useUiStore.getState().selectedEvidenceId).toBeNull());
+    expect(useUiStore.getState()).toMatchObject({
+      bottomTab: "serial",
+      serialPaused: false,
+      serialAutoScroll: true,
+      serialFilter: "",
+    });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("What happens instead?")).not.toBeInTheDocument();
+  });
+
+  it("keeps left-nav links on existing routes and preserves project identity and status", async () => {
+    installBackend();
+    renderApp("/projects/1");
+
+    expect(await screen.findByRole("region", { name: "Project state" })).toHaveTextContent("Alpha Bench");
+    expect(screen.getByRole("link", { name: "LastKnownGood" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Current project" })).toHaveTextContent("Alpha Bench");
+    expect(screen.getByRole("region", { name: "Current project" })).toHaveTextContent("working");
+    expect(screen.getByRole("region", { name: "Current project" })).toHaveTextContent("Serial idle");
+
+    const nav = screen.getByRole("navigation", { name: "Primary" });
+    const hrefs = within(nav)
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href"));
+    expect(hrefs).toEqual([
+      "/",
+      "/projects/1",
+      "/projects/1/checkpoints",
+      "/projects/1/settings",
+      "/capture-inbox",
+      "/settings",
+      "/help",
+    ]);
+
+    const existingRoutes = [
+      /^\/$/,
+      /^\/projects\/new$/,
+      /^\/projects\/\d+$/,
+      /^\/projects\/\d+\/checkpoints$/,
+      /^\/projects\/\d+\/settings$/,
+      /^\/capture-inbox$/,
+      /^\/settings$/,
+      /^\/help$/,
+    ];
+    for (const href of hrefs) {
+      expect(existingRoutes.some((pattern) => pattern.test(href ?? ""))).toBe(true);
+    }
+  });
+});

@@ -14,16 +14,18 @@ export default function App() {
   return (
     <div className="shell">
       <TopNav />
-      <Routes>
-        <Route path="/" element={<ProjectList />} />
-        <Route path="/projects/new" element={<NewProject />} />
-        <Route path="/projects/:projectId" element={<Workspace />} />
-        <Route path="/projects/:projectId/checkpoints" element={<Checkpoints />} />
-        <Route path="/projects/:projectId/settings" element={<ProjectSettings />} />
-        <Route path="/capture-inbox" element={<CaptureInbox />} />
-        <Route path="/settings" element={<Settings />} />
-        <Route path="/help" element={<Help />} />
-      </Routes>
+      <div className="shell-main">
+        <Routes>
+          <Route path="/" element={<ProjectList />} />
+          <Route path="/projects/new" element={<NewProject />} />
+          <Route path="/projects/:projectId" element={<Workspace />} />
+          <Route path="/projects/:projectId/checkpoints" element={<Checkpoints />} />
+          <Route path="/projects/:projectId/settings" element={<ProjectSettings />} />
+          <Route path="/capture-inbox" element={<CaptureInbox />} />
+          <Route path="/settings" element={<Settings />} />
+          <Route path="/help" element={<Help />} />
+        </Routes>
+      </div>
       <Toasts />
     </div>
   );

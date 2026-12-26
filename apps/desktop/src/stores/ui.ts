@@ -4,6 +4,7 @@ import { create } from "zustand";
 export interface Toast { id: number; kind: "info" | "success" | "warning" | "error"; message: string }
 
 interface UiState {
+  projectScope: number | null;
   selectedEvidenceId: number | null;
   selectEvidence: (id: number) => void;
   serialPaused: boolean;
@@ -11,6 +12,8 @@ interface UiState {
   serialFilter: string;
   bottomTab: "serial" | "evidence" | "firmware";
   toasts: Toast[];
+  setProjectScope: (projectId: number | null) => void;
+  resetProjectUi: () => void;
   setSerialPaused: (paused: boolean) => void;
   setSerialAutoScroll: (auto: boolean) => void;
   setSerialFilter: (filter: string) => void;
@@ -19,16 +22,29 @@ interface UiState {
   dismissToast: (id: number) => void;
 }
 
-let nextToastId = 1;
+type ProjectUiState = Pick<
+  UiState,
+  "selectedEvidenceId" | "serialPaused" | "serialAutoScroll" | "serialFilter" | "bottomTab"
+>;
 
-export const useUiStore = create<UiState>((set) => ({
+const initialProjectUi: ProjectUiState = {
   selectedEvidenceId: null,
-  selectEvidence: (id) => set({ selectedEvidenceId: id, bottomTab: "evidence" }),
   serialPaused: false,
   serialAutoScroll: true,
   serialFilter: "",
   bottomTab: "serial",
+};
+
+let nextToastId = 1;
+
+export const useUiStore = create<UiState>((set) => ({
+  projectScope: null,
+  ...initialProjectUi,
+  selectEvidence: (id) => set({ selectedEvidenceId: id, bottomTab: "evidence" }),
   toasts: [],
+  setProjectScope: (projectScope) =>
+    set((state) => (state.projectScope === projectScope ? state : { projectScope, ...initialProjectUi })),
+  resetProjectUi: () => set(initialProjectUi),
   setSerialPaused: (serialPaused) => set({ serialPaused }),
   setSerialAutoScroll: (serialAutoScroll) => set({ serialAutoScroll }),
   setSerialFilter: (serialFilter) => set({ serialFilter }),
