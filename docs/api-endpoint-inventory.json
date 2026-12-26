@@ -3548,7 +3548,9 @@
         "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
       ],
       "filesystem_network": "Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image preview; snapshots hold references/checksums without file bytes or paths; no provider/network calls.",
-      "frontend_callers": [],
+      "frontend_callers": [
+        "apps/desktop/src/api/hooks.ts"
+      ],
       "handler": "app.api.routes.assistant.preview_context_version_diagnosis_review",
       "method": "POST",
       "missing_tests": "Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.",

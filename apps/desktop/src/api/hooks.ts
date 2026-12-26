@@ -3,8 +3,9 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import type { InfiniteData } from "@tanstack/react-query";
 import type {
   BoardProfile, Checkpoint, Component, ContextVersion, ContextVersionSummary, Conversation, ConversationMessage,
-  Diagnosis, DiagnosisContextPreview, Evidence, Experiment, Job, MessageKind, Observation, PinAssignment, Project,
-  ProjectState, SerialConnectionState, SerialPortInfo, SerialSession, TimelineEvent,
+  Diagnosis, DiagnosisContextPreview, DiagnosisReviewPreview, DiagnosisReviewRequest, Evidence, Experiment, Job,
+  MessageKind, Observation, PinAssignment, Project, ProjectState, SerialConnectionState, SerialPortInfo,
+  SerialSession, TimelineEvent,
 } from "@shared/api";
 import { del, get, patch, post, postForm } from "./client";
 
@@ -378,6 +379,16 @@ export function useContextVersion(projectId: number, conversationId: number, ver
     queryFn: () =>
       get<ContextVersion>(
         `/projects/${projectId}/conversations/${conversationId}/context-versions/${versionId}`,
+      ),
+  });
+}
+
+export function useDiagnosisReviewPreview(projectId: number, conversationId: number, versionId: number) {
+  return useMutation({
+    mutationFn: (body: DiagnosisReviewRequest) =>
+      post<DiagnosisReviewPreview>(
+        `/projects/${projectId}/conversations/${conversationId}/context-versions/${versionId}/diagnosis-review`,
+        body,
       ),
   });
 }

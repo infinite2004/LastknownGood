@@ -6,8 +6,10 @@ import type {
   ContextVersionSummary,
   Conversation,
   ConversationMessage,
+  DiagnosisReviewPreview,
   Evidence,
   MessageKind,
+  Observation,
 } from "@shared/api";
 import {
   useAppendMessage,
@@ -16,8 +18,10 @@ import {
   useContextVersions,
   useCreateContextVersion,
   useCreateConversation,
+  useDiagnosisReviewPreview,
   useEvidence,
   useMessages,
+  useObservations,
 } from "../api/hooks";
 import { EmptyState } from "../components/common";
 import { describeError, formatTime } from "../components/format";
@@ -42,6 +46,21 @@ const DEFAULT_COMPOSER: ComposerState = { kind: "note", content: "" };
 function userFacingError(failure: unknown): string {
   const cleaned = describeError(failure).replace(/\s+/g, " ").trim();
   return cleaned.length > 280 ? `${cleaned.slice(0, 277)}…` : cleaned || "Something unexpected happened.";
+}
+
+interface ReviewFailure {
+  message: string;
+  status: number | null;
+}
+
+function diagnosisReviewFailure(failure: unknown): ReviewFailure {
+  const status =
+    typeof failure === "object" && failure !== null && "status" in failure &&
+    typeof (failure as { status?: unknown }).status === "number"
+      ? (failure as { status: number }).status
+      : null;
+  const cleaned = describeError(failure).replace(/\s+/g, " ").trim();
+  return { message: cleaned || "Something unexpected happened.", status };
 }
 
 function uniqueById<T extends { id: number }>(items: T[]): T[] {
@@ -219,14 +238,421 @@ function ConversationPanel({
   );
 }
 
+function SnapshotDiagnosisReview({
+  projectId,
+  conversationId,
+  version,
+  symptoms,
+  symptomsLoading,
+  symptomsError,
+  onRetrySymptoms,
+  selectedSymptomId,
+  onSelectSymptom,
+  includeSerial,
+  onIncludeSerialChange,
+}: {
+  projectId: number;
+  conversationId: number;
+  version: ContextVersion;
+  symptoms: Observation[];
+  symptomsLoading: boolean;
+  symptomsError: string | null;
+  onRetrySymptoms: () => void;
+  selectedSymptomId: number | null;
+  onSelectSymptom: (id: number | null) => void;
+  includeSerial: boolean;
+  onIncludeSerialChange: (include: boolean) => void;
+}) {
+  const reviewPreviewMutation = useDiagnosisReviewPreview(projectId, conversationId, version.id);
+  const scopeKey = `${projectId}:${conversationId}:${version.id}:${selectedSymptomId ?? "none"}:${includeSerial ? "serial" : "no-serial"}`;
+  const scopeKeyRef = useRef(scopeKey);
+  const requestSeqRef = useRef(0);
+  const inFlightRef = useRef(false);
+  const [pending, setPending] = useState(false);
+  const [result, setResult] = useState<{ scopeKey: string; preview: DiagnosisReviewPreview } | null>(null);
+  const [reviewError, setReviewError] = useState<{ scopeKey: string } & ReviewFailure | null>(null);
+  scopeKeyRef.current = scopeKey;
+
+  useEffect(() => {
+    requestSeqRef.current += 1;
+    setResult(null);
+    setReviewError(null);
+  }, [scopeKey]);
+
+  const selectedSymptom = selectedSymptomId !== null
+    ? symptoms.find((symptom) => symptom.id === selectedSymptomId) ?? null
+    : null;
+  const selectedSymptomMissing = selectedSymptomId !== null &&
+    !symptomsLoading && !symptomsError && selectedSymptom === null;
+  const canPreview = !pending && !symptomsLoading && !symptomsError && selectedSymptom !== null;
+
+  const runPreview = async () => {
+    if (inFlightRef.current) return;
+    if (symptomsLoading) {
+      setReviewError({
+        scopeKey,
+        status: null,
+        message: "Wait for project symptoms to finish loading before previewing the diagnosis review.",
+      });
+      return;
+    }
+    if (selectedSymptomId === null || selectedSymptom === null) {
+      setReviewError({
+        scopeKey,
+        status: null,
+        message: selectedSymptomMissing
+          ? "Selected symptom is no longer available in this project. Choose an existing symptom before previewing."
+          : "Select an existing project symptom before previewing the diagnosis review.",
+      });
+      return;
+    }
+    const submittedScopeKey = scopeKey;
+    requestSeqRef.current += 1;
+    const sequence = requestSeqRef.current;
+    inFlightRef.current = true;
+    setPending(true);
+    setReviewError(null);
+    setResult(null);
+    try {
+      const preview = await reviewPreviewMutation.mutateAsync({
+        symptom_observation_id: selectedSymptomId,
+        include_serial: includeSerial,
+      });
+      if (scopeKeyRef.current !== submittedScopeKey || requestSeqRef.current !== sequence) return;
+      if (preview.context_version_id !== version.id || preview.context_version_digest !== version.digest ||
+          preview.include_serial !== includeSerial || !preview.local_only ||
+          preview.consent_for_diagnosis || preview.submission_allowed) {
+        setReviewError({ scopeKey: submittedScopeKey, status: null,
+          message: "The server returned a review that does not match this frozen snapshot and its local-only settings. Preview again." });
+        return;
+      }
+      setResult({ scopeKey: submittedScopeKey, preview });
+    } catch (failure) {
+      if (scopeKeyRef.current !== submittedScopeKey || requestSeqRef.current !== sequence) return;
+      setReviewError({ scopeKey: submittedScopeKey, ...diagnosisReviewFailure(failure) });
+    } finally {
+      inFlightRef.current = false;
+      setPending(false);
+    }
+  };
+
+  const currentPreview = result && result.scopeKey === scopeKey && selectedSymptom !== null && !symptomsError ? result.preview : null;
+  const currentError = reviewError && reviewError.scopeKey === scopeKey ? reviewError : null;
+  const baseRedactions = currentPreview
+    ? Math.max(0, currentPreview.redactions_applied - currentPreview.review_redactions_applied)
+    : 0;
+  const includedImages = currentPreview
+    ? currentPreview.included_evidence.filter((item) => (item.mime_type ?? "").startsWith("image/"))
+    : [];
+
+  return (
+    <div className="assistant-snapshot-section assistant-review">
+      <div className="assistant-review-head">
+        <span className="page-eyebrow">Local-only diagnosis review bridge</span>
+        <h5>Diagnosis review preview from frozen snapshot</h5>
+        <p className="small dim">
+          Revalidates this frozen snapshot and current selected evidence on the server. Preview only: no model is
+          called, no AI reply is generated, and no diagnosis job is queued, approved, or sent.
+        </p>
+      </div>
+
+      <div className="assistant-review-controls">
+        <div className="field assistant-review-symptom">
+          <label htmlFor={`assistant-review-symptom-${version.id}`}>Symptom</label>
+          {symptomsLoading ? (
+            <p className="small" role="status">
+              Loading project symptoms…
+            </p>
+          ) : symptomsError ? (
+            <div className="callout error" role="alert">
+              <p>Could not load project symptoms. {symptomsError}</p>
+              <button type="button" onClick={onRetrySymptoms}>
+                Try again
+              </button>
+            </div>
+          ) : symptoms.length === 0 ? (
+            <p className="small dim">
+              No existing symptom observations in this project. Report a symptom in the workspace first.
+            </p>
+          ) : (
+            <select
+              id={`assistant-review-symptom-${version.id}`}
+              value={selectedSymptomId ?? ""}
+              disabled={pending}
+              onChange={(event) => onSelectSymptom(event.target.value ? Number(event.target.value) : null)}
+            >
+              <option value="">Select an existing symptom…</option>
+              {symptoms.map((symptom) => (
+                <option key={symptom.id} value={symptom.id}>
+                  #{symptom.id} · {symptom.content}
+                </option>
+              ))}
+            </select>
+          )}
+          {selectedSymptomMissing && (
+            <p className="field-error" role="alert">
+              Selected symptom #{selectedSymptomId} is no longer available in this project. Choose an existing symptom.
+            </p>
+          )}
+        </div>
+        <label className="check assistant-review-serial" htmlFor={`assistant-review-serial-${version.id}`}>
+          <input
+            id={`assistant-review-serial-${version.id}`}
+            type="checkbox"
+            checked={includeSerial}
+            disabled={pending}
+            onChange={(event) => onIncludeSerialChange(event.target.checked)}
+          />
+          Include recent serial context (opt-in; off by default)
+        </label>
+      </div>
+
+      <div className="row-between assistant-review-actions">
+        <p className="small dim">
+          Snapshot #{version.id} supplies all review messages and evidence references; current items are never added
+          automatically.
+        </p>
+        <button
+          type="button"
+          className="primary"
+          disabled={!canPreview}
+          aria-busy={pending}
+          onClick={() => void runPreview()}
+        >
+          {pending ? "Preparing diagnosis review…" : "Preview diagnosis review"}
+        </button>
+      </div>
+
+      {pending && (
+        <p className="small" role="status">
+          Preparing diagnosis review preview… Revalidating the frozen snapshot, review messages, and selected evidence
+          locally. Nothing is sent to a provider.
+        </p>
+      )}
+
+      {currentError && (
+        <div className="callout error assistant-review-error" role="alert">
+          <strong>
+            {currentError.status === 409
+              ? "Diagnosis review blocked (409 conflict)"
+              : "Could not preview diagnosis review"}
+          </strong>
+          <p>{currentError.message}</p>
+          {currentError.status === 409 && (
+            <p className="small">
+              The frozen snapshot or current evidence no longer satisfies server review checks. Nothing was sent,
+              queued, silently omitted, or re-flagged. Re-enable the evidence or save a new context version, then
+              preview again.
+            </p>
+          )}
+          <button type="button" onClick={() => void runPreview()} disabled={!canPreview}>
+            Try again
+          </button>
+        </div>
+      )}
+
+      {currentPreview && (
+        <div
+          className="assistant-review-result"
+          role="region"
+          aria-label={`Diagnosis review preview for snapshot ${version.id}`}
+        >
+          <div className="callout info assistant-review-disclosure">
+            <strong>Local-only preview — not provider consent.</strong>
+            <p className="small">
+              Server revalidated the frozen snapshot, selected redacted messages, and selected evidence. No AI model
+              was called, no AI reply was generated, and nothing was sent, approved, or queued.
+            </p>
+          </div>
+
+          <dl className="readout assistant-readout assistant-review-readout">
+            <dt>Provider / model</dt>
+            <dd>
+              {currentPreview.provider} / {currentPreview.model}
+            </dd>
+            <dt>Mode</dt>
+            <dd>
+              {currentPreview.mode}
+              {currentPreview.transmission_required
+                ? " (normal diagnosis would require cloud approval; this preview remains local-only)"
+                : " (local simulated provider)"}
+            </dd>
+            <dt>Local-only</dt>
+            <dd>{currentPreview.local_only ? "Yes — local preview only" : "No"}</dd>
+            <dt>Consent for diagnosis</dt>
+            <dd>
+              {currentPreview.consent_for_diagnosis
+                ? "Granted"
+                : "Not granted — not provider consent"}
+            </dd>
+            <dt>Submission allowed</dt>
+            <dd>
+              {currentPreview.submission_allowed
+                ? "Yes"
+                : "No — preview cannot queue, approve, or send"}
+            </dd>
+            <dt>Review input authority</dt>
+            <dd>
+              {currentPreview.review_input_authority === "user_authored_context_only"
+                ? "User-authored context only (not an AI reply)"
+                : currentPreview.review_input_authority}
+            </dd>
+            <dt>Frozen context version</dt>
+            <dd>#{currentPreview.context_version_id}</dd>
+            <dt>Context version digest</dt>
+            <dd>
+              <code className="assistant-digest">{currentPreview.context_version_digest}</code>
+            </dd>
+            <dt>Review preview digest</dt>
+            <dd>
+              <code className="assistant-digest">{currentPreview.preview_digest}</code>
+            </dd>
+          </dl>
+
+          <div className="assistant-review-budget" aria-label="Base diagnosis preview budget">
+            <h6>Base diagnosis preview budget (does not include review message text)</h6>
+            <p className="small dim">
+              Base context only: approximately {currentPreview.estimated_characters.toLocaleString()} characters /{" "}
+              {currentPreview.estimated_tokens.toLocaleString()} estimated tokens · limit{" "}
+              {currentPreview.context_limit_characters.toLocaleString()} characters ·{" "}
+              {currentPreview.within_context_budget ? "within base preview budget" : "OVER base preview budget"}.
+            </p>
+            <p className="small dim">
+              Redactions: {currentPreview.review_redactions_applied} in review messages, {baseRedactions} in base
+              context, {currentPreview.redactions_applied} total returned. Review message text is shown separately
+              below and is not counted in this base preview budget.
+            </p>
+          </div>
+
+          <div className="assistant-snapshot-section">
+            <h6>Selected redacted review messages ({currentPreview.review_messages.length})</h6>
+            <p className="small dim">
+              Server-revalidated user-authored message text for local review only; separate from the base preview
+              budget and never an AI reply.
+            </p>
+            {currentPreview.review_messages.length === 0 ? (
+              <p className="small dim">No review messages in this frozen snapshot.</p>
+            ) : (
+              <ol className="assistant-snapshot-list">
+                {currentPreview.review_messages.map((message) => (
+                  <li key={message.id} className="assistant-snapshot-message">
+                    <div className="row">
+                      <span className="mono">Message #{message.id}</span>
+                      <span className={`badge assistant-kind-${message.kind}`}>{message.kind}</span>
+                      <span className="small dim">
+                        author: {message.author_type === "user" ? "user (local)" : message.author_type}
+                      </span>
+                    </div>
+                    <p className="assistant-message-content">{message.content}</p>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+
+          <div className="assistant-snapshot-section">
+            <h6>Selected context evidence ({currentPreview.included_evidence.length})</h6>
+            <p className="small dim">
+              Image metadata: {currentPreview.image_count} image file(s), {currentPreview.image_bytes} bytes total
+              (local metadata only, not transmitted). Serial context:{" "}
+              {currentPreview.include_serial
+                ? `included (${currentPreview.serial_line_count} recent line(s))`
+                : "not included (opt-in off)"}.
+            </p>
+            {currentPreview.included_evidence.length === 0 ? (
+              <p className="small dim">No evidence references in this frozen review.</p>
+            ) : (
+              <ul className="assistant-snapshot-list">
+                {currentPreview.included_evidence.map((item) => (
+                  <li key={item.id} className="assistant-snapshot-evidence">
+                    <span>
+                      <span className="mono">Evidence #{item.id}</span> · {item.title}
+                    </span>
+                    <span className="small dim">
+                      {item.mime_type ?? "unknown MIME type"} · {item.extraction_status.replaceAll("_", " ")}
+                      {item.truncated ? " · truncated" : ""}
+                      {(item.mime_type ?? "").startsWith("image/") ? " · image metadata" : ""}
+                      {item.reason ? ` · ${item.reason}` : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {includedImages.length > 0 && (
+              <p className="small dim">
+                Image evidence:{" "}
+                {includedImages
+                  .map((item) => `#${item.id} ${item.mime_type ?? "image"} (${item.extraction_status.replaceAll("_", " ")})`)
+                  .join(", ")}{" "}
+                · {currentPreview.image_bytes} bytes total; pixels were not sent.
+              </p>
+            )}
+          </div>
+
+          <div className="assistant-snapshot-section assistant-review-excluded">
+            <h6>Current excluded evidence ({currentPreview.excluded_evidence.length})</h6>
+            <p className="small dim">
+              Current project evidence not included in this frozen review. These items are not silently added to or
+              removed from snapshot #{version.id}.
+            </p>
+            {currentPreview.excluded_evidence.length === 0 ? (
+              <p className="small dim">No current project evidence is excluded from this preview.</p>
+            ) : (
+              <ul className="assistant-snapshot-list">
+                {currentPreview.excluded_evidence.map((item) => (
+                  <li key={item.id} className="assistant-snapshot-evidence">
+                    <span>
+                      <span className="mono">Evidence #{item.id}</span> · {item.title}
+                    </span>
+                    <span className="small dim">
+                      {item.included ? "included" : "excluded"}
+                      {item.mime_type ? ` · ${item.mime_type}` : ""} · {item.extraction_status.replaceAll("_", " ")}
+                      {item.reason ? ` — ${item.reason}` : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <details className="assistant-review-context">
+            <summary>Exact structured base context (local preview, not sent)</summary>
+            <pre className="context-json assistant-snapshot-json">{JSON.stringify(currentPreview.context, null, 2)}</pre>
+          </details>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function SnapshotDetail({
   version,
   eligibleEvidence,
   loadedMessages,
+  projectId,
+  conversationId,
+  symptoms,
+  symptomsLoading,
+  symptomsError,
+  onRetrySymptoms,
+  selectedSymptomId,
+  onSelectSymptom,
+  includeSerial,
+  onIncludeSerialChange,
 }: {
   version: ContextVersion;
   eligibleEvidence: Evidence[];
   loadedMessages: ConversationMessage[];
+  projectId: number;
+  conversationId: number;
+  symptoms: Observation[];
+  symptomsLoading: boolean;
+  symptomsError: string | null;
+  onRetrySymptoms: () => void;
+  selectedSymptomId: number | null;
+  onSelectSymptom: (id: number | null) => void;
+  includeSerial: boolean;
+  onIncludeSerialChange: (include: boolean) => void;
 }) {
   const snapshot = version.snapshot;
   const snapshotMessageIds = new Set(snapshot.messages.map((message) => message.id));
@@ -340,6 +766,20 @@ function SnapshotDetail({
         </div>
       )}
 
+      <SnapshotDiagnosisReview
+        projectId={projectId}
+        conversationId={conversationId}
+        version={version}
+        symptoms={symptoms}
+        symptomsLoading={symptomsLoading}
+        symptomsError={symptomsError}
+        onRetrySymptoms={onRetrySymptoms}
+        selectedSymptomId={selectedSymptomId}
+        onSelectSymptom={onSelectSymptom}
+        includeSerial={includeSerial}
+        onIncludeSerialChange={onIncludeSerialChange}
+      />
+
       <div className="assistant-snapshot-section">
         <h5>Full snapshot JSON</h5>
         <pre className="context-json assistant-snapshot-json">{JSON.stringify(snapshot, null, 2)}</pre>
@@ -351,9 +791,12 @@ function SnapshotDetail({
 function AssistantForProject({ projectId }: { projectId: number }) {
   const conversationsQuery = useConversations(projectId);
   const evidenceQuery = useEvidence(projectId);
+  const observationsQuery = useObservations(projectId);
   const createConversationMutation = useCreateConversation(projectId);
 
   const [selectedConversationId, setSelectedConversationId] = useState<number | null>(null);
+  const [selectedSymptomId, setSelectedSymptomId] = useState<number | null>(null);
+  const [includeSerial, setIncludeSerial] = useState(false);
   const [createdConversations, setCreatedConversations] = useState<Conversation[]>([]);
   const [newTitle, setNewTitle] = useState("");
   const [creating, setCreating] = useState(false);
@@ -413,6 +856,20 @@ function AssistantForProject({ projectId }: { projectId: number }) {
     ? userFacingError(conversationsQuery.error)
     : null;
   const evidenceError = evidenceQuery.error ? userFacingError(evidenceQuery.error) : null;
+  const observationsError = observationsQuery.error ? userFacingError(observationsQuery.error) : null;
+
+  const symptoms = useMemo(() => {
+    const items = observationsQuery.data ?? [];
+    return uniqueById(items)
+      .filter(
+        (observation) =>
+          observation.project_id === projectId &&
+          observation.type === "symptom" &&
+          Number.isSafeInteger(observation.id) &&
+          observation.id > 0,
+      )
+      .sort(sortDescending);
+  }, [observationsQuery.data, projectId]);
 
   const messages = useMemo(() => {
     const items = messagesQuery.data?.pages.flatMap((page) => page.items) ?? [];
@@ -1123,6 +1580,16 @@ function AssistantForProject({ projectId }: { projectId: number }) {
                         version={contextVersionQuery.data}
                         eligibleEvidence={eligibleEvidence}
                         loadedMessages={messages}
+                        projectId={projectId}
+                        conversationId={activeConversationId}
+                        symptoms={symptoms}
+                        symptomsLoading={observationsQuery.isLoading}
+                        symptomsError={observationsQuery.isError && !observationsQuery.data ? observationsError : null}
+                        onRetrySymptoms={() => void observationsQuery.refetch()}
+                        selectedSymptomId={selectedSymptomId}
+                        onSelectSymptom={setSelectedSymptomId}
+                        includeSerial={includeSerial}
+                        onIncludeSerialChange={setIncludeSerial}
                       />
                     )}
                   </>

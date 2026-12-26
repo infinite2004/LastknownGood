@@ -889,7 +889,7 @@ Inventory: **97 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Side effects: Append-only local user notes/drafts, immutable canonical-JSON context snapshots and read-only local diagnosis-review previews; no project workflow, job, receipt or consent mutation.
 - Filesystem/network: Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image preview; snapshots hold references/checksums without file bytes or paths; no provider/network calls.
 - Expected errors: 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
-- Frontend callers: No exact active literal found; compatibility/native/dynamic review required.
+- Frontend callers: `apps/desktop/src/api/hooks.ts`.
 - Existing direct test call sites: `apps/backend/tests/test_assistant_diagnosis_review.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Local storage and preview-only bridge; not provider consent; review digest is domain-separated from normal diagnosis approval; future cloud use needs separate exact review/approval.

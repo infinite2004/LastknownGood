@@ -9,8 +9,10 @@ import type {
   ContextVersionSummary,
   Conversation,
   ConversationMessage,
+  DiagnosisReviewPreview,
   Evidence,
   MessageKind,
+  Observation,
   ProjectState,
 } from "@shared/api";
 import App from "../../App";
@@ -20,6 +22,40 @@ afterEach(() => vi.unstubAllGlobals());
 
 function makeConversation(id: number, projectId = 1, title = `Conversation ${id}`, createdAt = "2026-01-01T10:00:00"): Conversation {
   return { id, project_id: projectId, title, created_at: createdAt };
+}
+
+function makeSymptom(
+  id: number,
+  projectId = 1,
+  content = `Symptom ${id}`,
+  createdAt = "2026-01-01T08:00:00",
+): Observation {
+  return {
+    id,
+    project_id: projectId,
+    type: "symptom",
+    content,
+    author_type: "user",
+    related_experiment_id: null,
+    created_at: createdAt,
+  };
+}
+
+function makeObservation(
+  id: number,
+  projectId = 1,
+  type = "note",
+  content = `Observation ${id}`,
+): Observation {
+  return {
+    id,
+    project_id: projectId,
+    type,
+    content,
+    author_type: "user",
+    related_experiment_id: null,
+    created_at: "2026-01-01T08:30:00",
+  };
 }
 
 function makeMessage(
@@ -102,6 +138,7 @@ interface Store {
   messages: ConversationMessage[];
   versions: ContextVersion[];
   evidence: Evidence[];
+  observations: Observation[];
 }
 
 interface InstallOptions {
@@ -109,6 +146,7 @@ interface InstallOptions {
   messages?: ConversationMessage[];
   versions?: ContextVersion[];
   evidence?: Record<number, Evidence[]>;
+  observations?: Observation[];
 }
 
 function installBackend(initial: InstallOptions = {}) {
@@ -117,6 +155,7 @@ function installBackend(initial: InstallOptions = {}) {
     messages: (initial.messages ?? []).map((item) => ({ ...item })),
     versions: (initial.versions ?? []).map((item) => ({ ...item })),
     evidence: Object.values(initial.evidence ?? {}).flat().map((item) => ({ ...item })),
+    observations: (initial.observations ?? []).map((item) => ({ ...item })),
   };
   const requests: Array<{ method: string; path: string; search: string; body: unknown }> = [];
   const failures = new Map<string, { status: number; detail: string }>();
@@ -276,6 +315,140 @@ function installBackend(initial: InstallOptions = {}) {
     if (evidenceMatch && method === "GET") {
       const projectId = Number(evidenceMatch[1]);
       return json(store.evidence.filter((item) => item.project_id === projectId));
+    }
+
+    const observationsMatch = /^\/projects\/(\d+)\/observations$/.exec(path);
+    if (observationsMatch && method === "GET") {
+      const projectId = Number(observationsMatch[1]);
+      return json(store.observations.filter((item) => item.project_id === projectId));
+    }
+
+    const reviewMatch =
+      /^\/projects\/(\d+)\/conversations\/(\d+)\/context-versions\/(\d+)\/diagnosis-review$/.exec(path);
+    if (reviewMatch && method === "POST") {
+      const projectId = Number(reviewMatch[1]);
+      const conversationId = Number(reviewMatch[2]);
+      const versionId = Number(reviewMatch[3]);
+      const version = store.versions.find(
+        (item) => item.id === versionId && item.project_id === projectId && item.conversation_id === conversationId,
+      );
+      if (!version) return json({ detail: "Context version not found." }, 404);
+      const payload = body as { symptom_observation_id?: number; include_serial?: boolean } | undefined;
+      const symptom = store.observations.find(
+        (item) => item.id === payload?.symptom_observation_id && item.project_id === projectId && item.type === "symptom",
+      );
+      if (!symptom) {
+        return json(
+          { detail: "Select an existing symptom observation for this project before reviewing frozen context." },
+          409,
+        );
+      }
+      const includeSerial = payload?.include_serial === true;
+      const snapshot = version.snapshot;
+      const selectedEvidence: Evidence[] = [];
+      for (const reference of snapshot.evidence) {
+        const row = store.evidence.find((item) => item.id === reference.id);
+        if (!row) return json({ detail: `Selected evidence #${reference.id} is no longer available.` }, 409);
+        if (row.project_id !== projectId) {
+          return json({ detail: `Selected evidence #${reference.id} no longer belongs to this project.` }, 409);
+        }
+        if (row.deleted_at) {
+          return json(
+            { detail: `Selected evidence #${reference.id} was deleted; create a new context version without it.` },
+            409,
+          );
+        }
+        if (!row.include_in_ai_context) {
+          return json(
+            {
+              detail:
+                `Selected evidence #${reference.id} is no longer eligible for diagnosis (excluded in evidence settings). ` +
+                "Re-enable it or create a new context version; it is not silently omitted.",
+            },
+            409,
+          );
+        }
+        if (row.checksum !== reference.checksum) {
+          return json(
+            { detail: `Selected evidence #${reference.id} no longer matches the frozen checksum; create a new context version.` },
+            409,
+          );
+        }
+        selectedEvidence.push(row);
+      }
+      let reviewRedactions = 0;
+      const reviewMessages = snapshot.messages.map((message) => {
+        let content = message.content;
+        content = content.replace(/(password|token|secret)=(\S+)/g, (_match, key: string) => {
+          reviewRedactions += 1;
+          return `${key}=[REDACTED]`;
+        });
+        return { id: message.id, kind: message.kind, author_type: "user" as const, content };
+      });
+      const includedEvidence = selectedEvidence.map((row) => ({
+        id: row.id,
+        title: row.title,
+        mime_type: row.mime_type,
+        extraction_status: row.extraction_status,
+        included: true,
+        reason: null,
+        truncated: false,
+      }));
+      const includedIds = new Set(selectedEvidence.map((row) => row.id));
+      const excludedEvidence = store.evidence
+        .filter((row) => row.project_id === projectId && !row.deleted_at && !includedIds.has(row.id))
+        .map((row) => ({
+          id: row.id,
+          title: row.title,
+          mime_type: row.mime_type,
+          extraction_status: row.extraction_status,
+          included: false,
+          reason: row.include_in_ai_context
+            ? "Removed from this diagnosis request."
+            : "Excluded in the evidence settings.",
+          truncated: false,
+        }));
+      const imageEvidence = selectedEvidence.filter((row) => (row.mime_type ?? "").startsWith("image/"));
+      const imageBytes = imageEvidence.length * 16;
+      const baseCharacters = 240 + symptom.content.length;
+      const preview: DiagnosisReviewPreview = {
+        mode: "offline_demo",
+        provider: "mock",
+        model: "mock-diagnosis-1",
+        transmission_required: false,
+        context: {
+          project: { id: projectId, name: `Project ${projectId}` },
+          symptom: symptom.content,
+          pin_assignments: {},
+          recent_changes: [],
+          serial_excerpt: includeSerial ? ["BOOT OK"] : [],
+          evidence_summary: includedEvidence.map((item) => ({ id: item.id, title: item.title })),
+          previous_experiments: [],
+          last_known_good: null,
+          redactions_applied: 0,
+        },
+        included_evidence: includedEvidence,
+        excluded_evidence: excludedEvidence,
+        include_serial: includeSerial,
+        serial_line_count: includeSerial ? 1 : 0,
+        image_count: imageEvidence.length,
+        image_bytes: imageBytes,
+        redactions_applied: reviewRedactions,
+        estimated_characters: baseCharacters,
+        estimated_tokens: Math.ceil(baseCharacters / 4),
+        context_limit_characters: 8000,
+        within_context_budget: true,
+        preview_digest: makeDigest(500 + versionId),
+        local_only: true,
+        consent_for_diagnosis: false,
+        submission_allowed: false,
+        context_version_id: version.id,
+        context_version_digest: version.digest,
+        review_input_authority: "user_authored_context_only",
+        review_messages: reviewMessages,
+        review_redactions_applied: reviewRedactions,
+      };
+      return json(preview);
     }
 
     return json({ detail: `Unhandled ${method} ${path}` }, 404);
@@ -797,5 +970,281 @@ describe("EngineeringAssistant", () => {
 
     renderAssistant("/projects/not-a-number/assistant");
     expect(await screen.findByText("Invalid project route.")).toBeInTheDocument();
+  });
+
+  it("previews the local-only diagnosis review bridge from the frozen snapshot without sending or queueing", async () => {
+    const snapshot: ContextSnapshot = {
+      schema_version: 1,
+      project_id: 1,
+      conversation_id: 1,
+      messages: [
+        { id: 1, kind: "note", author_type: "user", content: "Selected note password=hunter2 stays busy." },
+        { id: 2, kind: "draft", author_type: "user", content: "Selected draft token=abc123 check BUSY pin." },
+      ],
+      evidence: [
+        { id: 1, checksum: "checksum-1" },
+        { id: 2, checksum: "checksum-2" },
+      ],
+    };
+    const backend = installBackend({
+      conversations: [makeConversation(1, 1, "Review notes")],
+      messages: [
+        makeMessage(1, 1, 1, "Selected note password=hunter2 stays busy.", "note"),
+        makeMessage(2, 1, 1, "Selected draft token=abc123 check BUSY pin.", "draft"),
+      ],
+      observations: [
+        makeSymptom(7, 1, "Display freezes after first refresh."),
+        makeObservation(8, 1, "note", "Not a symptom observation."),
+      ],
+      evidence: {
+        1: [
+          makeEvidence(1, 1, { title: "Selected photo", mime_type: "image/png" }),
+          makeEvidence(2, 1, { title: "Selected log" }),
+          makeEvidence(3, 1, { title: "Unselected current", include_in_ai_context: false }),
+          makeEvidence(4, 1, { title: "Deleted tombstone", deleted_at: "2026-01-03T00:00:00" }),
+        ],
+      },
+      versions: [makeVersion(1, 1, 1, snapshot)],
+    });
+    renderAssistant();
+    const user = userEvent.setup();
+
+    const version = await screen.findByRole("article", { name: "Context version 1" });
+    await user.click(within(version).getByRole("button", { name: "Review snapshot #1" }));
+    const detail = await screen.findByRole("region", { name: "Snapshot 1 detail" });
+    const symptomSelect = within(detail).getByLabelText("Symptom");
+    expect(within(symptomSelect).getByRole("option", { name: /Display freezes after first refresh/ })).toBeInTheDocument();
+    expect(within(symptomSelect).queryByRole("option", { name: /Not a symptom observation/ })).not.toBeInTheDocument();
+    expect(within(detail).getByLabelText(/Include recent serial context/)).not.toBeChecked();
+    expect(within(detail).getByRole("button", { name: "Preview diagnosis review" })).toBeDisabled();
+
+    await user.selectOptions(symptomSelect, "7");
+    const previewButton = within(detail).getByRole("button", { name: "Preview diagnosis review" });
+    expect(previewButton).toBeEnabled();
+    await user.click(previewButton);
+
+    const result = await within(detail).findByRole("region", {
+      name: "Diagnosis review preview for snapshot 1",
+    });
+    const reviewRequest = backend.requests.find((request) => request.path.endsWith("/diagnosis-review"));
+    expect(reviewRequest?.method).toBe("POST");
+    expect(reviewRequest?.body).toEqual({ symptom_observation_id: 7, include_serial: false });
+
+    expect(result).toHaveTextContent("Local-only preview — not provider consent");
+    expect(result).toHaveTextContent("mock / mock-diagnosis-1");
+    expect(result).toHaveTextContent("Not granted — not provider consent");
+    expect(result).toHaveTextContent("No — preview cannot queue, approve, or send");
+    expect(result).toHaveTextContent("Selected redacted review messages (2)");
+    expect(result).toHaveTextContent("password=[REDACTED]");
+    expect(result).toHaveTextContent("token=[REDACTED]");
+    expect(result).not.toHaveTextContent("hunter2");
+    expect(result).not.toHaveTextContent("abc123");
+    expect(result).toHaveTextContent("Selected context evidence (2)");
+    expect(result).toHaveTextContent("Selected photo");
+    expect(result).toHaveTextContent("Selected log");
+    expect(result).toHaveTextContent("Image metadata: 1 image file(s), 16 bytes total");
+    expect(result).toHaveTextContent("Current excluded evidence (1)");
+    expect(result).toHaveTextContent("Unselected current");
+    expect(result).toHaveTextContent("Excluded in the evidence settings.");
+    expect(result).not.toHaveTextContent("Deleted tombstone");
+    expect(result).toHaveTextContent(makeDigest(501));
+    expect(result).toHaveTextContent("Base diagnosis preview budget (does not include review message text)");
+    expect(result).toHaveTextContent(/review message text is shown separately/i);
+    expect(within(detail).queryByRole("button", { name: /send|approve/i })).not.toBeInTheDocument();
+    expect(backend.requests.some((request) => request.method === "PATCH")).toBe(false);
+    expect(
+      backend.requests.every(
+        (request) =>
+          !request.path.includes("/jobs") &&
+          !request.path.includes("/diagnoses") &&
+          !request.path.includes("/diagnosis-jobs") &&
+          !request.path.includes("provider"),
+      ),
+    ).toBe(true);
+  });
+
+  it("surfaces actionable 409 conflicts without dropping or re-flagging evidence and retries explicitly", async () => {
+    const snapshot: ContextSnapshot = {
+      schema_version: 1,
+      project_id: 1,
+      conversation_id: 1,
+      messages: [{ id: 1, kind: "note", author_type: "user", content: "Selected note." }],
+      evidence: [{ id: 1, checksum: "checksum-1" }],
+    };
+    const backend = installBackend({
+      conversations: [makeConversation(1, 1, "Conflict review")],
+      messages: [makeMessage(1, 1, 1, "Selected note.")],
+      observations: [makeSymptom(2, 1, "Rail droops under load.")],
+      evidence: { 1: [makeEvidence(1, 1, { title: "Selected log" })] },
+      versions: [makeVersion(1, 1, 1, snapshot)],
+    });
+    renderAssistant();
+    const user = userEvent.setup();
+
+    const version = await screen.findByRole("article", { name: "Context version 1" });
+    await user.click(within(version).getByRole("button", { name: "Review snapshot #1" }));
+    const detail = await screen.findByRole("region", { name: "Snapshot 1 detail" });
+    await user.selectOptions(within(detail).getByLabelText("Symptom"), "2");
+    backend.failures.set("POST /projects/1/conversations/1/context-versions/1/diagnosis-review", {
+      status: 409,
+      detail:
+        "Selected evidence #1 is no longer eligible for diagnosis (excluded in evidence settings). " +
+        "Re-enable it or create a new context version; it is not silently omitted.",
+    });
+    await user.click(within(detail).getByRole("button", { name: "Preview diagnosis review" }));
+
+    expect(await within(detail).findByText("Diagnosis review blocked (409 conflict)")).toBeInTheDocument();
+    expect(within(detail).getByText(/not silently omitted/)).toBeInTheDocument();
+    expect(within(detail).getByText(/Nothing was sent,/)).toHaveTextContent("silently omitted, or re-flagged");
+    expect(within(detail).queryByRole("region", { name: /Diagnosis review preview for snapshot/ })).not.toBeInTheDocument();
+    expect(within(detail).getByLabelText("Symptom")).toHaveValue("2");
+    expect(backend.requests.some((request) => request.method === "PATCH")).toBe(false);
+    expect(backend.store.evidence.find((item) => item.id === 1)?.include_in_ai_context).toBe(true);
+    expect(
+      backend.requests.every(
+        (request) =>
+          !request.path.includes("/jobs") &&
+          !request.path.includes("/diagnoses") &&
+          !request.path.includes("/diagnosis-jobs") &&
+          !request.path.includes("provider"),
+      ),
+    ).toBe(true);
+
+    backend.failures.delete("POST /projects/1/conversations/1/context-versions/1/diagnosis-review");
+    await user.click(within(detail).getByRole("button", { name: "Try again" }));
+    expect(
+      await within(detail).findByRole("region", { name: "Diagnosis review preview for snapshot 1" }),
+    ).toBeInTheDocument();
+  });
+
+  it("clears review results on symptom/serial/snapshot changes, ignores stale responses, and prevents duplicate requests", async () => {
+    const snapshotOne: ContextSnapshot = {
+      schema_version: 1,
+      project_id: 1,
+      conversation_id: 1,
+      messages: [{ id: 1, kind: "note", author_type: "user", content: "Snapshot one selected note." }],
+      evidence: [],
+    };
+    const snapshotTwo: ContextSnapshot = {
+      schema_version: 1,
+      project_id: 1,
+      conversation_id: 1,
+      messages: [{ id: 2, kind: "note", author_type: "user", content: "Snapshot two selected note." }],
+      evidence: [],
+    };
+    const gate = deferred();
+    const backend = installBackend({
+      conversations: [makeConversation(1, 1, "Scoped review")],
+      messages: [
+        makeMessage(1, 1, 1, "Snapshot one selected note."),
+        makeMessage(2, 1, 1, "Snapshot two selected note."),
+      ],
+      observations: [
+        makeSymptom(1, 1, "First explicit symptom."),
+        makeSymptom(2, 1, "Second explicit symptom."),
+      ],
+      versions: [
+        makeVersion(1, 1, 1, snapshotOne),
+        makeVersion(2, 1, 1, snapshotTwo),
+      ],
+    });
+    backend.gates.set("POST /projects/1/conversations/1/context-versions/2/diagnosis-review", gate.promise);
+    renderAssistant();
+    const user = userEvent.setup();
+
+    const versionTwo = await screen.findByRole("article", { name: "Context version 2" });
+    await user.click(within(versionTwo).getByRole("button", { name: "Review snapshot #2" }));
+    const detail = await screen.findByRole("region", { name: "Snapshot 2 detail" });
+    expect(within(detail).getByLabelText("Symptom")).toHaveValue("");
+    expect(within(detail).getByLabelText(/Include recent serial context/)).not.toBeChecked();
+
+    await user.selectOptions(within(detail).getByLabelText("Symptom"), "1");
+    const previewButton = within(detail).getByRole("button", { name: "Preview diagnosis review" });
+    await user.click(previewButton);
+    await user.click(previewButton);
+    expect(
+      backend.requests.filter((request) => request.path.endsWith("/diagnosis-review")),
+    ).toHaveLength(1);
+    expect(within(detail).getByText(/Preparing diagnosis review preview/)).toBeInTheDocument();
+    gate.resolve();
+    const firstResult = await within(detail).findByRole("region", {
+      name: "Diagnosis review preview for snapshot 2",
+    });
+    expect(firstResult).toHaveTextContent("Snapshot two selected note.");
+
+    await user.selectOptions(within(detail).getByLabelText("Symptom"), "2");
+    expect(
+      within(detail).queryByRole("region", { name: /Diagnosis review preview for snapshot/ }),
+    ).not.toBeInTheDocument();
+    await user.click(within(detail).getByRole("button", { name: "Preview diagnosis review" }));
+    const secondResult = await within(detail).findByRole("region", {
+      name: "Diagnosis review preview for snapshot 2",
+    });
+    expect(secondResult).toHaveTextContent("Snapshot two selected note.");
+    expect(
+      backend.requests.filter((request) => request.path.endsWith("/diagnosis-review")).at(-1)?.body,
+    ).toEqual({ symptom_observation_id: 2, include_serial: false });
+
+    const serialToggle = within(detail).getByLabelText(/Include recent serial context/);
+    await user.click(serialToggle);
+    expect(
+      within(detail).queryByRole("region", { name: /Diagnosis review preview for snapshot/ }),
+    ).not.toBeInTheDocument();
+    await user.click(within(detail).getByRole("button", { name: "Preview diagnosis review" }));
+    const serialResult = await within(detail).findByRole("region", {
+      name: "Diagnosis review preview for snapshot 2",
+    });
+    expect(serialResult).toHaveTextContent("Serial context: included (1 recent line(s))");
+    expect(
+      backend.requests.filter((request) => request.path.endsWith("/diagnosis-review")).at(-1)?.body,
+    ).toEqual({ symptom_observation_id: 2, include_serial: true });
+
+    const versionOne = await screen.findByRole("article", { name: "Context version 1" });
+    await user.click(within(versionOne).getByRole("button", { name: "Review snapshot #1" }));
+    const firstDetail = await screen.findByRole("region", { name: "Snapshot 1 detail" });
+    expect(
+      within(firstDetail).queryByRole("region", { name: /Diagnosis review preview for snapshot/ }),
+    ).not.toBeInTheDocument();
+    expect(within(firstDetail).getByLabelText("Symptom")).toHaveValue("2");
+    await user.click(within(firstDetail).getByRole("button", { name: "Preview diagnosis review" }));
+    expect(
+      await within(firstDetail).findByRole("region", { name: "Diagnosis review preview for snapshot 1" }),
+    ).toHaveTextContent("Snapshot one selected note.");
+    expect(screen.queryByRole("region", { name: "Diagnosis review preview for snapshot 2" })).not.toBeInTheDocument();
+    expect(
+      backend.requests.filter((request) => request.path.endsWith("/diagnosis-review")).at(-1)?.body,
+    ).toEqual({ symptom_observation_id: 2, include_serial: true });
+  });
+
+  it("loads explicit project symptoms with recoverable observation errors", async () => {
+    const snapshot: ContextSnapshot = {
+      schema_version: 1,
+      project_id: 1,
+      conversation_id: 1,
+      messages: [{ id: 1, kind: "note", author_type: "user", content: "Symptom-backed note." }],
+      evidence: [],
+    };
+    const backend = installBackend({
+      conversations: [makeConversation(1, 1, "Symptom retry")],
+      messages: [makeMessage(1, 1, 1, "Symptom-backed note.")],
+      observations: [makeSymptom(3, 1, "Explicit existing symptom.")],
+      versions: [makeVersion(1, 1, 1, snapshot)],
+    });
+    backend.failures.set("GET /projects/1/observations", { status: 503, detail: "Observations unavailable." });
+    renderAssistant();
+    const user = userEvent.setup();
+
+    const version = await screen.findByRole("article", { name: "Context version 1" });
+    await user.click(within(version).getByRole("button", { name: "Review snapshot #1" }));
+    const detail = await screen.findByRole("region", { name: "Snapshot 1 detail" });
+    expect(await within(detail).findByText("Could not load project symptoms. Observations unavailable.")).toBeInTheDocument();
+    expect(within(detail).getByRole("button", { name: "Preview diagnosis review" })).toBeDisabled();
+
+    backend.failures.delete("GET /projects/1/observations");
+    await user.click(within(detail).getByRole("button", { name: "Try again" }));
+    expect(
+      await within(detail).findByRole("option", { name: /Explicit existing symptom/ }),
+    ).toBeInTheDocument();
+    expect(within(detail).getByRole("button", { name: "Preview diagnosis review" })).toBeDisabled();
   });
 });

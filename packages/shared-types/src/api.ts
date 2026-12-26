@@ -131,6 +131,26 @@ export interface DiagnosisContextPreview {
   context_limit_characters: number; within_context_budget: boolean; preview_digest: string;
 }
 
+export interface DiagnosisReviewRequest {
+  symptom_observation_id: number;
+  include_serial?: boolean;
+}
+
+export interface DiagnosisReviewMessage {
+  id: number; kind: MessageKind; author_type: "user"; content: string;
+}
+
+export interface DiagnosisReviewPreview extends DiagnosisContextPreview {
+  local_only: true;
+  consent_for_diagnosis: false;
+  submission_allowed: false;
+  context_version_id: number;
+  context_version_digest: string;
+  review_input_authority: "user_authored_context_only";
+  review_messages: DiagnosisReviewMessage[];
+  review_redactions_applied: number;
+}
+
 export interface ExpectedOutcome { outcome: string; meaning: string }
 
 export interface Hypothesis {
