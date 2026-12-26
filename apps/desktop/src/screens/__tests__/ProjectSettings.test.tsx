@@ -52,3 +52,25 @@ it("adds component and pin records through existing endpoints", async () => {
   await user.click(within(pin).getByRole("button", { name: "Add pin" }));
   await waitFor(() => expect(requests.some((r) => r.url.endsWith("/pins") && r.body.board_pin === "18")).toBe(true));
 });
+
+it("preserves a recorded board while profile options load and when unrelated settings are saved", async () => {
+  const saved = { ...state, project: { ...state.project, board_profile_id: 2, board_profile: { id: 2, name: "ESP32-S3" } } };
+  let releaseBoards: ((value: Response) => void) | undefined;
+  const boardWait = new Promise<Response>((resolve) => { releaseBoards = resolve; });
+  const requests: Array<Record<string, unknown>> = [];
+  const json = (data: unknown) => new Response(JSON.stringify(data), { status: 200, headers: { "Content-Type": "application/json" } });
+  vi.stubGlobal("fetch", vi.fn((url: string, options?: RequestInit) => {
+    if (url.endsWith("/boards")) return boardWait;
+    if (options?.method === "PATCH") { requests.push(JSON.parse(options.body as string)); return Promise.resolve(json(saved.project)); }
+    return Promise.resolve(json(saved));
+  }));
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter initialEntries={["/projects/1/settings"]}><Routes><Route path="/projects/:projectId/settings" element={<ProjectSettings />} /></Routes></MemoryRouter></QueryClientProvider>);
+  const selection = await screen.findByLabelText("Board");
+  expect(selection).toHaveValue("2");
+  releaseBoards?.(json([{ id: 2, name: "ESP32-S3" }, { id: 3, name: "Arduino Uno" }]));
+  await screen.findByRole("option", { name: "Arduino Uno" });
+  expect(selection).toHaveValue("2");
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Save project configuration" }));
+  await waitFor(() => expect(requests[0]?.board_profile_id).toBe(2));
+});

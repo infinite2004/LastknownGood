@@ -119,14 +119,14 @@ export function useCreateProject() {
 export function useUpdateProject(projectId: number) {
   const invalidate = useInvalidator(projectId);
   return useMutation({
-    mutationFn: (body: Partial<Project>) => patch<Project>(`/projects/${projectId}`, body),
+    mutationFn: (body: Partial<Project> & { expected_revision?: number }) => patch<Project>(`/projects/${projectId}`, body),
     onSuccess: invalidate,
   });
 }
 export function useAddPin(projectId: number) {
   const invalidate = useInvalidator(projectId);
   return useMutation({
-    mutationFn: (body: Partial<PinAssignment> & { signal_name: string; board_pin: string }) =>
+    mutationFn: (body: Partial<PinAssignment> & { signal_name: string; board_pin: string; expected_revision?: number }) =>
       post<PinAssignment>(`/projects/${projectId}/pins`, body),
     onSuccess: invalidate,
   });
@@ -145,7 +145,7 @@ export function useDeletePin(projectId: number) {
 export function useAddComponent(projectId: number) {
   const invalidate = useInvalidator(projectId);
   return useMutation({
-    mutationFn: (body: Partial<Component> & { type: string }) => post<Component>(`/projects/${projectId}/components`, body),
+    mutationFn: (body: Partial<Component> & { type: string; expected_revision?: number }) => post<Component>(`/projects/${projectId}/components`, body),
     onSuccess: invalidate,
   });
 }

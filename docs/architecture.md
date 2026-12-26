@@ -170,6 +170,9 @@ Toggling eligibility does not send anything. Evidence content is served through 
 
 ## 8. Serial and passive board context
 
+The optional per-project Board Context Setup wizard records board/power, component and pin metadata with explicit local save operations, then shows saved and unresolved context. It never connects serial, opens a camera, infers electrical measurements, or transmits data. An optional positive strict expected_revision on project update and component/pin creation rejects a stale draft against the versioned project row; unchanged legacy callers remain supported. A project change requires explicitly loading current saved context before resubmission. New pin verification defaults false and is only an owner assertion, not a measurement. Existing configuration is preserved when steps are skipped, and the settings dropdown keeps its previous board while profile options load.
+
+
 The serial manager uses an adapter interface with PySerial for real devices and a simulated adapter for deterministic demonstrations/tests. The owner selects a device and baud; the app does not automatically assign an ambiguous first device.
 
 Acquired lines are timestamped, persisted in bounded batches and project session logs, and published through bounded subscriber queues. Defaults include 100-line/0.25-second batching, a 5000-line visible/paused display bound, per-project/global subscriber limits, and retention/rotation settings. These are configurable defaults, not promises that every physical byte is captured.

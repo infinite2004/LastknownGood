@@ -121,6 +121,7 @@ export interface CheckpointRestoreDryRunRequest {
 }
 
 export interface ComponentCreate {
+  expected_revision?: number | null;
   type: string;
   manufacturer?: string | null;
   model?: string | null;
@@ -515,6 +516,7 @@ export interface ObservationOut {
 }
 
 export interface PinCreate {
+  expected_revision?: number | null;
   signal_name: string;
   board_pin: string;
   component_id?: number | null;
@@ -590,6 +592,7 @@ export interface ProjectStateOut {
 }
 
 export interface ProjectUpdate {
+  expected_revision?: number | null;
   name?: string | null;
   description?: string | null;
   status?: "setup" | "working" | "broken" | "testing" | "unknown" | "archived" | null;

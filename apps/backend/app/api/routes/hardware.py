@@ -40,8 +40,9 @@ def list_components(project_id: int, db: Session = Depends(get_db, scope="functi
 @hardware_router.post("/projects/{project_id}/components", response_model=ComponentOut, status_code=201)
 def create_component(project_id: int, payload: ComponentCreate, db: Session = Depends(get_db, scope="function")) -> Component:
     project = project_service.get_project_or_404(db, project_id)
+    project_service.require_expected_revision(project, payload.expected_revision)
     project_service.revise_project(db, project, "Component added")
-    component = Component(project_id=project_id, **payload.model_dump())
+    component = Component(project_id=project_id, **payload.model_dump(exclude={"expected_revision"}))
     db.add(component)
     db.flush()
     record_event(
@@ -89,11 +90,12 @@ def list_pins(project_id: int, db: Session = Depends(get_db, scope="function")) 
 @hardware_router.post("/projects/{project_id}/pins", response_model=PinOut, status_code=201)
 def create_pin(project_id: int, payload: PinCreate, db: Session = Depends(get_db, scope="function")) -> PinAssignment:
     project = project_service.get_project_or_404(db, project_id)
+    project_service.require_expected_revision(project, payload.expected_revision)
     _validate_pin_component(db, project_id, payload.component_id)
     if db.query(PinAssignment).filter_by(project_id=project_id, signal_name=payload.signal_name).first():
         raise HTTPException(status_code=409, detail="That signal already has a pin assignment.")
     project_service.revise_project(db, project, "Pin assigned")
-    pin = PinAssignment(project_id=project_id, **payload.model_dump())
+    pin = PinAssignment(project_id=project_id, **payload.model_dump(exclude={"expected_revision"}))
     db.add(pin)
     db.flush()
     record_event(

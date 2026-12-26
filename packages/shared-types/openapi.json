@@ -684,6 +684,18 @@
       },
       "ComponentCreate": {
         "properties": {
+          "expected_revision": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Revision"
+          },
           "manufacturer": {
             "anyOf": [
               {
@@ -3059,6 +3071,18 @@
             ],
             "title": "Direction"
           },
+          "expected_revision": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Revision"
+          },
           "notes": {
             "anyOf": [
               {
@@ -3663,6 +3687,18 @@
               }
             ],
             "title": "Description"
+          },
+          "expected_revision": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Revision"
           },
           "firmware_path": {
             "anyOf": [

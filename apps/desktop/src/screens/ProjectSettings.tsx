@@ -16,6 +16,7 @@ function Configuration({ state }: { state: ProjectState }) {
   const project = state.project;
   const boards = useBoards().data ?? [];
   const update = useUpdateProject(project.id);
+  const [boardId, setBoardId] = useState(String(project.board_profile_id ?? ""));
   const [firmware, setFirmware] = useState(project.firmware_path ?? "");
   const [git, setGit] = useState(project.git_repository_path ?? "");
   const [message, setMessage] = useState("");
@@ -35,14 +36,14 @@ function Configuration({ state }: { state: ProjectState }) {
       setError(""); setMessage("");
       void update.mutateAsync({
         name: (optionalText(data.get("name")) ?? ""), description: optionalText(data.get("description")),
-        board_profile_id: optionalNumber(data.get("board")), power_source: optionalText(data.get("power")),
+        board_profile_id: boardId ? Number(boardId) : null, power_source: optionalText(data.get("power")),
         firmware_path: firmware.trim() || null, git_repository_path: git.trim() || null,
         active_serial_port: optionalText(data.get("port")), baud_rate: optionalNumber(data.get("baud")),
       }).then(() => setMessage("Project configuration saved.")).catch((failure: unknown) => setError(describeError(failure)));
     }}>
       <label className="field">Project name<input name="name" defaultValue={project.name} required maxLength={200} /></label>
       <label className="field">Expected behavior / description<textarea name="description" defaultValue={project.description ?? ""} rows={3} /></label>
-      <label className="field">Board<select name="board" defaultValue={project.board_profile_id ?? ""}><option value="">Not selected</option>{boards.map((board) => <option key={board.id} value={board.id}>{board.name}</option>)}</select></label>
+      <label className="field">Board<select name="board" value={boardId} onChange={(event) => setBoardId(event.target.value)}><option value="">Not selected</option>{boardId && !boards.some((board) => String(board.id) === boardId) && <option value={boardId}>{project.board_profile?.name ?? `Recorded board #${boardId}`}</option>}{boards.map((board) => <option key={board.id} value={board.id}>{board.name}</option>)}</select></label>
       <label className="field">Power source<input name="power" defaultValue={project.power_source ?? ""} maxLength={100} placeholder="USB 5V; board logic 3.3V" /></label>
       <div className="field"><label htmlFor="configuration-firmware">Firmware directory</label><div className="row"><input id="configuration-firmware" value={firmware} onChange={(e) => setFirmware(e.target.value)} /><button type="button" onClick={() => void choose("firmware")}>Choose firmware folder</button></div></div>
       <div className="field"><label htmlFor="configuration-git">Git directory</label><div className="row"><input id="configuration-git" value={git} onChange={(e) => setGit(e.target.value)} /><button type="button" onClick={() => void choose("git")}>Choose Git folder</button></div></div>
@@ -112,6 +113,7 @@ export function ProjectSettings() {
   if (error) return <main className="page"><p role="alert">{describeError(error)}</p><Link to="/">Projects</Link></main>;
   if (!state) return <main className="page"><p role="status">Loading project configuration…</p></main>;
   return <main className="page"><div className="page-head"><h1>Project settings: {state.project.name}</h1><Link className="button" to={`/projects/${projectId}`}>Back to workspace</Link></div>
+    <p className="small"><Link to={`/projects/${projectId}/setup`}>Open guided board context setup</Link> to review recorded configuration and add missing details.</p>
     <Configuration key={projectId} state={state} />
     <section className="panel" aria-labelledby="components-title"><h2 id="components-title">Components</h2>{state.components.map((component) => <details key={component.id}><summary>{component.type} {component.model} × {component.quantity}</summary><ComponentEditor projectId={projectId} component={component} /></details>)}<h3>Add a component</h3><ComponentEditor projectId={projectId} /></section>
     <section className="panel" aria-labelledby="pins-title"><h2 id="pins-title">Pin assignments</h2><p className="small dim">Record wiring with power disconnected. This record and a photograph do not measure continuity or voltage.</p>{state.pins.map((pin) => <details key={pin.id}><summary>{pin.signal_name} → {pin.board_pin}</summary><PinEditor state={state} pin={pin} /></details>)}<h3>Add a pin</h3><PinEditor state={state} /></section>

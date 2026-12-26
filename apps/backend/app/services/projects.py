@@ -44,8 +44,14 @@ def create_project(db: Session, payload: ProjectCreate) -> Project:
     return project
 
 
+def require_expected_revision(project: Project, expected_revision: int | None) -> None:
+    if expected_revision is not None and expected_revision != project.revision:
+        raise ApplicationError(status_code=409, detail="Project context changed. Load the latest saved context before editing.")
+
+
 def update_project(db: Session, project: Project, payload: ProjectUpdate) -> Project:
-    data = payload.model_dump(exclude_unset=True)
+    require_expected_revision(project, payload.expected_revision)
+    data = payload.model_dump(exclude_unset=True, exclude={"expected_revision"})
     for field in ("firmware_path", "git_repository_path"):
         if field in data and data[field] is not None:
             data[field] = validate_project_directory(str(data[field]), label=field.replace("_", " "))

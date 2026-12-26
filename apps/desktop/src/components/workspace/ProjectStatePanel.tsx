@@ -363,7 +363,10 @@ export function ProjectStatePanel({ state }: { state: ProjectState }) {
   return (
     <section className="panel panel-state" aria-label="Project state">
       <h2>Project state</h2>
-      <Link className="button" to={`/projects/${project.id}/settings`}>Edit project and hardware</Link>
+      <div className="workspace-context-links">
+        <Link className="button" to={`/projects/${project.id}/settings`}>Edit project and hardware</Link>
+        <Link className="button" to={`/projects/${project.id}/setup`}>Review board context setup</Link>
+      </div>
 
       <div className="panel-section">
         <div className="row-between">

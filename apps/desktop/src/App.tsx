@@ -6,6 +6,7 @@ import { NewProject } from "./screens/NewProject";
 import { Workspace } from "./screens/Workspace";
 import { Checkpoints } from "./screens/Checkpoints";
 import { Settings } from "./screens/Settings";
+import { BoardContextSetup } from "./screens/BoardContextSetup";
 import { ProjectSettings } from "./screens/ProjectSettings";
 import { JobsRecovery } from "./screens/JobsRecovery";
 import { EngineeringAssistant } from "./screens/EngineeringAssistant";
@@ -24,6 +25,7 @@ export default function App() {
           <Route path="/projects/:projectId/checkpoints" element={<Checkpoints />} />
           <Route path="/projects/:projectId/jobs" element={<JobsRecovery />} />
           <Route path="/projects/:projectId/assistant" element={<EngineeringAssistant />} />
+          <Route path="/projects/:projectId/setup" element={<BoardContextSetup />} />
           <Route path="/projects/:projectId/settings" element={<ProjectSettings />} />
           <Route path="/capture-inbox" element={<CaptureInbox />} />
           <Route path="/settings" element={<Settings />} />

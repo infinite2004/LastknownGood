@@ -517,3 +517,17 @@ pre.diff-summary { background: var(--bg); border: 1px solid var(--line); border-
   .assistant-review-controls { grid-template-columns: minmax(0, 1fr); }
   .assistant-review-actions { align-items: flex-start; flex-direction: column; }
 }
+
+/* Optional local board-context wizard. */
+.setup-steps { list-style: none; margin: 16px 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.setup-steps li { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; border: 1px solid var(--line); padding: 10px; border-radius: var(--radius); color: var(--ink-dim); min-width: 0; }
+.setup-steps li.current { border-color: var(--accent); color: var(--ink); background: var(--panel-2); }
+.setup-steps li.current span { color: var(--accent); }
+.setup-panel { padding: 20px; overflow: visible; }
+.setup-panel .setup-heading { position: static; padding: 0; border: 0; text-transform: none; font-size: 17px; color: var(--ink); outline-offset: 4px; }
+.setup-records { padding: 0; list-style: none; max-width: 620px; }
+.setup-records li { padding: 10px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.setup-actions { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 18px; }
+@media (max-width: 650px) { .setup-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } .setup-panel { padding: 14px; } }
+
+.workspace-context-links { display: grid; gap: 6px; padding: 10px 14px; }

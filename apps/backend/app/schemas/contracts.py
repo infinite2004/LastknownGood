@@ -35,6 +35,7 @@ class ProjectCreate(BaseModel):
 
 
 class ProjectUpdate(BaseModel):
+    expected_revision: int | None = Field(default=None, ge=1, strict=True)
     name: str | None = Field(default=None, min_length=1, max_length=200)
     description: str | None = None
     status: ProjectStatus | None = None
@@ -86,6 +87,7 @@ class ProjectOut(ORMModel):
 
 
 class ComponentCreate(BaseModel):
+    expected_revision: int | None = Field(default=None, ge=1, strict=True)
     type: str = Field(min_length=1, max_length=60)
     manufacturer: str | None = None
     model: str | None = None
@@ -122,6 +124,7 @@ class ComponentOut(ORMModel):
 
 
 class PinCreate(BaseModel):
+    expected_revision: int | None = Field(default=None, ge=1, strict=True)
     signal_name: str = Field(min_length=1, max_length=60)
     board_pin: str = Field(min_length=1, max_length=30)
     component_id: int | None = None
