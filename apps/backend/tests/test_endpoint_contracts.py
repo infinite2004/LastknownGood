@@ -43,7 +43,7 @@ def test_legacy_capture_migration_never_authenticates_claim(tmp_path):
     prepare_database(settings)
     with closing(sqlite3.connect(database_path(settings))) as db, db:
         assert db.execute("SELECT provenance FROM capture_items").fetchone()[0] == "claimed_wearable"
-        assert db.execute("SELECT version_num FROM alembic_version").fetchone()[0] == "0008"
+        assert db.execute("SELECT version_num FROM alembic_version").fetchone()[0] == "0009"
 
 
 @pytest.mark.asyncio

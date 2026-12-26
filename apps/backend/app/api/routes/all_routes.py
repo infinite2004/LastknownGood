@@ -1,5 +1,6 @@
 """Stable router import facade. Feature implementations live in sibling modules."""
 
+from app.api.routes.assistant import assistant_router as assistant_router
 from app.api.routes.checkpoints import checkpoints_router as checkpoints_router
 from app.api.routes.diagnosis import diagnosis_router as diagnosis_router
 from app.api.routes.experiments import experiments_router as experiments_router

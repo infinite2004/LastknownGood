@@ -1,9 +1,9 @@
 # LastKnownGood — current system architecture and operation
 
-**Updated:** December 14, 2026
+**Updated:** December 26, 2026
 **Repository baseline:** `929941e054e2dab4f3a4a5b17e99381835dfa80d`
 **Application version:** `0.1.0-alpha.5`
-**Database migration head:** `0008_endpoint_hardening`
+**Database migration head:** `0009_persistent_assistant`
 **Scope:** what the repository implements now, before the proposed Benchstate/Pencil redesign.
 
 Benchstate is the exploratory product direction. Technical packages, application data, bundle identifiers and the current product remain LastKnownGood. This document does not claim that the Pencil screens, persistent engineering conversations, instruments or direct wearable integration are already implemented.
@@ -122,7 +122,7 @@ SQLite holds structured records and references to private artifacts. It is the s
 
 Services check that referenced records belong to the selected project. The database also enforces the one-active-experiment constraint. Configuration changes increment relevant revisions so outdated proposals cannot silently operate against a new setup.
 
-There are no persistent Conversation, Message or first-class ContextVersion entities yet. Existing diagnosis/history and exact-context preview are not a substitute for those requested Benchstate features.
+Migration 0009 adds project-owned Conversation, append-only local user Message notes/drafts, and immutable canonical-JSON ContextVersion snapshots with owned evidence references/checksums. Conversation/message/version listings use cursor pagination; version lists return only metadata, and frozen payloads are capped at 1 MiB. A local snapshot is not provider approval. This is a local persistence slice only: no frontend conversation UI and no provider/cloud request is added, and the existing exact diagnosis consent boundary is unchanged.
 
 ## 6. Local storage and migrations
 
@@ -148,7 +148,7 @@ LastKnownGood/
 
 Capture staging and additional operation-specific artifacts are managed by their services; the tree above describes the main layout, not an exhaustive file listing. Linked firmware/Git folders live outside this private artifact tree and are read without automatically modifying the user's source.
 
-Alembic migrations run through head 0008. Earlier migrations added evidence extraction, jobs, visual inspection, project revisions, typed actions/captures and hypothesis grounding. Migration 0008 adds evidence tombstones, report checksums, capture provenance and request receipts. Recognized older full exports migrate in staging; incompatible inputs are rejected. A schema downgrade is not the recommended rollback path—use a matching application/verified backup according to the recovery guide.
+Alembic migrations run through head 0009. Earlier migrations added evidence extraction, jobs, visual inspection, project revisions, typed actions/captures and hypothesis grounding. Migration 0008 adds evidence tombstones, report checksums, capture provenance and request receipts. Migration 0009 adds project-owned conversations, append-only local user messages and immutable frozen context versions without provider calls. Recognized older full exports migrate in staging; incompatible inputs are rejected. A schema downgrade is not the recommended rollback path—use a matching application/verified backup according to the recovery guide.
 
 ## 7. Evidence and photograph pipeline
 
@@ -292,8 +292,8 @@ Synthetic packaged acceptance covers guarded startup, source/root identity, capt
 | Requested area | Current boundary |
 | --- | --- |
 | Pencil shell, sidebar and Greenhouse sample | Missing; canvas has not been inspectable through the available connection. No visual-fidelity claim. |
-| Persistent project conversations/messages | Missing; diagnosis history exists but is not conversation storage. |
-| First-class immutable context versions and selectable serial-range policy | Missing/partial; existing exact preview/digest/revision protection remains authoritative. |
+| Persistent project conversations/messages | Partial: local backend storage/API exists (Conversation, append-only user Message notes/drafts); no conversation UI and no model replies. Diagnosis history remains separate. |
+| First-class immutable context versions and selectable serial-range policy | Partial: local immutable JSON ContextVersion snapshots of selected messages/evidence references exist without provider calls; serial-range selection policy and UI remain missing. Existing exact preview/digest/revision protection remains authoritative for diagnosis. |
 | Complete Job/Recovery Center and designed resume UX | Partial underlying records/services; full new interface missing. |
 | Context Probe and verified instrument adapters | Future-gated; no reported value should be mislabeled as an independent measurement. |
 | Direct authenticated Ray-Ban capture, phone companion and secure gateway | Future-gated on physical SDK capture and approved architecture. Manual photo import exists. |

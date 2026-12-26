@@ -72,6 +72,12 @@ POLICIES = {
         "Local JPEG/PNG normalization/private artifacts/preferences/folder watcher; no cloud upload from import.",
         "Authenticated wearable provenance is reserved/unavailable until physical SDK capture and scoped bridge are independently demonstrated.",
     ),
+    "assistant": (
+        "Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected.",
+        "Append-only local user notes/drafts and immutable canonical-JSON context snapshots; no project workflow or consent mutation.",
+        "Local SQLite storage only; snapshots hold references/checksums without file bytes or paths; no provider/network calls.",
+        "Persistent local assistant storage only; no automatic provider request; future cloud use needs separate exact review/approval.",
+    ),
 }
 
 

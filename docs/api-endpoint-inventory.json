@@ -72,6 +72,7 @@
       "deprecated": false,
       "direct_test_call_sites": [
         "apps/backend/tests/test_api_projects.py",
+        "apps/backend/tests/test_assistant_conversations.py",
         "apps/backend/tests/test_auth_boundary.py",
         "apps/backend/tests/test_e2e_happy_path.py"
       ],
@@ -1493,6 +1494,7 @@
       "coverage_limit": "Static literal route references only; not measured branch coverage or a claim every behavior is tested.",
       "deprecated": false,
       "direct_test_call_sites": [
+        "apps/backend/tests/test_assistant_conversations.py",
         "apps/backend/tests/test_downloads_and_provenance.py"
       ],
       "errors": [
@@ -1688,6 +1690,7 @@
       "coverage_limit": "Static literal route references only; not measured branch coverage or a claim every behavior is tested.",
       "deprecated": false,
       "direct_test_call_sites": [
+        "apps/backend/tests/test_assistant_conversations.py",
         "apps/backend/tests/test_capture_inbox.py",
         "apps/backend/tests/test_downloads_and_provenance.py",
         "apps/backend/tests/test_evidence_extraction_and_preview.py"
@@ -2477,6 +2480,7 @@
       "deprecated": false,
       "direct_test_call_sites": [
         "apps/backend/tests/test_api_projects.py",
+        "apps/backend/tests/test_assistant_conversations.py",
         "apps/backend/tests/test_capture_inbox.py",
         "apps/backend/tests/test_e2e_happy_path.py",
         "apps/backend/tests/test_hypothesis_grounding.py",
@@ -2542,6 +2546,7 @@
       "deprecated": false,
       "direct_test_call_sites": [
         "apps/backend/tests/test_api_projects.py",
+        "apps/backend/tests/test_assistant_conversations.py",
         "apps/backend/tests/test_serial_endpoint_hardening.py"
       ],
       "errors": [
@@ -3102,6 +3107,595 @@
       "coverage_limit": "Static literal route references only; not measured branch coverage or a claim every behavior is tested.",
       "deprecated": false,
       "direct_test_call_sites": [
+        "apps/backend/tests/test_assistant_conversations.py"
+      ],
+      "errors": [
+        "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
+      ],
+      "filesystem_network": "Local SQLite storage only; snapshots hold references/checksums without file bytes or paths; no provider/network calls.",
+      "frontend_callers": [],
+      "handler": "app.api.routes.assistant.list_conversations",
+      "method": "GET",
+      "missing_tests": "Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.",
+      "observed_handler_checks": [],
+      "openapi_included": true,
+      "ownership": "Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected.",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "project_id",
+          "required": true,
+          "schema": {
+            "title": "Project Id",
+            "type": "integer"
+          }
+        },
+        {
+          "in": "query",
+          "name": "limit",
+          "required": false,
+          "schema": {
+            "default": 100,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        {
+          "in": "query",
+          "name": "before_id",
+          "required": false,
+          "schema": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before Id"
+          }
+        }
+      ],
+      "path": "/api/v1/projects/{project_id}/conversations",
+      "recommended_action": "Persistent local assistant storage only; no automatic provider request; future cloud use needs separate exact review/approval.",
+      "request_schema": {},
+      "response_schema": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/ConversationOut"
+                },
+                "title": "Response List Conversations Api V1 Projects  Project Id  Conversations Get",
+                "type": "array"
+              }
+            }
+          },
+          "description": "Successful Response"
+        },
+        "422": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HTTPValidationError"
+              }
+            }
+          },
+          "description": "Validation Error"
+        }
+      },
+      "side_effects": "Read/prepare response; see handler/service effects below.",
+      "source": "apps/backend/app/api/routes/assistant.py",
+      "transaction": "Commit/rollback + artifact callbacks before response (function-scoped get_db)."
+    },
+    {
+      "authentication": "LaunchAuthMiddleware: per-launch Bearer + allowed Origin",
+      "coverage_limit": "Static literal route references only; not measured branch coverage or a claim every behavior is tested.",
+      "deprecated": false,
+      "direct_test_call_sites": [
+        "apps/backend/tests/test_assistant_conversations.py"
+      ],
+      "errors": [
+        "201",
+        "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
+      ],
+      "filesystem_network": "Local SQLite storage only; snapshots hold references/checksums without file bytes or paths; no provider/network calls.",
+      "frontend_callers": [],
+      "handler": "app.api.routes.assistant.create_conversation",
+      "method": "POST",
+      "missing_tests": "Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.",
+      "observed_handler_checks": [],
+      "openapi_included": true,
+      "ownership": "Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected.",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "project_id",
+          "required": true,
+          "schema": {
+            "title": "Project Id",
+            "type": "integer"
+          }
+        }
+      ],
+      "path": "/api/v1/projects/{project_id}/conversations",
+      "recommended_action": "Persistent local assistant storage only; no automatic provider request; future cloud use needs separate exact review/approval.",
+      "request_schema": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ConversationCreate"
+            }
+          }
+        },
+        "required": true
+      },
+      "response_schema": {
+        "201": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationOut"
+              }
+            }
+          },
+          "description": "Successful Response"
+        },
+        "422": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HTTPValidationError"
+              }
+            }
+          },
+          "description": "Validation Error"
+        }
+      },
+      "side_effects": "Append-only local user notes/drafts and immutable canonical-JSON context snapshots; no project workflow or consent mutation.",
+      "source": "apps/backend/app/api/routes/assistant.py",
+      "transaction": "Commit/rollback + artifact callbacks before response (function-scoped get_db)."
+    },
+    {
+      "authentication": "LaunchAuthMiddleware: per-launch Bearer + allowed Origin",
+      "coverage_limit": "Static literal route references only; not measured branch coverage or a claim every behavior is tested.",
+      "deprecated": false,
+      "direct_test_call_sites": [
+        "apps/backend/tests/test_assistant_conversations.py"
+      ],
+      "errors": [
+        "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
+      ],
+      "filesystem_network": "Local SQLite storage only; snapshots hold references/checksums without file bytes or paths; no provider/network calls.",
+      "frontend_callers": [],
+      "handler": "app.api.routes.assistant.list_context_versions",
+      "method": "GET",
+      "missing_tests": "Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.",
+      "observed_handler_checks": [],
+      "openapi_included": true,
+      "ownership": "Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected.",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "project_id",
+          "required": true,
+          "schema": {
+            "title": "Project Id",
+            "type": "integer"
+          }
+        },
+        {
+          "in": "path",
+          "name": "conversation_id",
+          "required": true,
+          "schema": {
+            "title": "Conversation Id",
+            "type": "integer"
+          }
+        },
+        {
+          "in": "query",
+          "name": "limit",
+          "required": false,
+          "schema": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        {
+          "in": "query",
+          "name": "before_id",
+          "required": false,
+          "schema": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before Id"
+          }
+        }
+      ],
+      "path": "/api/v1/projects/{project_id}/conversations/{conversation_id}/context-versions",
+      "recommended_action": "Persistent local assistant storage only; no automatic provider request; future cloud use needs separate exact review/approval.",
+      "request_schema": {},
+      "response_schema": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/ContextVersionSummary"
+                },
+                "title": "Response List Context Versions Api V1 Projects  Project Id  Conversations  Conversation Id  Context Versions Get",
+                "type": "array"
+              }
+            }
+          },
+          "description": "Successful Response"
+        },
+        "422": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HTTPValidationError"
+              }
+            }
+          },
+          "description": "Validation Error"
+        }
+      },
+      "side_effects": "Read/prepare response; see handler/service effects below.",
+      "source": "apps/backend/app/api/routes/assistant.py",
+      "transaction": "Commit/rollback + artifact callbacks before response (function-scoped get_db)."
+    },
+    {
+      "authentication": "LaunchAuthMiddleware: per-launch Bearer + allowed Origin",
+      "coverage_limit": "Static literal route references only; not measured branch coverage or a claim every behavior is tested.",
+      "deprecated": false,
+      "direct_test_call_sites": [
+        "apps/backend/tests/test_assistant_conversations.py"
+      ],
+      "errors": [
+        "201",
+        "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
+      ],
+      "filesystem_network": "Local SQLite storage only; snapshots hold references/checksums without file bytes or paths; no provider/network calls.",
+      "frontend_callers": [],
+      "handler": "app.api.routes.assistant.create_context_version",
+      "method": "POST",
+      "missing_tests": "Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.",
+      "observed_handler_checks": [],
+      "openapi_included": true,
+      "ownership": "Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected.",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "project_id",
+          "required": true,
+          "schema": {
+            "title": "Project Id",
+            "type": "integer"
+          }
+        },
+        {
+          "in": "path",
+          "name": "conversation_id",
+          "required": true,
+          "schema": {
+            "title": "Conversation Id",
+            "type": "integer"
+          }
+        }
+      ],
+      "path": "/api/v1/projects/{project_id}/conversations/{conversation_id}/context-versions",
+      "recommended_action": "Persistent local assistant storage only; no automatic provider request; future cloud use needs separate exact review/approval.",
+      "request_schema": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ContextVersionCreate"
+            }
+          }
+        },
+        "required": true
+      },
+      "response_schema": {
+        "201": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContextVersionOut"
+              }
+            }
+          },
+          "description": "Successful Response"
+        },
+        "422": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HTTPValidationError"
+              }
+            }
+          },
+          "description": "Validation Error"
+        }
+      },
+      "side_effects": "Append-only local user notes/drafts and immutable canonical-JSON context snapshots; no project workflow or consent mutation.",
+      "source": "apps/backend/app/api/routes/assistant.py",
+      "transaction": "Commit/rollback + artifact callbacks before response (function-scoped get_db)."
+    },
+    {
+      "authentication": "LaunchAuthMiddleware: per-launch Bearer + allowed Origin",
+      "coverage_limit": "Static literal route references only; not measured branch coverage or a claim every behavior is tested.",
+      "deprecated": false,
+      "direct_test_call_sites": [
+        "apps/backend/tests/test_assistant_conversations.py"
+      ],
+      "errors": [
+        "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
+      ],
+      "filesystem_network": "Local SQLite storage only; snapshots hold references/checksums without file bytes or paths; no provider/network calls.",
+      "frontend_callers": [],
+      "handler": "app.api.routes.assistant.get_context_version",
+      "method": "GET",
+      "missing_tests": "Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.",
+      "observed_handler_checks": [],
+      "openapi_included": true,
+      "ownership": "Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected.",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "project_id",
+          "required": true,
+          "schema": {
+            "title": "Project Id",
+            "type": "integer"
+          }
+        },
+        {
+          "in": "path",
+          "name": "conversation_id",
+          "required": true,
+          "schema": {
+            "title": "Conversation Id",
+            "type": "integer"
+          }
+        },
+        {
+          "in": "path",
+          "name": "context_version_id",
+          "required": true,
+          "schema": {
+            "title": "Context Version Id",
+            "type": "integer"
+          }
+        }
+      ],
+      "path": "/api/v1/projects/{project_id}/conversations/{conversation_id}/context-versions/{context_version_id}",
+      "recommended_action": "Persistent local assistant storage only; no automatic provider request; future cloud use needs separate exact review/approval.",
+      "request_schema": {},
+      "response_schema": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContextVersionOut"
+              }
+            }
+          },
+          "description": "Successful Response"
+        },
+        "422": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HTTPValidationError"
+              }
+            }
+          },
+          "description": "Validation Error"
+        }
+      },
+      "side_effects": "Read/prepare response; see handler/service effects below.",
+      "source": "apps/backend/app/api/routes/assistant.py",
+      "transaction": "Commit/rollback + artifact callbacks before response (function-scoped get_db)."
+    },
+    {
+      "authentication": "LaunchAuthMiddleware: per-launch Bearer + allowed Origin",
+      "coverage_limit": "Static literal route references only; not measured branch coverage or a claim every behavior is tested.",
+      "deprecated": false,
+      "direct_test_call_sites": [
+        "apps/backend/tests/test_assistant_conversations.py"
+      ],
+      "errors": [
+        "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
+      ],
+      "filesystem_network": "Local SQLite storage only; snapshots hold references/checksums without file bytes or paths; no provider/network calls.",
+      "frontend_callers": [],
+      "handler": "app.api.routes.assistant.list_messages",
+      "method": "GET",
+      "missing_tests": "Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.",
+      "observed_handler_checks": [],
+      "openapi_included": true,
+      "ownership": "Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected.",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "project_id",
+          "required": true,
+          "schema": {
+            "title": "Project Id",
+            "type": "integer"
+          }
+        },
+        {
+          "in": "path",
+          "name": "conversation_id",
+          "required": true,
+          "schema": {
+            "title": "Conversation Id",
+            "type": "integer"
+          }
+        },
+        {
+          "in": "query",
+          "name": "limit",
+          "required": false,
+          "schema": {
+            "default": 200,
+            "maximum": 500,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        {
+          "in": "query",
+          "name": "after_id",
+          "required": false,
+          "schema": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Id"
+          }
+        }
+      ],
+      "path": "/api/v1/projects/{project_id}/conversations/{conversation_id}/messages",
+      "recommended_action": "Persistent local assistant storage only; no automatic provider request; future cloud use needs separate exact review/approval.",
+      "request_schema": {},
+      "response_schema": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/MessageOut"
+                },
+                "title": "Response List Messages Api V1 Projects  Project Id  Conversations  Conversation Id  Messages Get",
+                "type": "array"
+              }
+            }
+          },
+          "description": "Successful Response"
+        },
+        "422": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HTTPValidationError"
+              }
+            }
+          },
+          "description": "Validation Error"
+        }
+      },
+      "side_effects": "Read/prepare response; see handler/service effects below.",
+      "source": "apps/backend/app/api/routes/assistant.py",
+      "transaction": "Commit/rollback + artifact callbacks before response (function-scoped get_db)."
+    },
+    {
+      "authentication": "LaunchAuthMiddleware: per-launch Bearer + allowed Origin",
+      "coverage_limit": "Static literal route references only; not measured branch coverage or a claim every behavior is tested.",
+      "deprecated": false,
+      "direct_test_call_sites": [
+        "apps/backend/tests/test_assistant_conversations.py"
+      ],
+      "errors": [
+        "201",
+        "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
+      ],
+      "filesystem_network": "Local SQLite storage only; snapshots hold references/checksums without file bytes or paths; no provider/network calls.",
+      "frontend_callers": [],
+      "handler": "app.api.routes.assistant.append_message",
+      "method": "POST",
+      "missing_tests": "Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.",
+      "observed_handler_checks": [],
+      "openapi_included": true,
+      "ownership": "Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected.",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "project_id",
+          "required": true,
+          "schema": {
+            "title": "Project Id",
+            "type": "integer"
+          }
+        },
+        {
+          "in": "path",
+          "name": "conversation_id",
+          "required": true,
+          "schema": {
+            "title": "Conversation Id",
+            "type": "integer"
+          }
+        }
+      ],
+      "path": "/api/v1/projects/{project_id}/conversations/{conversation_id}/messages",
+      "recommended_action": "Persistent local assistant storage only; no automatic provider request; future cloud use needs separate exact review/approval.",
+      "request_schema": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/MessageCreate"
+            }
+          }
+        },
+        "required": true
+      },
+      "response_schema": {
+        "201": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageOut"
+              }
+            }
+          },
+          "description": "Successful Response"
+        },
+        "422": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HTTPValidationError"
+              }
+            }
+          },
+          "description": "Validation Error"
+        }
+      },
+      "side_effects": "Append-only local user notes/drafts and immutable canonical-JSON context snapshots; no project workflow or consent mutation.",
+      "source": "apps/backend/app/api/routes/assistant.py",
+      "transaction": "Commit/rollback + artifact callbacks before response (function-scoped get_db)."
+    },
+    {
+      "authentication": "LaunchAuthMiddleware: per-launch Bearer + allowed Origin",
+      "coverage_limit": "Static literal route references only; not measured branch coverage or a claim every behavior is tested.",
+      "deprecated": false,
+      "direct_test_call_sites": [
         "apps/backend/tests/test_diagnosis_and_experiments.py",
         "apps/backend/tests/test_jobs.py"
       ],
@@ -3478,6 +4072,7 @@
       "coverage_limit": "Static literal route references only; not measured branch coverage or a claim every behavior is tested.",
       "deprecated": false,
       "direct_test_call_sites": [
+        "apps/backend/tests/test_assistant_conversations.py",
         "apps/backend/tests/test_diagnosis_and_experiments.py",
         "apps/backend/tests/test_diagnostic_benchmark.py",
         "apps/backend/tests/test_downloads_and_provenance.py",
@@ -3625,6 +4220,7 @@
       "coverage_limit": "Static literal route references only; not measured branch coverage or a claim every behavior is tested.",
       "deprecated": false,
       "direct_test_call_sites": [
+        "apps/backend/tests/test_assistant_conversations.py",
         "apps/backend/tests/test_diagnosis_request_receipts.py",
         "apps/backend/tests/test_jobs.py"
       ],

@@ -19,6 +19,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.routes.all_routes import (
+    assistant_router,
     checkpoints_router,
     diagnosis_router,
     experiments_router,
@@ -131,6 +132,7 @@ def create_app() -> FastAPI:
         health_router,
         capture_router,
         projects_router,
+        assistant_router,
         hardware_router,
         serial_router,
         diagnosis_router,

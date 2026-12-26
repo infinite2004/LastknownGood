@@ -118,6 +118,39 @@ export interface ComponentUpdate {
   notes?: string | null;
 }
 
+export interface ContextVersionCreate {
+  message_ids: Array<number>;
+  evidence_ids?: Array<number>;
+}
+
+export interface ContextVersionOut {
+  id: number;
+  project_id: number;
+  conversation_id: number;
+  digest: string;
+  created_at: string;
+  snapshot: Record<string, unknown>;
+}
+
+export interface ContextVersionSummary {
+  id: number;
+  project_id: number;
+  conversation_id: number;
+  digest: string;
+  created_at: string;
+}
+
+export interface ConversationCreate {
+  title: string;
+}
+
+export interface ConversationOut {
+  id: number;
+  project_id: number;
+  title: string;
+  created_at: string;
+}
+
 export interface DiagnosisContextPreview {
   mode: "offline_demo" | "anthropic_cloud" | "openai_cloud" | "gemini_cloud";
   provider: string;
@@ -298,6 +331,21 @@ export interface JobOut {
   started_at: string | null;
   completed_at: string | null;
   updated_at: string;
+}
+
+export interface MessageCreate {
+  kind?: "note" | "draft";
+  content: string;
+}
+
+export interface MessageOut {
+  id: number;
+  project_id: number;
+  conversation_id: number;
+  kind: "note" | "draft";
+  author_type: "user";
+  content: string;
+  created_at: string;
 }
 
 export interface ObservationCreate {

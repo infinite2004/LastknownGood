@@ -268,6 +268,69 @@ class EvidenceUpdate(BaseModel):
     title: str | None = None
 
 
+# --- Persistent local assistant storage -----------------------------------------
+
+
+AssistantReferenceId = Annotated[int, Field(strict=True, ge=1)]
+
+
+class ConversationCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+
+    @field_validator("title")
+    @classmethod
+    def _title_must_not_be_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Conversation title cannot be blank.")
+        return value
+
+
+class ConversationOut(ORMModel):
+    id: int
+    project_id: int
+    title: str
+    created_at: datetime
+
+
+class MessageCreate(BaseModel):
+    kind: Literal["note", "draft"] = "note"
+    content: str = Field(min_length=1, max_length=8_000)
+
+    @field_validator("content")
+    @classmethod
+    def _content_must_not_be_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Message content cannot be blank.")
+        return value
+
+
+class MessageOut(ORMModel):
+    id: int
+    project_id: int
+    conversation_id: int
+    kind: Literal["note", "draft"]
+    author_type: Literal["user"]
+    content: str
+    created_at: datetime
+
+
+class ContextVersionCreate(BaseModel):
+    message_ids: list[AssistantReferenceId] = Field(min_length=1, max_length=100)
+    evidence_ids: list[AssistantReferenceId] = Field(default_factory=list, max_length=20)
+
+
+class ContextVersionSummary(ORMModel):
+    id: int
+    project_id: int
+    conversation_id: int
+    digest: str = Field(min_length=64, max_length=64)
+    created_at: datetime
+
+
+class ContextVersionOut(ContextVersionSummary):
+    snapshot: dict[str, Any]
+
+
 # --- Diagnosis contract (mirrors spec section 12) --------------------------------
 
 
