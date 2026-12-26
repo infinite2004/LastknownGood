@@ -290,6 +290,7 @@ class CaptureWatcher:
         self.guard = threading.Lock()
         self.seen: dict[Path, tuple[int, int, float]] = {}
         self.attempted: dict[Path, tuple[int, int]] = {}
+        self.failures: dict[Path, str] = {}
         self.path: str | None = None
         self.error: str | None = None
         self.task: asyncio.Task[None] | None = None
@@ -303,6 +304,7 @@ class CaptureWatcher:
         if folder != self.path:
             self.seen.clear()
             self.attempted.clear()
+            self.failures.clear()
             self.path = folder
         if folder is None:
             return []
@@ -311,7 +313,11 @@ class CaptureWatcher:
         for path in paths:
             if path.suffix.lower() not in {".jpg", ".jpeg", ".png"} or path.is_symlink() or not path.is_file():
                 continue
-            info = path.stat()
+            try:
+                info = path.stat()
+            except OSError:
+                # A concurrent rename/removal must not prevent later files being scanned.
+                continue
             if info.st_size == 0 or info.st_size > settings.max_evidence_bytes:
                 continue
             prior = self.seen.get(path)
@@ -324,27 +330,79 @@ class CaptureWatcher:
         live = set(paths)
         self.seen = {p: value for p, value in self.seen.items() if p in live}
         self.attempted = {p: value for p, value in self.attempted.items() if p in live}
+        self.failures = {p: message for p, message in self.failures.items() if p in live}
         return ready
 
-    async def run(self) -> None:
-        while True:
-            await asyncio.sleep(1)
-            settings = get_settings()
-            if not settings.capture_inbox_enabled or not settings.capture_watch_path:
-                continue
-            try:
-                paths = await asyncio.to_thread(self.ready_files, settings, time.monotonic())
-                for path in paths:
+    def still_current(self, path: Path) -> bool:
+        settings = get_settings()
+        if not settings.capture_inbox_enabled or not settings.capture_watch_path:
+            return False
+        try:
+            folder = validate_watch_path(settings.capture_watch_path, settings)
+        except ApplicationError:
+            return False
+        with self.guard:
+            return folder is not None and folder == self.path and path.parent == Path(folder)
+
+    def _record_failure(self, path: Path, message: str) -> None:
+        bounded = f"{path.name}: {message}"[:300]
+        with self.guard:
+            self.failures[path] = bounded
+            self.error = bounded
+
+    def _record_success(self, path: Path) -> None:
+        with self.guard:
+            self.failures.pop(path, None)
+            self.error = next(iter(self.failures.values()), None)
+
+    async def scan_once(self, now: float | None = None) -> None:
+        settings = get_settings()
+        if not settings.capture_inbox_enabled or not settings.capture_watch_path:
+            return
+        try:
+            paths = await asyncio.to_thread(self.ready_files, settings, time.monotonic() if now is None else now)
+            for path in paths:
+                if not self.still_current(path):
+                    break
+                try:
                     data = await asyncio.to_thread(read_completed_transfer, path, settings.max_evidence_bytes)
+                    if not self.still_current(path):
+                        break
                     with get_session_factory()() as db:
                         upload = UploadFile(file=io.BytesIO(data), filename=path.name)
                         await ingest_photo(db, upload, source="watched_folder")
                         db.commit()
-                self.error = None
-            except SQLAlchemyError:
+                except SQLAlchemyError:
+                    if not self.still_current(path):
+                        break
+                    self._record_failure(
+                        path,
+                        "The inbox could not be saved. Free disk space or resolve storage permissions, then retry the folder.",
+                    )
+                except (OSError, ApplicationError) as error:
+                    if not self.still_current(path):
+                        break
+                    message = (
+                        str(error)
+                        if isinstance(error, ApplicationError)
+                        else ("The photograph could not be read. Check the transfer and retry.")
+                    )
+                    self._record_failure(path, message)
+                else:
+                    self._record_success(path)
+            with self.guard:
+                self.error = next(iter(self.failures.values()), None)
+        except SQLAlchemyError:
+            with self.guard:
                 self.error = "The inbox could not be saved. Free disk space or resolve storage permissions, then retry the folder."
-            except (OSError, ApplicationError) as error:
+        except (OSError, ApplicationError) as error:
+            with self.guard:
                 self.error = str(error)[:300]
+
+    async def run(self) -> None:
+        while True:
+            await asyncio.sleep(1)
+            await self.scan_once()
 
 
 def read_completed_transfer(path: Path, limit: int) -> bytes:
