@@ -12,7 +12,7 @@ Deprecated restore-dry-run retains legacy extraction behavior; only generated-cl
 
 Diagnosis sync/regenerate/jobs share orchestration. The UI prefers jobs. Cloud request receipts consume request IDs before I/O; interrupted cloud work cannot auto-retry. Explicit evidence deletion retains tombstones/IDs/checksums; content is gone (410) and current context excludes it. Import source labels remain unverified claims.
 
-Inventory: **98 HTTP-method/WebSocket operations**, **7 native commands**. No duplicate mounted method/path pairs found.
+Inventory: **99 HTTP-method/WebSocket operations**, **7 native commands**. No duplicate mounted method/path pairs found.
 
 ## GET `/api/v1/boards`
 
@@ -346,7 +346,7 @@ Inventory: **98 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Filesystem/network: Bounded evidence files/context; approved cloud generation or explicit health only; jobs use independent sessions.
 - Expected errors: 404, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: No exact active literal found; compatibility/native/dynamic review required.
-- Existing direct test call sites: `apps/backend/tests/test_evidence_extraction_and_preview.py`, `apps/backend/tests/test_hypothesis_grounding.py`.
+- Existing direct test call sites: `apps/backend/tests/test_assistant_frozen_submission.py`, `apps/backend/tests/test_evidence_extraction_and_preview.py`, `apps/backend/tests/test_hypothesis_grounding.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Desktop uses diagnosis-jobs; keep synchronous/regenerate compatibility. Cloud retry requires new review; offline fallback is explicit.
 
@@ -442,7 +442,7 @@ Inventory: **98 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Filesystem/network: Bounded evidence files/context; approved cloud generation or explicit health only; jobs use independent sessions.
 - Expected errors: 404, 410, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/api/hooks.ts`.
-- Existing direct test call sites: `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`, `apps/backend/tests/test_evidence_extraction_and_preview.py`, `apps/backend/tests/test_hypothesis_grounding.py`.
+- Existing direct test call sites: `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_frozen_submission.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`, `apps/backend/tests/test_evidence_extraction_and_preview.py`, `apps/backend/tests/test_hypothesis_grounding.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Desktop uses diagnosis-jobs; keep synchronous/regenerate compatibility. Cloud retry requires new review; offline fallback is explicit.
 
@@ -586,7 +586,7 @@ Inventory: **98 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Filesystem/network: Bounded evidence files/context; approved cloud generation or explicit health only; jobs use independent sessions.
 - Expected errors: 404, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/api/hooks.ts`.
-- Existing direct test call sites: `apps/backend/tests/test_jobs.py`.
+- Existing direct test call sites: `apps/backend/tests/test_assistant_frozen_submission.py`, `apps/backend/tests/test_jobs.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Desktop uses diagnosis-jobs; keep synchronous/regenerate compatibility. Cloud retry requires new review; offline fallback is explicit.
 
@@ -602,7 +602,7 @@ Inventory: **98 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Filesystem/network: Bounded evidence files/context; approved cloud generation or explicit health only; jobs use independent sessions.
 - Expected errors: 202, 404, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/api/hooks.ts`.
-- Existing direct test call sites: `apps/backend/tests/test_jobs.py`.
+- Existing direct test call sites: `apps/backend/tests/test_assistant_frozen_submission.py`, `apps/backend/tests/test_jobs.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Desktop uses diagnosis-jobs; keep synchronous/regenerate compatibility. Cloud retry requires new review; offline fallback is explicit.
 
@@ -812,7 +812,7 @@ Inventory: **98 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Frontend callers: `apps/desktop/src/api/hooks.ts`.
 - Existing direct test call sites: `apps/backend/tests/test_assistant_conversations.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
-- Action: Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and future send needs a separate explicit submission/consent gate.
+- Action: Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and any send needs the separate explicit submission/consent gate.
 
 ## POST `/api/v1/projects/{project_id}/conversations`
 
@@ -828,7 +828,7 @@ Inventory: **98 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Frontend callers: `apps/desktop/src/api/hooks.ts`.
 - Existing direct test call sites: `apps/backend/tests/test_assistant_conversations.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
-- Action: Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and future send needs a separate explicit submission/consent gate.
+- Action: Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and any send needs the separate explicit submission/consent gate.
 
 ## GET `/api/v1/projects/{project_id}/conversations/{conversation_id}/context-versions`
 
@@ -844,7 +844,7 @@ Inventory: **98 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Frontend callers: `apps/desktop/src/api/hooks.ts`.
 - Existing direct test call sites: `apps/backend/tests/test_assistant_conversations.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
-- Action: Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and future send needs a separate explicit submission/consent gate.
+- Action: Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and any send needs the separate explicit submission/consent gate.
 
 ## POST `/api/v1/projects/{project_id}/conversations/{conversation_id}/context-versions`
 
@@ -860,7 +860,7 @@ Inventory: **98 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Frontend callers: `apps/desktop/src/api/hooks.ts`.
 - Existing direct test call sites: `apps/backend/tests/test_assistant_conversations.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
-- Action: Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and future send needs a separate explicit submission/consent gate.
+- Action: Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and any send needs the separate explicit submission/consent gate.
 
 ## GET `/api/v1/projects/{project_id}/conversations/{conversation_id}/context-versions/{context_version_id}`
 
@@ -876,7 +876,23 @@ Inventory: **98 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Frontend callers: `apps/desktop/src/api/hooks.ts`.
 - Existing direct test call sites: `apps/backend/tests/test_assistant_conversations.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
-- Action: Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and future send needs a separate explicit submission/consent gate.
+- Action: Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and any send needs the separate explicit submission/consent gate.
+
+## POST `/api/v1/projects/{project_id}/conversations/{conversation_id}/context-versions/{context_version_id}/diagnosis-jobs`
+
+- Handler: `app.api.routes.assistant.submit_frozen_context_diagnosis_job` (`apps/backend/app/api/routes/assistant.py`).
+- Request schema / limits: `{"body":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/FrozenDiagnosisSubmissionRequest"}}},"required":true},"parameters":[{"in":"path","name":"project_id","required":true,"schema":{"title":"Project Id","type":"integer"}},{"in":"path","name":"conversation_id","required":true,"schema":{"title":"Conversation Id","type":"integer"}},{"in":"path","name":"context_version_id","required":true,"schema":{"title":"Context Version Id","type":"integer"}}]}`.
+- Response schema: `{"202":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/JobOut"}}},"description":"Successful Response"},"422":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}},"description":"Validation Error"}}`.
+- Authentication: LaunchAuthMiddleware: per-launch Bearer + allowed Origin.
+- Ownership: Explicit candidate digest, symptom and serial, project/conversation/version ownership, current eligibility and exact payload revalidation; request ID reserved once. Observed handler checks: `db.get(DiagnosisRequestReceipt`.
+- Transaction: Commit/rollback + artifact callbacks before response (function-scoped get_db).
+- Side effects: Atomic durable queued diagnosis job and one-use receipt; worker claims the receipt before inference and links result, no auto-replay after cancellation/restart.
+- Filesystem/network: Revalidates selected local files; the worker may call the explicitly approved provider using the bound candidate, otherwise rejects. Mock mode is simulated.
+- Expected errors: 202, 409, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
+- Frontend callers: No exact active literal found; compatibility/native/dynamic review required.
+- Existing direct test call sites: None matched statically.
+- Missing tests: No exact literal call-site match. May be covered indirectly; add targeted regression for changed behavior.
+- Action: Require separate explicit confirmation per request. Never reuse a local review digest, bypass a stale or blocked candidate, or retry frozen approval.
 
 ## POST `/api/v1/projects/{project_id}/conversations/{conversation_id}/context-versions/{context_version_id}/diagnosis-outbound-preview`
 
@@ -892,7 +908,7 @@ Inventory: **98 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Frontend callers: No exact active literal found; compatibility/native/dynamic review required.
 - Existing direct test call sites: None matched statically.
 - Missing tests: No exact literal call-site match. May be covered indirectly; add targeted regression for changed behavior.
-- Action: Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and future send needs a separate explicit submission/consent gate.
+- Action: Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and any send needs the separate explicit submission/consent gate.
 
 ## POST `/api/v1/projects/{project_id}/conversations/{conversation_id}/context-versions/{context_version_id}/diagnosis-review`
 
@@ -908,7 +924,7 @@ Inventory: **98 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Frontend callers: `apps/desktop/src/api/hooks.ts`.
 - Existing direct test call sites: `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
-- Action: Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and future send needs a separate explicit submission/consent gate.
+- Action: Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and any send needs the separate explicit submission/consent gate.
 
 ## GET `/api/v1/projects/{project_id}/conversations/{conversation_id}/messages`
 
@@ -924,7 +940,7 @@ Inventory: **98 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Frontend callers: `apps/desktop/src/api/hooks.ts`.
 - Existing direct test call sites: `apps/backend/tests/test_assistant_conversations.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
-- Action: Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and future send needs a separate explicit submission/consent gate.
+- Action: Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and any send needs the separate explicit submission/consent gate.
 
 ## POST `/api/v1/projects/{project_id}/conversations/{conversation_id}/messages`
 
@@ -940,7 +956,7 @@ Inventory: **98 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Frontend callers: `apps/desktop/src/api/hooks.ts`.
 - Existing direct test call sites: `apps/backend/tests/test_assistant_conversations.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
-- Action: Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and future send needs a separate explicit submission/consent gate.
+- Action: Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and any send needs the separate explicit submission/consent gate.
 
 ## GET `/api/v1/projects/{project_id}/diagnoses`
 
@@ -954,7 +970,7 @@ Inventory: **98 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Filesystem/network: Bounded evidence files/context; approved cloud generation or explicit health only; jobs use independent sessions.
 - Expected errors: 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/api/hooks.ts`.
-- Existing direct test call sites: `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`, `apps/backend/tests/test_diagnosis_and_experiments.py`, `apps/backend/tests/test_jobs.py`.
+- Existing direct test call sites: `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_frozen_submission.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`, `apps/backend/tests/test_diagnosis_and_experiments.py`, `apps/backend/tests/test_jobs.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Desktop uses diagnosis-jobs; keep synchronous/regenerate compatibility. Cloud retry requires new review; offline fallback is explicit.
 

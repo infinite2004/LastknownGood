@@ -352,11 +352,11 @@ def test_assistant_routes_require_launch_auth_and_allowed_origin(client: Any, pr
         assert bad_origin.status_code == 403, (method, path)
 
 
-def test_preexisting_0008_database_migrates_additively_to_0009(tmp_path: Path) -> None:
+def test_preexisting_0008_database_migrates_additively_to_current_head(tmp_path: Path) -> None:
     settings = _settings(tmp_path / "migration-data")
     ensure_data_dirs(settings)
     first = prepare_database(settings)
-    assert first.current_revision == "0009"
+    assert first.current_revision == "0010"
     path = database_path(settings)
     with sqlite3.connect(path) as connection:
         connection.execute(
@@ -375,7 +375,7 @@ def test_preexisting_0008_database_migrates_additively_to_0009(tmp_path: Path) -
     result = prepare_database(settings)
 
     assert result.previous_revision == "0008"
-    assert result.current_revision == result.target_revision == "0009"
+    assert result.current_revision == result.target_revision == "0010"
     assert result.migrated is True
     assert result.backup_path is not None and result.backup_path.parent.name == "pre-migration"
     with sqlite3.connect(path) as connection:
@@ -383,7 +383,7 @@ def test_preexisting_0008_database_migrates_additively_to_0009(tmp_path: Path) -
         assert {"conversations", "messages", "context_versions"} <= tables
         assert connection.execute("SELECT name FROM projects").fetchone()[0] == "Preserved project"
         assert connection.execute("SELECT title FROM evidence").fetchone()[0] == "Preserved evidence"
-        assert connection.execute("SELECT version_num FROM alembic_version").fetchone()[0] == "0009"
+        assert connection.execute("SELECT version_num FROM alembic_version").fetchone()[0] == "0010"
 
 
 def test_assistant_data_survives_full_export_import_round_trip(tmp_path: Path) -> None:
@@ -418,7 +418,7 @@ def test_assistant_data_survives_full_export_import_round_trip(tmp_path: Path) -
     prepare_database(target)
     imported = recovery.import_full_data(target, archive)
 
-    assert imported["database_revision"] == "0009"
+    assert imported["database_revision"] == "0010"
     with sqlite3.connect(database_path(target)) as connection:
         assert connection.execute("SELECT title FROM conversations").fetchone()[0] == "Recovery conversation"
         assert connection.execute("SELECT content FROM messages").fetchone()[0] == "Recovery note"
@@ -427,7 +427,7 @@ def test_assistant_data_survives_full_export_import_round_trip(tmp_path: Path) -
     assert "file_path" not in restored[1] and "extracted_text" not in restored[1]
 
 
-def test_legacy_0008_export_imports_and_upgrades_to_0009(tmp_path: Path) -> None:
+def test_legacy_0008_export_imports_and_upgrades_to_current_head(tmp_path: Path) -> None:
     source = _settings(tmp_path / "legacy-source")
     path = _seed_minimal_project(source, "Preserved legacy project")
     with sqlite3.connect(path) as connection:
@@ -441,12 +441,12 @@ def test_legacy_0008_export_imports_and_upgrades_to_0009(tmp_path: Path) -> None
     target = _settings(tmp_path / "legacy-target")
     ensure_data_dirs(target)
     prepare_database(target)
-    assert recovery.import_full_data(target, archive)["database_revision"] == "0009"
+    assert recovery.import_full_data(target, archive)["database_revision"] == "0010"
     with sqlite3.connect(database_path(target)) as connection:
         assert connection.execute("SELECT name FROM projects").fetchone()[0] == "Preserved legacy project"
         tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         assert {"conversations", "messages", "context_versions"} <= tables
-        assert connection.execute("SELECT version_num FROM alembic_version").fetchone()[0] == "0009"
+        assert connection.execute("SELECT version_num FROM alembic_version").fetchone()[0] == "0010"
 
 
 def test_conversations_messages_and_frozen_context_survive_restart(tmp_path: Path, monkeypatch: Any) -> None:
@@ -518,3 +518,23 @@ def test_context_version_serialized_size_is_bounded(client: Any, project: Any) -
     result = _context_version(client, project_id, conversation["id"], ids)
     assert result.status_code == 422
     assert "size limit" in result.json()["detail"]
+
+
+def test_preexisting_0009_receipts_migrate_without_losing_history(tmp_path: Path) -> None:
+    settings = _settings(tmp_path / "old-receipts")
+    path = _seed_minimal_project(settings)
+    with sqlite3.connect(path) as connection:
+        connection.execute("ALTER TABLE diagnosis_request_receipts DROP COLUMN reserved_job_id")
+        connection.execute("ALTER TABLE diagnosis_request_receipts DROP COLUMN dispatch_claimed_at")
+        connection.execute(
+            "INSERT INTO diagnosis_request_receipts (request_key,project_id,context_digest,created_at) "
+            "VALUES ('old-request',1,'old-digest',CURRENT_TIMESTAMP)"
+        )
+        connection.execute("UPDATE alembic_version SET version_num='0009'")
+    prepared = prepare_database(settings)
+    assert prepared.previous_revision == "0009" and prepared.current_revision == "0010"
+    assert prepared.backup_path is not None
+    with sqlite3.connect(path) as connection:
+        assert connection.execute(
+            "SELECT request_key,context_digest,reserved_job_id,dispatch_claimed_at FROM diagnosis_request_receipts"
+        ).fetchone() == ("old-request", "old-digest", None, None)

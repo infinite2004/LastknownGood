@@ -76,7 +76,7 @@ POLICIES = {
         "Project/conversation/context-version ownership; archived projects rejected; cross-project and cross-conversation references rejected; local review and outbound-candidate bridges verify snapshot digest, current message/evidence identity, eligibility and selected file-backed evidence bytes (including images).",
         "Append-only local user notes/drafts, immutable canonical-JSON context snapshots, read-only local diagnosis-review previews and preview-only exact outbound-candidate previews; no project workflow, job, receipt, consent, provider or dispatch mutation.",
         "Local SQLite storage plus bounded read-only selected project evidence files for integrity checks and image metadata/preview; snapshots and candidate bindings hold references/checksums/manifests without file bytes or paths; no provider/network calls.",
-        "Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and future send needs a separate explicit submission/consent gate.",
+        "Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and any send needs the separate explicit submission/consent gate.",
     ),
 }
 
@@ -185,6 +185,13 @@ def generate() -> tuple[dict, str]:
                     "Authenticated by global middleware; not a desktop product flow.",
                 ),
             )
+            if handler.__name__ == "submit_frozen_context_diagnosis_job":
+                policy = (
+                    "Explicit candidate digest, symptom and serial, project/conversation/version ownership, current eligibility and exact payload revalidation; request ID reserved once.",
+                    "Atomic durable queued diagnosis job and one-use receipt; worker claims the receipt before inference and links result, no auto-replay after cancellation/restart.",
+                    "Revalidates selected local files; the worker may call the explicitly approved provider using the bound candidate, otherwise rejects. Mock mode is simulated.",
+                    "Require separate explicit confirmation per request. Never reuse a local review digest, bypass a stale or blocked candidate, or retry frozen approval.",
+                )
             checks = sorted(
                 set(
                     re.findall(

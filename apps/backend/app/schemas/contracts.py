@@ -570,6 +570,21 @@ class DiagnosisOutboundCandidateRequest(BaseModel):
     include_serial: bool = Field(default=False, strict=True)
 
 
+class FrozenDiagnosisSubmissionRequest(DiagnosisOutboundCandidateRequest):
+    """One explicit, reviewed frozen-context diagnosis run, including mock mode."""
+
+    request_id: str = Field(min_length=16, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")
+    candidate_approval_digest: str = Field(min_length=64, max_length=64, pattern=r"^[0-9a-f]{64}$")
+    approved: bool = Field(strict=True)
+
+
+class FrozenDiagnosisJobPayload(FrozenDiagnosisSubmissionRequest):
+    """Internal durable job payload. Contains references and approval only."""
+
+    conversation_id: AssistantReferenceId
+    context_version_id: AssistantReferenceId
+
+
 class DiagnosisOutboundCandidatePreview(BaseModel):
     """Local exact outbound candidate preview, never approval or submission.
 

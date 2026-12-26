@@ -1236,6 +1236,7 @@
       "coverage_limit": "Static literal route references only; not measured branch coverage or a claim every behavior is tested.",
       "deprecated": false,
       "direct_test_call_sites": [
+        "apps/backend/tests/test_assistant_frozen_submission.py",
         "apps/backend/tests/test_evidence_extraction_and_preview.py",
         "apps/backend/tests/test_hypothesis_grounding.py"
       ],
@@ -1621,6 +1622,7 @@
       "deprecated": false,
       "direct_test_call_sites": [
         "apps/backend/tests/test_assistant_diagnosis_review.py",
+        "apps/backend/tests/test_assistant_frozen_submission.py",
         "apps/backend/tests/test_assistant_outbound_candidate.py",
         "apps/backend/tests/test_evidence_extraction_and_preview.py",
         "apps/backend/tests/test_hypothesis_grounding.py"
@@ -2182,6 +2184,7 @@
       "coverage_limit": "Static literal route references only; not measured branch coverage or a claim every behavior is tested.",
       "deprecated": false,
       "direct_test_call_sites": [
+        "apps/backend/tests/test_assistant_frozen_submission.py",
         "apps/backend/tests/test_jobs.py"
       ],
       "errors": [
@@ -2245,6 +2248,7 @@
       "coverage_limit": "Static literal route references only; not measured branch coverage or a claim every behavior is tested.",
       "deprecated": false,
       "direct_test_call_sites": [
+        "apps/backend/tests/test_assistant_frozen_submission.py",
         "apps/backend/tests/test_jobs.py"
       ],
       "errors": [
@@ -3180,7 +3184,7 @@
         }
       ],
       "path": "/api/v1/projects/{project_id}/conversations",
-      "recommended_action": "Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and future send needs a separate explicit submission/consent gate.",
+      "recommended_action": "Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and any send needs the separate explicit submission/consent gate.",
       "request_schema": {},
       "response_schema": {
         "200": {
@@ -3247,7 +3251,7 @@
         }
       ],
       "path": "/api/v1/projects/{project_id}/conversations",
-      "recommended_action": "Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and future send needs a separate explicit submission/consent gate.",
+      "recommended_action": "Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and any send needs the separate explicit submission/consent gate.",
       "request_schema": {
         "content": {
           "application/json": {
@@ -3354,7 +3358,7 @@
         }
       ],
       "path": "/api/v1/projects/{project_id}/conversations/{conversation_id}/context-versions",
-      "recommended_action": "Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and future send needs a separate explicit submission/consent gate.",
+      "recommended_action": "Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and any send needs the separate explicit submission/consent gate.",
       "request_schema": {},
       "response_schema": {
         "200": {
@@ -3430,7 +3434,7 @@
         }
       ],
       "path": "/api/v1/projects/{project_id}/conversations/{conversation_id}/context-versions",
-      "recommended_action": "Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and future send needs a separate explicit submission/consent gate.",
+      "recommended_action": "Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and any send needs the separate explicit submission/consent gate.",
       "request_schema": {
         "content": {
           "application/json": {
@@ -3518,7 +3522,7 @@
         }
       ],
       "path": "/api/v1/projects/{project_id}/conversations/{conversation_id}/context-versions/{context_version_id}",
-      "recommended_action": "Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and future send needs a separate explicit submission/consent gate.",
+      "recommended_action": "Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and any send needs the separate explicit submission/consent gate.",
       "request_schema": {},
       "response_schema": {
         "200": {
@@ -3543,6 +3547,93 @@
         }
       },
       "side_effects": "Read/prepare response; see handler/service effects below.",
+      "source": "apps/backend/app/api/routes/assistant.py",
+      "transaction": "Commit/rollback + artifact callbacks before response (function-scoped get_db)."
+    },
+    {
+      "authentication": "LaunchAuthMiddleware: per-launch Bearer + allowed Origin",
+      "coverage_limit": "Static literal route references only; not measured branch coverage or a claim every behavior is tested.",
+      "deprecated": false,
+      "direct_test_call_sites": [],
+      "errors": [
+        "202",
+        "409",
+        "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
+      ],
+      "filesystem_network": "Revalidates selected local files; the worker may call the explicitly approved provider using the bound candidate, otherwise rejects. Mock mode is simulated.",
+      "frontend_callers": [],
+      "handler": "app.api.routes.assistant.submit_frozen_context_diagnosis_job",
+      "method": "POST",
+      "missing_tests": "No exact literal call-site match. May be covered indirectly; add targeted regression for changed behavior.",
+      "observed_handler_checks": [
+        "db.get(DiagnosisRequestReceipt"
+      ],
+      "openapi_included": true,
+      "ownership": "Explicit candidate digest, symptom and serial, project/conversation/version ownership, current eligibility and exact payload revalidation; request ID reserved once.",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "project_id",
+          "required": true,
+          "schema": {
+            "title": "Project Id",
+            "type": "integer"
+          }
+        },
+        {
+          "in": "path",
+          "name": "conversation_id",
+          "required": true,
+          "schema": {
+            "title": "Conversation Id",
+            "type": "integer"
+          }
+        },
+        {
+          "in": "path",
+          "name": "context_version_id",
+          "required": true,
+          "schema": {
+            "title": "Context Version Id",
+            "type": "integer"
+          }
+        }
+      ],
+      "path": "/api/v1/projects/{project_id}/conversations/{conversation_id}/context-versions/{context_version_id}/diagnosis-jobs",
+      "recommended_action": "Require separate explicit confirmation per request. Never reuse a local review digest, bypass a stale or blocked candidate, or retry frozen approval.",
+      "request_schema": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/FrozenDiagnosisSubmissionRequest"
+            }
+          }
+        },
+        "required": true
+      },
+      "response_schema": {
+        "202": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobOut"
+              }
+            }
+          },
+          "description": "Successful Response"
+        },
+        "422": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HTTPValidationError"
+              }
+            }
+          },
+          "description": "Validation Error"
+        }
+      },
+      "side_effects": "Atomic durable queued diagnosis job and one-use receipt; worker claims the receipt before inference and links result, no auto-replay after cancellation/restart.",
       "source": "apps/backend/app/api/routes/assistant.py",
       "transaction": "Commit/rollback + artifact callbacks before response (function-scoped get_db)."
     },
@@ -3592,7 +3683,7 @@
         }
       ],
       "path": "/api/v1/projects/{project_id}/conversations/{conversation_id}/context-versions/{context_version_id}/diagnosis-outbound-preview",
-      "recommended_action": "Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and future send needs a separate explicit submission/consent gate.",
+      "recommended_action": "Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and any send needs the separate explicit submission/consent gate.",
       "request_schema": {
         "content": {
           "application/json": {
@@ -3680,7 +3771,7 @@
         }
       ],
       "path": "/api/v1/projects/{project_id}/conversations/{conversation_id}/context-versions/{context_version_id}/diagnosis-review",
-      "recommended_action": "Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and future send needs a separate explicit submission/consent gate.",
+      "recommended_action": "Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and any send needs the separate explicit submission/consent gate.",
       "request_schema": {
         "content": {
           "application/json": {
@@ -3787,7 +3878,7 @@
         }
       ],
       "path": "/api/v1/projects/{project_id}/conversations/{conversation_id}/messages",
-      "recommended_action": "Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and future send needs a separate explicit submission/consent gate.",
+      "recommended_action": "Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and any send needs the separate explicit submission/consent gate.",
       "request_schema": {},
       "response_schema": {
         "200": {
@@ -3863,7 +3954,7 @@
         }
       ],
       "path": "/api/v1/projects/{project_id}/conversations/{conversation_id}/messages",
-      "recommended_action": "Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and future send needs a separate explicit submission/consent gate.",
+      "recommended_action": "Local storage, review and candidate previews only; candidate digest binds provider/model/settings, exact redacted serialization and image manifest but grants no consent; ordinary diagnosis approval remains authoritative and any send needs the separate explicit submission/consent gate.",
       "request_schema": {
         "content": {
           "application/json": {
@@ -3906,6 +3997,7 @@
       "deprecated": false,
       "direct_test_call_sites": [
         "apps/backend/tests/test_assistant_diagnosis_review.py",
+        "apps/backend/tests/test_assistant_frozen_submission.py",
         "apps/backend/tests/test_assistant_outbound_candidate.py",
         "apps/backend/tests/test_diagnosis_and_experiments.py",
         "apps/backend/tests/test_jobs.py"

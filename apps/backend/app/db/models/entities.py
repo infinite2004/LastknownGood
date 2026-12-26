@@ -330,6 +330,10 @@ class DiagnosisRequestReceipt(Base):
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
     context_digest: Mapped[str] = mapped_column(String(64))
     diagnosis_id: Mapped[int | None] = mapped_column(ForeignKey("diagnoses.id"))
+    # Nullable for older ordinary diagnosis receipts. The ID remains useful
+    # even if a historical job is removed; workers validate project ownership.
+    reserved_job_id: Mapped[int | None] = mapped_column(Integer)
+    dispatch_claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 

@@ -2416,6 +2416,48 @@
         "title": "ExperimentStartRequest",
         "type": "object"
       },
+      "FrozenDiagnosisSubmissionRequest": {
+        "additionalProperties": false,
+        "description": "One explicit, reviewed frozen-context diagnosis run, including mock mode.",
+        "properties": {
+          "approved": {
+            "title": "Approved",
+            "type": "boolean"
+          },
+          "candidate_approval_digest": {
+            "maxLength": 64,
+            "minLength": 64,
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Candidate Approval Digest",
+            "type": "string"
+          },
+          "include_serial": {
+            "default": false,
+            "title": "Include Serial",
+            "type": "boolean"
+          },
+          "request_id": {
+            "maxLength": 128,
+            "minLength": 16,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "symptom_observation_id": {
+            "minimum": 1.0,
+            "title": "Symptom Observation Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "symptom_observation_id",
+          "request_id",
+          "candidate_approval_digest",
+          "approved"
+        ],
+        "title": "FrozenDiagnosisSubmissionRequest",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -6529,6 +6571,76 @@
           }
         },
         "summary": "Get Context Version",
+        "tags": [
+          "assistant"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/conversations/{conversation_id}/context-versions/{context_version_id}/diagnosis-jobs": {
+      "post": {
+        "operationId": "submit_frozen_context_diagnosis_job_api_v1_projects__project_id__conversations__conversation_id__context_versions__context_version_id__diagnosis_jobs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "context_version_id",
+            "required": true,
+            "schema": {
+              "title": "Context Version Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FrozenDiagnosisSubmissionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submit Frozen Context Diagnosis Job",
         "tags": [
           "assistant"
         ]

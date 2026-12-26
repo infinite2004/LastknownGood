@@ -12,6 +12,7 @@ import asyncio
 import hashlib
 import json
 import weakref
+from datetime import UTC, datetime
 from typing import cast
 
 from sqlalchemy.exc import IntegrityError
@@ -19,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.errors import ApplicationError
-from app.db.models.entities import Diagnosis, DiagnosisRequestReceipt, Experiment, Hypothesis, Observation, Project
+from app.db.models.entities import Diagnosis, DiagnosisRequestReceipt, Experiment, Hypothesis, Job, Observation, Project
 from app.domain.safety import validate_test
 from app.domain.workflow import WorkflowEvent, WorkflowState, can
 from app.prompts.diagnosis_v1 import PROMPT_VERSION
@@ -28,20 +29,24 @@ from app.schemas.contracts import (
     DiagnosisContextPreview,
     DiagnosisContextPreviewRequest,
     DiagnosisOut,
+    DiagnosisOutboundCandidatePreview,
     DiagnosisRequest,
     DiagnosisResponse,
     DiagnosticContext,
     ExperimentOut,
+    FrozenDiagnosisJobPayload,
     HypothesisOut,
     HypothesisStatus,
     RiskLiteral,
 )
+from app.services.assistant import get_context_version_or_404, get_conversation_or_404
 from app.services.diagnosis.actions import ActionDecision, compile_action
 from app.services.diagnosis.anthropic_provider import AnthropicDiagnosisProvider
 from app.services.diagnosis.context_builder import build_context_preview
 from app.services.diagnosis.gemini_provider import GeminiDiagnosisProvider
 from app.services.diagnosis.mock_provider import MockDiagnosisProvider
 from app.services.diagnosis.openai_provider import OpenAIDiagnosisProvider
+from app.services.diagnosis.outbound_candidate import frozen_request_key, verify_diagnosis_outbound_candidate
 from app.services.diagnosis.provider import DiagnosisProvider, DiagnosisProviderError
 from app.services.experiments import proposal_digest
 from app.services.projects import apply_workflow_event
@@ -145,7 +150,7 @@ def _previous_matching_action(
                 continue
             prior_context = json.loads(prior_diagnosis.input_context_json)
             current = context.model_dump()
-            fields = ("symptom", "serial_excerpt", "evidence_summary", "recent_changes")
+            fields = ("symptom", "serial_excerpt", "evidence_summary", "recent_changes", "frozen_user_context")
             if all(prior_context.get(field) == current.get(field) for field in fields):
                 return item
     return None
@@ -169,47 +174,131 @@ def preview_diagnosis(
 _inflight: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, set[tuple[str, int]]] = weakref.WeakKeyDictionary()
 
 
-async def run_diagnosis(db: Session, project: Project, request: DiagnosisRequest | None) -> DiagnosisOut:
+async def run_diagnosis(
+    db: Session,
+    project: Project,
+    request: DiagnosisRequest | None,
+    *,
+    frozen_job: FrozenDiagnosisJobPayload | None = None,
+    job_id: int | None = None,
+) -> DiagnosisOut:
     active = _inflight.setdefault(asyncio.get_running_loop(), set())
     key = (str(get_settings().data_dir.resolve()), project.id)
     if key in active:
         raise ApplicationError(status_code=409, detail="A diagnosis is already in progress for this project.")
     active.add(key)
     try:
-        return await _run_diagnosis(db, project, request)
+        return await _run_diagnosis(db, project, request, frozen_job=frozen_job, job_id=job_id)
     finally:
         active.discard(key)
 
 
-async def _run_diagnosis(db: Session, project: Project, request: DiagnosisRequest | None) -> DiagnosisOut:
+def _prepare_frozen_diagnosis(
+    db: Session,
+    project: Project,
+    payload: FrozenDiagnosisJobPayload,
+    job_id: int | None,
+    *,
+    claimed: bool = False,
+) -> tuple[DiagnosisOutboundCandidatePreview, str]:
+    job = db.get(Job, job_id) if job_id is not None else None
+    if (
+        not payload.approved
+        or job is None
+        or job.project_id != project.id
+        or job.kind != "diagnosis"
+        or job.status != "running"
+        or job.cancel_requested
+        or job.attempts != 1
+        or json.loads(job.payload_json) != {"frozen_submission": payload.model_dump()}
+    ):
+        raise ApplicationError(status_code=409, detail="A running, explicitly approved frozen diagnosis job is required.")
+    receipt_key = frozen_request_key(project.id, payload.request_id)
+    receipt = db.get(DiagnosisRequestReceipt, receipt_key)
+    if (
+        receipt is None
+        or receipt.project_id != project.id
+        or receipt.diagnosis_id is not None
+        or receipt.reserved_job_id != job.id
+        or (receipt.dispatch_claimed_at is not None) != claimed
+        or receipt.context_digest != payload.candidate_approval_digest
+    ):
+        raise ApplicationError(status_code=409, detail="The frozen diagnosis receipt is missing, mismatched or already consumed.")
+    conversation = get_conversation_or_404(db, project.id, payload.conversation_id)
+    version = get_context_version_or_404(db, project.id, conversation.id, payload.context_version_id)
+    candidate = verify_diagnosis_outbound_candidate(
+        db,
+        project,
+        conversation,
+        version,
+        symptom_observation_id=payload.symptom_observation_id,
+        include_serial=payload.include_serial,
+        candidate_approval_digest=payload.candidate_approval_digest,
+    )
+    return candidate, receipt_key
+
+
+async def _run_diagnosis(
+    db: Session,
+    project: Project,
+    request: DiagnosisRequest | None,
+    *,
+    frozen_job: FrozenDiagnosisJobPayload | None = None,
+    job_id: int | None = None,
+) -> DiagnosisOut:
     if project.archived_at is not None:
         raise ApplicationError(status_code=409, detail="Archived projects cannot request diagnosis.")
     if not can(WorkflowState(project.workflow_state), WorkflowEvent.DIAGNOSIS_REQUESTED):
         raise ApplicationError(status_code=409, detail="Finish the active workflow or report a new symptom before diagnosis.")
-    symptom = _latest_symptom(db, project.id, request.symptom_observation_id if request else None)
-
-    preview = build_context_preview(
-        db,
-        project,
-        symptom,
-        included_evidence_ids=request.included_evidence_ids if request else None,
-        include_serial=request.include_serial if request else True,
-    )
-    if preview.transmission_required:
-        if request is None or not request.approved_for_cloud:
-            raise ApplicationError(
-                status_code=409, detail="Review and explicitly approve the exact outbound context before cloud diagnosis."
+    receipt_key: str | None = None
+    context: DiagnosticContext
+    frozen_candidate: DiagnosisOutboundCandidatePreview | None = None
+    if frozen_job is not None:
+        if request is not None:
+            raise ApplicationError(status_code=409, detail="Frozen and ordinary diagnosis requests cannot be combined.")
+        symptom = _latest_symptom(db, project.id, frozen_job.symptom_observation_id)
+        frozen_candidate, receipt_key = _prepare_frozen_diagnosis(db, project, frozen_job, job_id)
+        claimed = (
+            db.query(DiagnosisRequestReceipt)
+            .filter(
+                DiagnosisRequestReceipt.request_key == receipt_key,
+                DiagnosisRequestReceipt.reserved_job_id == job_id,
+                DiagnosisRequestReceipt.dispatch_claimed_at.is_(None),
+                DiagnosisRequestReceipt.diagnosis_id.is_(None),
             )
-        if request.preview_digest != preview.preview_digest:
-            raise ApplicationError(status_code=409, detail="The diagnosis context changed after preview. Review it again before sending.")
-    context = preview.context
+            .update({DiagnosisRequestReceipt.dispatch_claimed_at: datetime.now(UTC)}, synchronize_session=False)
+        )
+        if claimed != 1:
+            db.rollback()
+            raise ApplicationError(status_code=409, detail="This frozen diagnosis was already claimed. Fresh approval is required.")
+        db.commit()  # durable one-use claim, even if process/network fails next
+        # Revalidate once more after claiming and before any external call.
+        frozen_candidate, receipt_key = _prepare_frozen_diagnosis(db, project, frozen_job, job_id, claimed=True)
+        context = frozen_candidate.context
+    else:
+        symptom = _latest_symptom(db, project.id, request.symptom_observation_id if request else None)
+        preview = build_context_preview(
+            db,
+            project,
+            symptom,
+            included_evidence_ids=request.included_evidence_ids if request else None,
+            include_serial=request.include_serial if request else True,
+        )
+        if preview.transmission_required:
+            if request is None or not request.approved_for_cloud:
+                raise ApplicationError(
+                    status_code=409, detail="Review and explicitly approve the exact outbound context before cloud diagnosis."
+                )
+            if request.preview_digest != preview.preview_digest:
+                raise ApplicationError(
+                    status_code=409, detail="The diagnosis context changed after preview. Review it again before sending."
+                )
+        context = preview.context
     provider = get_provider()
     revision = project.revision
     fingerprint = proposal_digest(db, project)
-    # Release the read transaction before external I/O; another request may edit
-    # the project while inference is pending. Compare again before persistence.
+    # Release the read transaction before external I/O; compare again before persistence.
     db.rollback()
-    receipt_key: str | None = None
     settings = get_settings()
     binding = (
         settings.ai_provider,
@@ -218,14 +307,24 @@ async def _run_diagnosis(db: Session, project: Project, request: DiagnosisReques
         settings.provider_max_retries,
         settings.provider_context_max_characters,
     )
-    if preview.transmission_required:
+    if frozen_candidate is not None:
+        if binding != (
+            frozen_candidate.provider,
+            frozen_candidate.model,
+            frozen_candidate.provider_timeout_seconds,
+            frozen_candidate.provider_max_retries,
+            frozen_candidate.context_limit_characters,
+        ) or (_provider_override is None and (provider.name != frozen_candidate.provider or provider.model != frozen_candidate.model)):
+            raise ApplicationError(status_code=409, detail="Provider changed after frozen approval. Review again before sending.")
+        # Receipt was committed with the queue admission, before any provider invocation.
+    elif preview.transmission_required:
         assert request is not None
         if _provider_override is None and (provider.name != preview.provider or provider.model != preview.model):
             raise ApplicationError(status_code=409, detail="Provider changed after approval. Review context again.")
         receipt_key = hashlib.sha256(f"{project.id}:{request.request_id or preview.preview_digest}".encode()).hexdigest()
         db.add(DiagnosisRequestReceipt(request_key=receipt_key, project_id=project.id, context_digest=preview.preview_digest))
         try:
-            db.commit()  # durable BEFORE external I/O: an interrupted request is not silently replayed
+            db.commit()
         except IntegrityError as error:
             db.rollback()
             raise ApplicationError(
@@ -262,6 +361,8 @@ async def _run_diagnosis(db: Session, project: Project, request: DiagnosisReques
     db.refresh(project)
     if project.revision != revision or proposal_digest(db, project) != fingerprint:
         raise ApplicationError(status_code=409, detail="The project changed during diagnosis. Review it and request a fresh diagnosis.")
+    if frozen_job is not None:
+        _prepare_frozen_diagnosis(db, project, frozen_job, job_id, claimed=True)
     apply_workflow_event(db, project, WorkflowEvent.DIAGNOSIS_REQUESTED)
     project.status = "broken"
     record_event(db, project.id, "diagnosis_requested", f"Diagnosis requested from {provider.name}/{provider.model}")

@@ -14,12 +14,16 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.config import Settings, get_settings
 from app.core.errors import ApplicationError
 from app.db.migrations import database_path, verify_database_integrity
-from app.db.models.entities import Evidence, Job, Project
-from app.schemas.contracts import CheckpointCreate, DiagnosisRequest, JobOut
+from app.db.models.entities import DiagnosisRequestReceipt, Evidence, Job, Project
+from app.schemas.contracts import CheckpointCreate, DiagnosisRequest, FrozenDiagnosisJobPayload, JobOut
 
 logger = logging.getLogger(__name__)
 JobKind = Literal["diagnosis", "evidence_extraction", "checkpoint_archive", "report_export", "integrity_check"]
 TERMINAL_STATES = {"completed", "failed", "cancelled"}
+
+
+def _is_frozen_job(job: Job) -> bool:
+    return job.kind == "diagnosis" and "frozen_submission" in json.loads(job.payload_json)
 
 
 class JobQueueError(RuntimeError):
@@ -61,8 +65,18 @@ class JobManager:
     async def start(self) -> None:
         self.loop = asyncio.get_running_loop()
         with self.factory() as db:
-            running = db.query(Job).filter(Job.status == "running").all()
-            for job in running:
+            active = db.query(Job).filter(Job.status.in_(["queued", "running"])).all()
+            for job in active:
+                if _is_frozen_job(job):
+                    job.status = "failed"
+                    job.error_code = "fresh_frozen_approval_required"
+                    job.error_message = (
+                        "The frozen diagnosis was interrupted. Review a fresh candidate and explicitly approve a new request."
+                    )
+                    job.completed_at = datetime.now(UTC)
+                    continue
+                if job.status != "running":
+                    continue
                 if job.kind == "diagnosis" and json.loads(job.payload_json).get("approved_for_cloud"):
                     job.status = "failed"
                     job.error_code = "fresh_cloud_approval_required"
@@ -101,7 +115,15 @@ class JobManager:
         self.workers.clear()
         self.active.clear()
 
-    def create(self, db: Session, kind: JobKind, project_id: int | None, payload: dict[str, Any]) -> Job:
+    def create(
+        self,
+        db: Session,
+        kind: JobKind,
+        project_id: int | None,
+        payload: dict[str, Any],
+        *,
+        receipt: DiagnosisRequestReceipt | None = None,
+    ) -> Job:
         active_count = db.query(Job).filter(Job.status.in_(["queued", "running"])).count()
         if active_count >= self.settings.job_queue_capacity:
             raise JobQueueError("The local job queue is full. Wait for a job to finish and retry.", status_code=429)
@@ -116,10 +138,13 @@ class JobManager:
             progress=0,
             payload_json=json.dumps(payload, sort_keys=True),
             attempts=0,
-            max_attempts=self.settings.job_max_attempts,
+            max_attempts=1 if kind == "diagnosis" and "frozen_submission" in payload else self.settings.job_max_attempts,
             cancel_requested=False,
         )
         db.add(job)
+        if receipt is not None:
+            db.flush()
+            receipt.reserved_job_id = job.id
         db.commit()
         db.refresh(job)
         try:
@@ -153,6 +178,10 @@ class JobManager:
         return job
 
     def retry(self, db: Session, job: Job) -> Job:
+        if _is_frozen_job(job):
+            raise JobQueueError(
+                "Frozen diagnosis approval cannot be reused. Review a fresh candidate and explicitly approve a new request."
+            )
         if job.kind == "diagnosis" and json.loads(job.payload_json).get("approved_for_cloud"):
             if self.settings.ai_provider != "mock":
                 raise JobQueueError("Cloud approval cannot be reused for retry. Review a fresh context and submit a new diagnosis request.")
@@ -240,10 +269,16 @@ class JobManager:
             with self.factory() as db:
                 job = db.get(Job, job_id)
                 if job is not None:
-                    job.status = "queued" if self.stopping else "cancelled"
-                    job.error_code = "interrupted" if self.stopping else "cancelled_by_user"
-                    job.error_message = "The app stopped; this job will resume next launch." if self.stopping else "Cancelled by user."
-                    job.completed_at = None if self.stopping else datetime.now(UTC)
+                    if _is_frozen_job(job):
+                        job.status = "failed" if self.stopping else "cancelled"
+                        job.error_code = "fresh_frozen_approval_required"
+                        job.error_message = "Frozen diagnosis interrupted or cancelled. Review a fresh candidate and approve a new request."
+                        job.completed_at = datetime.now(UTC)
+                    else:
+                        job.status = "queued" if self.stopping else "cancelled"
+                        job.error_code = "interrupted" if self.stopping else "cancelled_by_user"
+                        job.error_message = "The app stopped; this job will resume next launch." if self.stopping else "Cancelled by user."
+                        job.completed_at = None if self.stopping else datetime.now(UTC)
                     db.commit()
             return {}
         except Exception as error:
@@ -277,8 +312,17 @@ class JobManager:
             project = db.get(Project, project_id)
             if project is None:
                 raise ApplicationError(status_code=404, detail="Project not found.")
-            result = await run_diagnosis(db, project, DiagnosisRequest.model_validate(payload))
-            result_data = {"diagnosis_id": result.id, "proposed_experiment_id": result.proposed_experiment_id}
+            frozen = None
+            if "frozen_submission" in payload:
+                if set(payload) != {"frozen_submission"}:
+                    raise ApplicationError(status_code=409, detail="Invalid frozen diagnosis job payload.")
+                frozen = FrozenDiagnosisJobPayload.model_validate(payload["frozen_submission"])
+                result = await run_diagnosis(db, project, None, frozen_job=frozen, job_id=job_id)
+            else:
+                result = await run_diagnosis(db, project, DiagnosisRequest.model_validate(payload))
+            result_data: dict[str, Any] = {"diagnosis_id": result.id, "proposed_experiment_id": result.proposed_experiment_id}
+            if frozen is not None:
+                result_data.update(conversation_id=frozen.conversation_id, context_version_id=frozen.context_version_id)
             self._commit_result(db, job_id, result_data)
             return result_data
 

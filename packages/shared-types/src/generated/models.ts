@@ -416,6 +416,14 @@ export interface ExperimentStartRequest {
   confirm_caution?: boolean;
 }
 
+export interface FrozenDiagnosisSubmissionRequest {
+  symptom_observation_id: number;
+  include_serial?: boolean;
+  request_id: string;
+  candidate_approval_digest: string;
+  approved: boolean;
+}
+
 export interface HTTPValidationError {
   detail?: Array<ValidationError>;
 }

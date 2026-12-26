@@ -283,3 +283,8 @@ def verify_diagnosis_outbound_candidate(
             ),
         )
     return candidate
+
+
+def frozen_request_key(project_id: int, request_id: str) -> str:
+    """Domain-separated one-use idempotency key, shared by enqueue and worker."""
+    return hashlib.sha256(f"frozen-diagnosis-v1:{project_id}:{request_id}".encode()).hexdigest()

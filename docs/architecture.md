@@ -3,7 +3,7 @@
 **Updated:** December 26, 2026
 **Repository baseline:** `929941e054e2dab4f3a4a5b17e99381835dfa80d`
 **Application version:** `0.1.0-alpha.5`
-**Database migration head:** `0009_persistent_assistant`
+**Database migration head:** `0010_frozen_dispatch_receipt`
 **Scope:** what the repository implements now, before the proposed Benchstate/Pencil redesign.
 
 Benchstate is the exploratory product direction. Technical packages, application data, bundle identifiers and the current product remain LastKnownGood. This document does not claim that the Pencil screens, persistent engineering conversations, instruments or direct wearable integration are already implemented.
@@ -148,7 +148,7 @@ LastKnownGood/
 
 Capture staging and additional operation-specific artifacts are managed by their services; the tree above describes the main layout, not an exhaustive file listing. Linked firmware/Git folders live outside this private artifact tree and are read without automatically modifying the user's source.
 
-Alembic migrations run through head 0009. Earlier migrations added evidence extraction, jobs, visual inspection, project revisions, typed actions/captures and hypothesis grounding. Migration 0008 adds evidence tombstones, report checksums, capture provenance and request receipts. Migration 0009 adds project-owned conversations, append-only local user messages and immutable frozen context versions without provider calls. Recognized older full exports migrate in staging; incompatible inputs are rejected. A schema downgrade is not the recommended rollback path—use a matching application/verified backup according to the recovery guide.
+Alembic migrations run through head 0010. Earlier migrations added evidence extraction, jobs, visual inspection, project revisions, typed actions/captures and hypothesis grounding. Migration 0008 adds evidence tombstones, report checksums, capture provenance and request receipts. Migration 0009 adds project-owned conversations, append-only local user messages and immutable frozen context versions without provider calls. Recognized older full exports migrate in staging; incompatible inputs are rejected. A schema downgrade is not the recommended rollback path—use a matching application/verified backup according to the recovery guide.
 
 ## 7. Evidence and photograph pipeline
 
@@ -319,9 +319,14 @@ No readiness percentage replaces acceptance evidence. A large UI change should p
 | `scripts/`, `.github/workflows/` | Development gates, contract checks, audits, build/provenance, packaging, isolated native tests and release controls. |
 | `docs/validation/` | Dated source-specific test records and owner-operated physical protocols. |
 
-For per-operation authorization, inputs, side effects, callers and test references, use [api-endpoint-audit.md](api-endpoint-audit.md) and [api-endpoint-inventory.json](api-endpoint-inventory.json). The inventory currently records 97 HTTP/WebSocket operations and seven native commands; static test references are not branch coverage.
+For per-operation authorization, inputs, side effects, callers and test references, use [api-endpoint-audit.md](api-endpoint-audit.md) and [api-endpoint-inventory.json](api-endpoint-inventory.json). The inventory currently records 99 HTTP/WebSocket operations and seven native commands; static test references are not branch coverage.
 
 
 ### Frozen-context exact outbound candidate preview
 
 The separate scoped `diagnosis-outbound-preview` endpoint reuses frozen snapshot validation and current explicit evidence, with redacted note/draft data in a typed diagnostic context subclass. Legacy ordinary context serialization is unchanged. The candidate digest is domain separated from ordinary diagnosis and local review, and binds exact serialized provider context, metadata-only image manifest, explicit symptom/serial and scope/revision, provider/model settings, prompt and output schema hashes, and combined context budget. Preview-only flags are false for approval/submission/dispatch; an internal verifier checks the digest and budget but does not submit. Future submission must revalidate immediately before dispatch, obtain separate explicit approval and persist a durable receipt, and prevent automatic replay. No real provider calls are made by preview.
+
+
+### Separately approved frozen diagnosis jobs
+
+Migration 0010 adds optional receipt job binding and dispatch claim timestamps to preserve old receipts and prevent replay. Unlike the read-only review/candidate endpoints, the scoped `diagnosis-jobs` POST requires strict explicit approval, a new request ID, candidate digest, symptom and serial setting. The queue admission revalidates the candidate and atomically reserves the receipt with the job. The worker checks ownership, one attempt and receipt binding, atomically commits the dispatch claim, revalidates the exact payload again, invokes only the bound provider, and uses existing safety/grounding and durable job-result transaction. It rechecks freshness before persistence. No automatic restart or manual retry of frozen approval is permitted; review and a new request ID are necessary. The browser UI has not yet exposed this separate dispatch endpoint. Offline mock tests and a live isolated mock smoke passed; actual cloud traffic remains unverified.
