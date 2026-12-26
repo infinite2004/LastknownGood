@@ -47,6 +47,14 @@ def test_disabled_until_opt_in_and_uses_actual_decoding(client):
     assert not list((get_settings().data_dir / "capture-inbox").glob("*.uploading"))
 
 
+def test_capture_rejects_tiff_even_if_filename_claims_jpeg(client):
+    enable(client)
+    content = io.BytesIO()
+    Image.new("RGB", (32, 32), "blue").save(content, format="TIFF")
+    assert upload(client, content.getvalue(), "claimed.jpg").status_code == 422
+    assert client.get("/api/v1/capture-inbox/items").json() == []
+
+
 def test_metadata_orientation_checksums_and_duplicates(client):
     enable(client)
     original = photo(orientation=6)

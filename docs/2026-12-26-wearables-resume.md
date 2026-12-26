@@ -24,3 +24,10 @@ Separate local checkout: `~/Projects/LastKnownGood-Wearables-SDK` (upstream GitH
 
 Official sample: https://github.com/meta/meta-wearables-dat-ios/tree/main/samples/CameraAccess
 Xcode: https://apps.apple.com/us/app/xcode/id497799835
+
+## Follow-up implementation verification
+
+- Capture watcher: live disposable preview imported one valid synthetic JPEG beside a rejected invalid JPEG, retried without duplication, explicitly attached to the sample project with AI-context sharing off, and disabled the test watcher. Project timeline and evidence count updated.
+- Jobs & Recovery: project-scoped screen backed by the durable jobs endpoint; existing completed test diagnosis and status filter verified in the running web preview. 50 frontend tests, Node 24 typecheck/lint/build passed; cancellation/retry failure and project-scoping behavior covered in tests. No actual hardware or cloud model used.
+- Official Xcode 27.3 was downloaded and installed, Apple code signature verified. SDK build is pending first-run license and platform setup; no Apple account or wearable permission changes.
+- Security: new Pillow advisory remains an explicit release blocker pending published patched dependency. See security review.
