@@ -681,7 +681,7 @@ Inventory: **89 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Side effects: Project/workflow/revision/timeline changes on mutations; firmware/Git tracking is read-only.
 - Filesystem/network: Owned project directories/watchers/checkpoints; local Git status/diff only, no remote push.
 - Expected errors: 204, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
-- Frontend callers: `apps/desktop/src/api/hooks.ts`, `apps/desktop/src/components/TopNav.tsx`, `apps/desktop/src/screens/CaptureInbox.tsx`, `apps/desktop/src/screens/Checkpoints.tsx`, `apps/desktop/src/screens/NewProject.tsx`, `apps/desktop/src/screens/ProjectList.tsx`, `apps/desktop/src/screens/ProjectSettings.tsx`.
+- Frontend callers: `apps/desktop/src/api/hooks.ts`, `apps/desktop/src/components/TopNav.tsx`, `apps/desktop/src/screens/CaptureInbox.tsx`, `apps/desktop/src/screens/Checkpoints.tsx`, `apps/desktop/src/screens/JobsRecovery.tsx`, `apps/desktop/src/screens/NewProject.tsx`, `apps/desktop/src/screens/ProjectList.tsx`, `apps/desktop/src/screens/ProjectSettings.tsx`.
 - Existing direct test call sites: `apps/backend/tests/test_api_projects.py`, `apps/backend/tests/test_serial_endpoint_hardening.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Preserve archival/revision boundaries; real firmware/device validation pending.
@@ -697,7 +697,7 @@ Inventory: **89 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Side effects: Read/prepare response; see handler/service effects below.
 - Filesystem/network: Owned project directories/watchers/checkpoints; local Git status/diff only, no remote push.
 - Expected errors: 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
-- Frontend callers: `apps/desktop/src/api/hooks.ts`, `apps/desktop/src/components/TopNav.tsx`, `apps/desktop/src/screens/CaptureInbox.tsx`, `apps/desktop/src/screens/Checkpoints.tsx`, `apps/desktop/src/screens/NewProject.tsx`, `apps/desktop/src/screens/ProjectList.tsx`, `apps/desktop/src/screens/ProjectSettings.tsx`.
+- Frontend callers: `apps/desktop/src/api/hooks.ts`, `apps/desktop/src/components/TopNav.tsx`, `apps/desktop/src/screens/CaptureInbox.tsx`, `apps/desktop/src/screens/Checkpoints.tsx`, `apps/desktop/src/screens/JobsRecovery.tsx`, `apps/desktop/src/screens/NewProject.tsx`, `apps/desktop/src/screens/ProjectList.tsx`, `apps/desktop/src/screens/ProjectSettings.tsx`.
 - Existing direct test call sites: `apps/backend/tests/test_api_projects.py`, `apps/backend/tests/test_capture_inbox.py`, `apps/backend/tests/test_project_revision_integrity.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Preserve archival/revision boundaries; real firmware/device validation pending.
@@ -713,7 +713,7 @@ Inventory: **89 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Side effects: Project/workflow/revision/timeline changes on mutations; firmware/Git tracking is read-only.
 - Filesystem/network: Owned project directories/watchers/checkpoints; local Git status/diff only, no remote push.
 - Expected errors: 409, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
-- Frontend callers: `apps/desktop/src/api/hooks.ts`, `apps/desktop/src/components/TopNav.tsx`, `apps/desktop/src/screens/CaptureInbox.tsx`, `apps/desktop/src/screens/Checkpoints.tsx`, `apps/desktop/src/screens/NewProject.tsx`, `apps/desktop/src/screens/ProjectList.tsx`, `apps/desktop/src/screens/ProjectSettings.tsx`.
+- Frontend callers: `apps/desktop/src/api/hooks.ts`, `apps/desktop/src/components/TopNav.tsx`, `apps/desktop/src/screens/CaptureInbox.tsx`, `apps/desktop/src/screens/Checkpoints.tsx`, `apps/desktop/src/screens/JobsRecovery.tsx`, `apps/desktop/src/screens/NewProject.tsx`, `apps/desktop/src/screens/ProjectList.tsx`, `apps/desktop/src/screens/ProjectSettings.tsx`.
 - Existing direct test call sites: `apps/backend/tests/test_api_projects.py`, `apps/backend/tests/test_checkpoints_and_reports.py`, `apps/backend/tests/test_diagnostic_benchmark.py`, `apps/backend/tests/test_e2e_happy_path.py`, `apps/backend/tests/test_hypothesis_grounding.py`, `apps/backend/tests/test_jobs.py`, `apps/backend/tests/test_project_revision_integrity.py`, `apps/backend/tests/test_recovery_boundaries.py`, `apps/backend/tests/test_snapshot_producers.py`, `apps/backend/tests/test_typed_actions.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Preserve archival/revision boundaries; real firmware/device validation pending.
@@ -921,7 +921,7 @@ Inventory: **89 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Side effects: Read/prepare response; see handler/service effects below.
 - Filesystem/network: Bounded evidence files/context; approved cloud generation or explicit health only; jobs use independent sessions.
 - Expected errors: 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
-- Frontend callers: `apps/desktop/src/api/hooks.ts`.
+- Frontend callers: `apps/desktop/src/api/hooks.ts`, `apps/desktop/src/components/TopNav.tsx`.
 - Existing direct test call sites: `apps/backend/tests/test_diagnosis_request_receipts.py`, `apps/backend/tests/test_jobs.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Desktop uses diagnosis-jobs; keep synchronous/regenerate compatibility. Cloud retry requires new review; offline fallback is explicit.
