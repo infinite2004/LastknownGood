@@ -361,7 +361,7 @@ export function ProjectStatePanel({ state }: { state: ProjectState }) {
   const canMarkWorking = !state.active_experiment || state.active_experiment.status === "proposed";
 
   return (
-    <section className="panel panel-state" aria-label="Project state">
+    <section className="panel panel-state" aria-label="Project state" tabIndex={0}>
       <h2>Project state</h2>
       <div className="workspace-context-links">
         <Link className="button" to={`/projects/${project.id}/settings`}>Edit project and hardware</Link>

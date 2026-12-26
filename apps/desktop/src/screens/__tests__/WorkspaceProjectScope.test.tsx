@@ -167,6 +167,40 @@ describe("local UI project scope", () => {
     expect(screen.queryByLabelText("What happens instead?")).not.toBeInTheDocument();
   });
 
+  it("supports roving keyboard focus and labelled instrument tabs without crossing project scope", async () => {
+    installBackend();
+    const user = userEvent.setup();
+    renderApp("/projects/1");
+    await screen.findByRole("region", { name: "Project state" });
+    const tablist = screen.getByRole("tablist", { name: "Workspace instruments" });
+    const serial = within(tablist).getByRole("tab", { name: "Serial monitor" });
+    const evidence = within(tablist).getByRole("tab", { name: "Evidence" });
+    const firmware = within(tablist).getByRole("tab", { name: "Firmware" });
+    expect(serial).toHaveAttribute("tabindex", "0");
+    expect(evidence).toHaveAttribute("tabindex", "-1");
+    serial.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(evidence).toHaveFocus();
+    expect(evidence).toHaveAttribute("aria-selected", "true");
+    const panel = screen.getByRole("tabpanel", { name: "Evidence" });
+    expect(panel.id).toBe(evidence.getAttribute("aria-controls"));
+    await user.keyboard("{End}");
+    expect(firmware).toHaveFocus();
+    expect(screen.getByRole("tabpanel", { name: "Firmware" })).toBeInTheDocument();
+    await user.keyboard("{ArrowRight}");
+    expect(serial).toHaveFocus();
+    await user.keyboard("{ArrowLeft}");
+    expect(firmware).toHaveFocus();
+    await user.keyboard("{Home}");
+    expect(serial).toHaveFocus();
+    await user.keyboard("{ArrowRight}");
+    expect(evidence).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Switch to project 2" }));
+    await waitFor(() => expect(screen.getByRole("region", { name: "Project state" })).toHaveTextContent("Beta Bench"));
+    expect(screen.getByRole("tab", { name: "Serial monitor" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tabpanel", { name: "Serial monitor" })).toBeInTheDocument();
+  });
+
   it("keeps left-nav links on existing routes and preserves project identity and status", async () => {
     installBackend();
     renderApp("/projects/1");

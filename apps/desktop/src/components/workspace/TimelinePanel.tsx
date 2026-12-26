@@ -34,7 +34,7 @@ export function TimelinePanel({ projectId }: { projectId: number }) {
         /symptom|observation|evidence/.test(event.event_type)));
 
   return (
-    <section className="panel panel-timeline" aria-label="Timeline">
+    <section className="panel panel-timeline" aria-label="Timeline" tabIndex={0}>
       <h2>Timeline</h2>
       <label className="field">Activity filter<select value={filter} onChange={(event) => setFilter(event.target.value)}><option value="all">All activity</option><option value="tests">Tests and results</option><option value="setup">Configuration and firmware</option><option value="evidence">Symptoms and evidence</option></select></label>
       {!events || events.length === 0 ? (

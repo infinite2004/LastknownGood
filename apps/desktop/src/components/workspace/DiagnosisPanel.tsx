@@ -337,8 +337,8 @@ export function DiagnosisPanel({ state }: { state: ProjectState }) {
   const needsNewSymptom = state.project.workflow_state === "checkpoint_saved" && !canDiagnose;
 
   return (
-    <section className="panel panel-diagnosis" aria-label="Diagnosis">
-      <div className="row-between">
+    <section className="panel panel-diagnosis" aria-label="Diagnosis" tabIndex={0}>
+      <div className="diagnosis-heading">
         <h2>Diagnosis</h2>
         <button
           onClick={() => void reviewDiagnosis()}

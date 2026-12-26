@@ -35,17 +35,23 @@ jobs:
       - run: python -m venv .venv
       - name: Upgrade packaging tools before auditing
         run: .venv/bin/python -m pip install --upgrade "pip>=26.1.2"
-      - run: .venv/bin/pip install -e "apps/backend[dev]" pip-audit pip-licenses
+      - id: python_dependencies
+        run: .venv/bin/pip install -e "apps/backend[dev]" pip-audit pip-licenses
       - run: .venv/bin/python scripts/check-workflows.py
       - name: Python shipped dependency audit
         run: .venv/bin/pip-audit
+      # A vulnerability must not prevent the independent boundary and license checks.
       - name: Python license inventory
+        id: license_inventory
+        if: ${{ !cancelled() && steps.python_dependencies.outcome == 'success' }}
         run: .venv/bin/pip-licenses --format=json --output-file=python-licenses.json
       - name: Static security rules and malicious boundary tests
+        if: ${{ !cancelled() && steps.python_dependencies.outcome == 'success' }}
         run: |
           .venv/bin/ruff check apps/backend
           .venv/bin/python -m pytest apps/backend/tests/test_auth_boundary.py apps/backend/tests/test_evidence_extraction_and_preview.py apps/backend/tests/test_recovery_cli.py -q
       - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.license_inventory.outcome == 'success' }}
         with:
           name: python-license-inventory
           path: python-licenses.json

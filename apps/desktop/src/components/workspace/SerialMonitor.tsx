@@ -104,7 +104,7 @@ export function SerialMonitor({ state }: { state: ProjectState }) {
   const latestSessionId = connectionState?.active_session_id ?? sessions?.[0]?.id;
 
   return (
-    <div>
+    <div className="serial-monitor">
       <p role="status" className="small">{transportNote} · device {connectionState?.state ?? "unknown"}. Device/driver acquisition loss is unknown.</p>
       {historyStatus && <p className="small">{historyStatus}</p>}
       {serverDropped > 0 && <p role="status">Server subscriber queues have dropped {serverDropped} messages; reconnect to reconcile persisted history.</p>}
