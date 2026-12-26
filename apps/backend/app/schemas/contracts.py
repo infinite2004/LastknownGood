@@ -331,6 +331,28 @@ class ContextVersionOut(ContextVersionSummary):
     snapshot: dict[str, Any]
 
 
+class DiagnosisReviewRequest(BaseModel):
+    """Local-only review of one immutable conversation context version.
+
+    Evidence selection and message selection come exclusively from the frozen
+    snapshot. Unknown fields, including approval or override attempts, are rejected.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    symptom_observation_id: AssistantReferenceId
+    include_serial: bool = False
+
+
+class DiagnosisReviewMessage(BaseModel):
+    """Selected user-authored note/draft, redacted for local review input only."""
+
+    id: int
+    kind: Literal["note", "draft"]
+    author_type: Literal["user"]
+    content: str
+
+
 # --- Diagnosis contract (mirrors spec section 12) --------------------------------
 
 
@@ -476,6 +498,23 @@ class DiagnosisContextPreview(BaseModel):
     context_limit_characters: int
     within_context_budget: bool
     preview_digest: str
+
+
+class DiagnosisReviewPreview(DiagnosisContextPreview):
+    """Local review preview derived from a frozen context version.
+
+    This is never provider consent and its domain-separated preview_digest cannot
+    approve the normal diagnosis endpoint.
+    """
+
+    local_only: Literal[True]
+    consent_for_diagnosis: Literal[False]
+    submission_allowed: Literal[False]
+    context_version_id: int
+    context_version_digest: str
+    review_input_authority: Literal["user_authored_context_only"]
+    review_messages: list[DiagnosisReviewMessage]
+    review_redactions_applied: int
 
 
 class ProviderHealthOut(BaseModel):

@@ -207,6 +207,46 @@ export interface DiagnosisRequest {
   approved_for_cloud?: boolean;
 }
 
+export interface DiagnosisReviewMessage {
+  id: number;
+  kind: "note" | "draft";
+  author_type: "user";
+  content: string;
+}
+
+export interface DiagnosisReviewPreview {
+  mode: "offline_demo" | "anthropic_cloud" | "openai_cloud" | "gemini_cloud";
+  provider: string;
+  model: string;
+  transmission_required: boolean;
+  context: DiagnosticContext;
+  included_evidence: Array<EvidencePreviewItem>;
+  excluded_evidence: Array<EvidencePreviewItem>;
+  include_serial: boolean;
+  serial_line_count: number;
+  image_count?: number;
+  image_bytes?: number;
+  redactions_applied: number;
+  estimated_characters: number;
+  estimated_tokens: number;
+  context_limit_characters: number;
+  within_context_budget: boolean;
+  preview_digest: string;
+  local_only: true;
+  consent_for_diagnosis: false;
+  submission_allowed: false;
+  context_version_id: number;
+  context_version_digest: string;
+  review_input_authority: "user_authored_context_only";
+  review_messages: Array<DiagnosisReviewMessage>;
+  review_redactions_applied: number;
+}
+
+export interface DiagnosisReviewRequest {
+  symptom_observation_id: number;
+  include_serial?: boolean;
+}
+
 export interface DiagnosticAction {
   version?: 1;
   kind: "inspect_pin" | "inspect_component" | "inspect_power" | "inspect_firmware" | "read_serial" | "clarify";

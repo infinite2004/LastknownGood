@@ -1197,6 +1197,213 @@
         "title": "DiagnosisRequest",
         "type": "object"
       },
+      "DiagnosisReviewMessage": {
+        "description": "Selected user-authored note/draft, redacted for local review input only.",
+        "properties": {
+          "author_type": {
+            "const": "user",
+            "title": "Author Type",
+            "type": "string"
+          },
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "note",
+              "draft"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "author_type",
+          "content"
+        ],
+        "title": "DiagnosisReviewMessage",
+        "type": "object"
+      },
+      "DiagnosisReviewPreview": {
+        "description": "Local review preview derived from a frozen context version.\n\nThis is never provider consent and its domain-separated preview_digest cannot\napprove the normal diagnosis endpoint.",
+        "properties": {
+          "consent_for_diagnosis": {
+            "const": false,
+            "title": "Consent For Diagnosis",
+            "type": "boolean"
+          },
+          "context": {
+            "$ref": "#/components/schemas/DiagnosticContext"
+          },
+          "context_limit_characters": {
+            "title": "Context Limit Characters",
+            "type": "integer"
+          },
+          "context_version_digest": {
+            "title": "Context Version Digest",
+            "type": "string"
+          },
+          "context_version_id": {
+            "title": "Context Version Id",
+            "type": "integer"
+          },
+          "estimated_characters": {
+            "title": "Estimated Characters",
+            "type": "integer"
+          },
+          "estimated_tokens": {
+            "title": "Estimated Tokens",
+            "type": "integer"
+          },
+          "excluded_evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidencePreviewItem"
+            },
+            "title": "Excluded Evidence",
+            "type": "array"
+          },
+          "image_bytes": {
+            "default": 0,
+            "title": "Image Bytes",
+            "type": "integer"
+          },
+          "image_count": {
+            "default": 0,
+            "title": "Image Count",
+            "type": "integer"
+          },
+          "include_serial": {
+            "title": "Include Serial",
+            "type": "boolean"
+          },
+          "included_evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidencePreviewItem"
+            },
+            "title": "Included Evidence",
+            "type": "array"
+          },
+          "local_only": {
+            "const": true,
+            "title": "Local Only",
+            "type": "boolean"
+          },
+          "mode": {
+            "enum": [
+              "offline_demo",
+              "anthropic_cloud",
+              "openai_cloud",
+              "gemini_cloud"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "preview_digest": {
+            "title": "Preview Digest",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "redactions_applied": {
+            "title": "Redactions Applied",
+            "type": "integer"
+          },
+          "review_input_authority": {
+            "const": "user_authored_context_only",
+            "title": "Review Input Authority",
+            "type": "string"
+          },
+          "review_messages": {
+            "items": {
+              "$ref": "#/components/schemas/DiagnosisReviewMessage"
+            },
+            "title": "Review Messages",
+            "type": "array"
+          },
+          "review_redactions_applied": {
+            "title": "Review Redactions Applied",
+            "type": "integer"
+          },
+          "serial_line_count": {
+            "title": "Serial Line Count",
+            "type": "integer"
+          },
+          "submission_allowed": {
+            "const": false,
+            "title": "Submission Allowed",
+            "type": "boolean"
+          },
+          "transmission_required": {
+            "title": "Transmission Required",
+            "type": "boolean"
+          },
+          "within_context_budget": {
+            "title": "Within Context Budget",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "mode",
+          "provider",
+          "model",
+          "transmission_required",
+          "context",
+          "included_evidence",
+          "excluded_evidence",
+          "include_serial",
+          "serial_line_count",
+          "redactions_applied",
+          "estimated_characters",
+          "estimated_tokens",
+          "context_limit_characters",
+          "within_context_budget",
+          "preview_digest",
+          "local_only",
+          "consent_for_diagnosis",
+          "submission_allowed",
+          "context_version_id",
+          "context_version_digest",
+          "review_input_authority",
+          "review_messages",
+          "review_redactions_applied"
+        ],
+        "title": "DiagnosisReviewPreview",
+        "type": "object"
+      },
+      "DiagnosisReviewRequest": {
+        "additionalProperties": false,
+        "description": "Local-only review of one immutable conversation context version.\n\nEvidence selection and message selection come exclusively from the frozen\nsnapshot. Unknown fields, including approval or override attempts, are rejected.",
+        "properties": {
+          "include_serial": {
+            "default": false,
+            "title": "Include Serial",
+            "type": "boolean"
+          },
+          "symptom_observation_id": {
+            "minimum": 1.0,
+            "title": "Symptom Observation Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "symptom_observation_id"
+        ],
+        "title": "DiagnosisReviewRequest",
+        "type": "object"
+      },
       "DiagnosticAction": {
         "additionalProperties": false,
         "properties": {
@@ -5894,6 +6101,76 @@
           }
         },
         "summary": "Get Context Version",
+        "tags": [
+          "assistant"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/conversations/{conversation_id}/context-versions/{context_version_id}/diagnosis-review": {
+      "post": {
+        "operationId": "preview_context_version_diagnosis_review_api_v1_projects__project_id__conversations__conversation_id__context_versions__context_version_id__diagnosis_review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "context_version_id",
+            "required": true,
+            "schema": {
+              "title": "Context Version Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiagnosisReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiagnosisReviewPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Context Version Diagnosis Review",
         "tags": [
           "assistant"
         ]

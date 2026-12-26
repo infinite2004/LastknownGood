@@ -13,11 +13,14 @@ from app.schemas.contracts import (
     ContextVersionSummary,
     ConversationCreate,
     ConversationOut,
+    DiagnosisReviewPreview,
+    DiagnosisReviewRequest,
     MessageCreate,
     MessageOut,
 )
 from app.services import assistant as assistant_service
 from app.services import projects as project_service
+from app.services.diagnosis.review_bridge import build_diagnosis_review_preview
 
 assistant_router = APIRouter(tags=["assistant"])
 
@@ -120,3 +123,20 @@ def get_context_version(
     project_service.get_project_or_404(db, project_id)
     assistant_service.get_conversation_or_404(db, project_id, conversation_id)
     return assistant_service.get_context_version_or_404(db, project_id, conversation_id, context_version_id)
+
+
+@assistant_router.post(
+    "/projects/{project_id}/conversations/{conversation_id}/context-versions/{context_version_id}/diagnosis-review",
+    response_model=DiagnosisReviewPreview,
+)
+def preview_context_version_diagnosis_review(
+    project_id: int,
+    conversation_id: int,
+    context_version_id: int,
+    payload: DiagnosisReviewRequest,
+    db: Session = Depends(get_db, scope="function"),
+) -> DiagnosisReviewPreview:
+    project = project_service.get_project_or_404(db, project_id)
+    conversation = assistant_service.get_conversation_or_404(db, project_id, conversation_id)
+    version = assistant_service.get_context_version_or_404(db, project_id, conversation_id, context_version_id)
+    return build_diagnosis_review_preview(db, project, conversation, version, payload)
