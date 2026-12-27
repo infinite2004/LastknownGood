@@ -10,7 +10,9 @@ export function useDialogFocus(onClose: () => void) {
     const dialog = root.current;
     if (!dialog) return;
     const controls = () => Array.from(dialog.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex="0"]'));
-    (controls()[0] ?? dialog).focus();
+    const initial = dialog.querySelector<HTMLElement>("[data-dialog-initial-focus]");
+    if (initial) initial.focus({ preventScroll: true });
+    else (controls()[0] ?? dialog).focus();
     const handle = (event: KeyboardEvent) => {
       if (event.key === "Escape") { event.preventDefault(); close.current(); }
       if (event.key !== "Tab") return;

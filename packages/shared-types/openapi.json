@@ -2425,6 +2425,7 @@
             "title": "Notes"
           },
           "outcome": {
+            "maxLength": 8000,
             "minLength": 1,
             "title": "Outcome",
             "type": "string"
@@ -2456,6 +2457,11 @@
             "title": "Allowed Changes",
             "type": "array"
           },
+          "before_state_recorded": {
+            "default": false,
+            "title": "Before State Recorded",
+            "type": "boolean"
+          },
           "cancelled_at": {
             "anyOf": [
               {
@@ -2479,6 +2485,18 @@
               }
             ],
             "title": "Completed At"
+          },
+          "confirmation_acknowledged_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmation Acknowledged At"
           },
           "created_at": {
             "format": "date-time",
@@ -2552,6 +2570,16 @@
             ],
             "title": "Rationale"
           },
+          "recorded_result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExperimentRecordedResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "requires_confirmation": {
             "title": "Requires Confirmation",
             "type": "boolean"
@@ -2607,6 +2635,59 @@
           "created_at"
         ],
         "title": "ExperimentOut",
+        "type": "object"
+      },
+      "ExperimentRecordedResult": {
+        "properties": {
+          "after_state_recorded": {
+            "default": false,
+            "title": "After State Recorded",
+            "type": "boolean"
+          },
+          "evidence_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Evidence Ids",
+            "type": "array"
+          },
+          "hypothesis_effect": {
+            "enum": [
+              "supports",
+              "contradicts",
+              "inconclusive"
+            ],
+            "title": "Hypothesis Effect",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome",
+          "notes",
+          "hypothesis_effect",
+          "recorded_at"
+        ],
+        "title": "ExperimentRecordedResult",
         "type": "object"
       },
       "ExperimentStartRequest": {
@@ -3593,6 +3674,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/DiagnosisOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "latest_finished_experiment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExperimentOut"
               },
               {
                 "type": "null"

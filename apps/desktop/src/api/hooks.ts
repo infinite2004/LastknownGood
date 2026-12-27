@@ -239,22 +239,24 @@ export function useDiagnosisPreview(projectId: number) {
 export function useStartExperiment(projectId: number) {
   const invalidate = useInvalidator(projectId);
   return useMutation({
+    retry: false,
     mutationFn: ({ id, confirmCaution }: { id: number; confirmCaution: boolean }) =>
       post<Experiment>(`/experiments/${id}/start`, { confirm_caution: confirmCaution }),
-    onSuccess: invalidate,
+    onSettled: invalidate,
   });
 }
 export function useCompleteExperiment(projectId: number) {
   const invalidate = useInvalidator(projectId);
   return useMutation({
+    retry: false,
     mutationFn: ({ id, ...body }: { id: number; outcome: string; notes?: string; hypothesis_effect: string; evidence_ids?: number[] }) =>
       post<Experiment>(`/experiments/${id}/complete`, body),
-    onSuccess: invalidate,
+    onSettled: invalidate,
   });
 }
 export function useCancelExperiment(projectId: number) {
   const invalidate = useInvalidator(projectId);
-  return useMutation({ mutationFn: (id: number) => post<Experiment>(`/experiments/${id}/cancel`), onSuccess: invalidate });
+  return useMutation({ retry: false, mutationFn: (id: number) => post<Experiment>(`/experiments/${id}/cancel`), onSettled: invalidate });
 }
 export function useCreateCheckpoint(projectId: number) {
   return useMutation({

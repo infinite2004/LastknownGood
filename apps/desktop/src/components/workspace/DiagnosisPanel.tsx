@@ -11,6 +11,7 @@ import { EmptyState, RiskBadge } from "../common";
 import { describeError, formatTime } from "../format";
 import { useUiStore } from "../../stores/ui";
 import { CompleteTestDialog, StartTestDialog } from "./TestDialogs";
+import { canReviewObservation } from "./observation";
 
 function CitationLink({ id, label, provenance }: { id: number; label: string; provenance?: DiagnosisProvenance | null }) {
   const projectScope = useUiStore((s) => s.projectScope);
@@ -76,10 +77,11 @@ function NextTestCard({ experiment, projectId }: { experiment: Experiment; proje
   return (
     <div className="next-test">
       <div className="row-between">
-        <h3>{isRunning ? "Test in progress" : "Next test"}</h3>
+        <h3>{isRunning ? "Observation awaiting result" : "Next test"}</h3>
         <RiskBadge risk={experiment.risk_level} />
       </div>
       <strong>{experiment.title}</strong>
+      {isRunning && <div className="callout info"><strong>Saved active observation</strong><p className="small">{experiment.started_at ? `Started ${formatTime(experiment.started_at)}. ` : ""}{experiment.before_state_recorded ? "Before-state recorded. " : ""}{experiment.confirmation_acknowledged_at ? "Caution acknowledged (not verified by hardware). " : ""}If resuming after an interruption, recheck prerequisites and report only what was actually observed. No physical action runs in the app.</p></div>}
       {experiment.action && <p className="small dim">Action contract v{experiment.action.version} · {experiment.action.kind} · backend-defined observation</p>}
       {experiment.power_disconnected && <p className="callout warning">Disconnect all board and peripheral power first. Inspection only; do not change connections.</p>}
       {experiment.rationale && <p className="small dim">{experiment.rationale}</p>}
@@ -91,7 +93,7 @@ function NextTestCard({ experiment, projectId }: { experiment: Experiment; proje
       </ol>
 
       {experiment.allowed_changes.length > 0 && (
-        <p className="small dim">Change only: {experiment.allowed_changes.join(", ")}</p>
+        <p className="small dim">Observation scope: {experiment.allowed_changes.join(", ")}</p>
       )}
 
       {experiment.expected_outcomes.length > 0 && (
@@ -108,8 +110,8 @@ function NextTestCard({ experiment, projectId }: { experiment: Experiment; proje
 
       <div className="test-actions">
         {isProposed && (
-          <button className="primary" onClick={() => setShowStart(true)}>
-            Start test
+          <button className="primary" onClick={() => setShowStart(true)} disabled={!canReviewObservation(experiment, projectId)}>
+            Review observation
           </button>
         )}
         {isRunning && (
@@ -119,6 +121,7 @@ function NextTestCard({ experiment, projectId }: { experiment: Experiment; proje
         )}
       </div>
 
+      {isProposed && !canReviewObservation(experiment, projectId) && <p className="small callout warning">Fresh typed authorization is required before this observation can start.</p>}
       {showStart && (
         <StartTestDialog experiment={experiment} projectId={projectId} onClose={() => setShowStart(false)} />
       )}
@@ -321,6 +324,7 @@ export function DiagnosisPanel({ state }: { state: ProjectState }) {
   const diagnosis = state.latest_diagnosis;
   const provenance = reviewedProvenance(state);
   const experiment = state.active_experiment;
+  const finished = state.latest_finished_experiment?.project_id === projectId ? state.latest_finished_experiment : null;
   const previewRequest = useDiagnosisPreview(projectId);
   const [preview, setPreview] = useState<DiagnosisContextPreview | null>(null);
   const pushToast = useUiStore((s) => s.pushToast);
@@ -471,7 +475,7 @@ export function DiagnosisPanel({ state }: { state: ProjectState }) {
           </div>
 
           {experiment && experiment.status !== "completed" && experiment.status !== "cancelled" && (
-            <NextTestCard experiment={experiment} projectId={projectId} />
+            <NextTestCard key={experiment.id} experiment={experiment} projectId={projectId} />
           )}
 
           {diagnosis.missing_information.length > 0 && (
@@ -494,6 +498,11 @@ export function DiagnosisPanel({ state }: { state: ProjectState }) {
           ))}
         </>
       )}
+      {finished && <section className="panel-section" aria-label="Last recorded observation">
+        <h3>Last recorded observation</h3>
+        <strong>{finished.title}</strong> <span className="badge">{finished.status}</span>
+        {finished.recorded_result ? <><p className="small dim">User-reported result · {formatTime(finished.recorded_result.recorded_at)} · {finished.recorded_result.hypothesis_effect}</p><p className="assistant-message-content">{finished.recorded_result.outcome}</p>{finished.recorded_result.notes && <p className="small dim assistant-message-content">Notes: {finished.recorded_result.notes}</p>}<p className="small dim">{finished.recorded_result.after_state_recorded ? "Local after-state recorded. " : ""}This is a recorded observation, not a verified electrical measurement.</p></> : <p className="small dim">No result recorded. Cancellation does not undo physical work.</p>}
+      </section>}
       {preview && <ContextPreviewDialog initial={preview} projectId={projectId} onClose={() => setPreview(null)} />}
     </section>
   );

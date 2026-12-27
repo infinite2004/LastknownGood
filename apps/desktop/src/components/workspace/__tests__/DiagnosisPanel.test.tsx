@@ -73,6 +73,7 @@ const experiment: Experiment = {
   project_id: 1,
   diagnosis_id: 10,
   hypothesis_id: 1,
+  action: { version: 1, kind: "inspect_pin", project_revision: 1, target_id: 1, missing_fields: [] },
   title: "Verify which GPIO the BUSY wire is physically connected to",
   rationale: "The firmware expects BUSY on GPIO 25.",
   instructions: ["Power off the board", "Follow the BUSY wire", "Note the GPIO number"],
@@ -177,7 +178,15 @@ describe("DiagnosisPanel", () => {
     expect(screen.getByText(/Verify which GPIO/i)).toBeInTheDocument();
     expect(screen.getByText("Low risk")).toBeInTheDocument();
     expect(screen.getByText("Power off the board")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Start test" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Review observation" })).toBeInTheDocument();
+  });
+
+  it("renders the latest finished user-reported result without implying a verified measurement", () => {
+    const finished = { ...experiment, status: "completed" as const, recorded_result: { outcome:"Visible label differs", notes:"No wiring changed", hypothesis_effect:"inconclusive" as const, evidence_ids:[], recorded_at:"2026-01-01T00:00:00", after_state_recorded:true } };
+    wrap(<DiagnosisPanel state={makeState({ latest_diagnosis: diagnosis, latest_finished_experiment: finished })}/>);
+    expect(screen.getByText("Visible label differs")).toBeVisible();
+    expect(screen.getByText("Notes: No wiring changed")).toBeVisible();
+    expect(screen.getByText(/not a verified electrical measurement/)).toBeVisible();
   });
 
   it("shows Record result when a test is running", () => {

@@ -420,6 +420,9 @@ export interface ExperimentOut {
   prerequisites?: Array<string>;
   power_disconnected?: boolean;
   reversible?: boolean;
+  before_state_recorded?: boolean;
+  confirmation_acknowledged_at?: string | null;
+  recorded_result?: ExperimentRecordedResult | null;
   id: number;
   project_id: number;
   diagnosis_id: number | null;
@@ -436,6 +439,15 @@ export interface ExperimentOut {
   completed_at: string | null;
   cancelled_at: string | null;
   created_at: string;
+}
+
+export interface ExperimentRecordedResult {
+  outcome: string;
+  notes: string | null;
+  hypothesis_effect: "supports" | "contradicts" | "inconclusive";
+  evidence_ids?: Array<number>;
+  recorded_at: string;
+  after_state_recorded?: boolean;
 }
 
 export interface ExperimentStartRequest {
@@ -583,6 +595,7 @@ export interface ProjectStateOut {
   evidence_count: number;
   latest_symptom: ObservationOut | null;
   active_experiment: ExperimentOut | null;
+  latest_finished_experiment?: ExperimentOut | null;
   latest_diagnosis: DiagnosisOut | null;
   diagnosis_provenance?: DiagnosisProvenance | null;
   last_checkpoint: CheckpointOut | null;

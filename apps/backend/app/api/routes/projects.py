@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.db.models.entities import (
@@ -102,6 +103,12 @@ def project_state(project_id: int, db: Session = Depends(get_db, scope="function
         .order_by(Experiment.created_at.desc())
         .first()
     )
+    latest_finished = (
+        db.query(Experiment)
+        .filter(Experiment.project_id == project_id, Experiment.status.in_(["completed", "cancelled"]))
+        .order_by(func.coalesce(Experiment.completed_at, Experiment.cancelled_at).desc(), Experiment.id.desc())
+        .first()
+    )
     latest_diagnosis = (
         db.query(Diagnosis)
         .filter(Diagnosis.project_id == project_id, Diagnosis.status == "complete")
@@ -131,6 +138,7 @@ def project_state(project_id: int, db: Session = Depends(get_db, scope="function
         evidence_count=db.query(Evidence).filter(Evidence.deleted_at.is_(None)).filter(Evidence.project_id == project_id).count(),
         latest_symptom=ObservationOut.model_validate(latest_symptom) if latest_symptom else None,
         active_experiment=serialize_experiment(current_experiment) if current_experiment is not None else None,
+        latest_finished_experiment=serialize_experiment(latest_finished) if latest_finished is not None else None,
         latest_diagnosis=diagnosis,
         diagnosis_provenance=(
             build_diagnosis_provenance(db, project, latest_diagnosis, diagnosis)

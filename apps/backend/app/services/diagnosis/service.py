@@ -34,7 +34,9 @@ from app.schemas.contracts import (
     DiagnosisResponse,
     DiagnosticContext,
     ExperimentOut,
+    ExperimentRecordedResult,
     FrozenDiagnosisJobPayload,
+    HypothesisEffect,
     HypothesisOut,
     HypothesisStatus,
     RiskLiteral,
@@ -505,11 +507,27 @@ def serialize_diagnosis(diagnosis: Diagnosis, *, proposed_experiment_id: int | N
 def serialize_experiment(experiment: Experiment) -> ExperimentOut:
     action = DiagnosticAction.model_validate_json(experiment.action_json) if experiment.action_json else None
     power_off = action is not None and action.kind in {"inspect_pin", "inspect_component", "inspect_power"}
+    result = experiment.result if experiment.status == "completed" else None
+    recorded = (
+        ExperimentRecordedResult(
+            outcome=result.outcome,
+            notes=result.notes,
+            hypothesis_effect=cast(HypothesisEffect, result.hypothesis_effect),
+            evidence_ids=json.loads(result.evidence_ids_json or "[]"),
+            recorded_at=result.created_at,
+            after_state_recorded=bool(result.after_state_json),
+        )
+        if result is not None
+        else None
+    )
     return ExperimentOut(
         action=action,
         prerequisites=["Disconnect board and peripheral power before inspection."] if power_off else [],
         power_disconnected=power_off,
         reversible=True,
+        before_state_recorded=bool(experiment.before_state_json),
+        confirmation_acknowledged_at=experiment.confirmation_acknowledged_at,
+        recorded_result=recorded,
         id=experiment.id,
         project_id=experiment.project_id,
         diagnosis_id=experiment.diagnosis_id,

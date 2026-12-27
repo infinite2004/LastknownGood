@@ -679,11 +679,23 @@ class DiagnosisOut(ORMModel):
 # --- Experiments -----------------------------------------------------------------
 
 
+class ExperimentRecordedResult(BaseModel):
+    outcome: str
+    notes: str | None
+    hypothesis_effect: HypothesisEffect
+    evidence_ids: list[int] = Field(default_factory=list)
+    recorded_at: datetime
+    after_state_recorded: bool = False
+
+
 class ExperimentOut(ORMModel):
     action: DiagnosticAction | None = None
     prerequisites: list[str] = Field(default_factory=list)
     power_disconnected: bool = False
     reversible: bool = True
+    before_state_recorded: bool = False
+    confirmation_acknowledged_at: datetime | None = None
+    recorded_result: ExperimentRecordedResult | None = None
     id: int
     project_id: int
     diagnosis_id: int | None
@@ -707,10 +719,17 @@ class ExperimentStartRequest(BaseModel):
 
 
 class ExperimentCompleteRequest(BaseModel):
-    outcome: str = Field(min_length=1)
+    outcome: str = Field(min_length=1, max_length=8000)
     notes: str | None = None
     hypothesis_effect: HypothesisEffect
     evidence_ids: list[int] = Field(default_factory=list)
+
+    @field_validator("outcome")
+    @classmethod
+    def nonblank_outcome(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Describe an actual observation or why the result is inconclusive.")
+        return value.strip()
 
 
 class ExperimentResultOut(ORMModel):
@@ -835,6 +854,7 @@ class ProjectStateOut(BaseModel):
     evidence_count: int
     latest_symptom: ObservationOut | None
     active_experiment: ExperimentOut | None
+    latest_finished_experiment: ExperimentOut | None = None
     latest_diagnosis: DiagnosisOut | None
     diagnosis_provenance: DiagnosisProvenance | None = None
     last_checkpoint: CheckpointOut | None

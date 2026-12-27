@@ -234,6 +234,8 @@ export interface Job {
 export interface Experiment {
   action?: import("./generated/models").DiagnosticAction | null;
   prerequisites?: string[]; power_disconnected?: boolean; reversible?: boolean;
+  before_state_recorded?: boolean; confirmation_acknowledged_at?: string | null;
+  recorded_result?: import("./generated/models").ExperimentRecordedResult | null;
   id: number; project_id: number; diagnosis_id: number | null; hypothesis_id: number | null;
   title: string; rationale: string | null; instructions: string[]; allowed_changes: string[];
   risk_level: RiskLevel; requires_confirmation: boolean;
@@ -264,7 +266,7 @@ export interface GitState {
 export interface ProjectState {
   project: Project; components: Component[]; pins: PinAssignment[];
   evidence_count: number; latest_symptom: Observation | null;
-  active_experiment: Experiment | null; latest_diagnosis: Diagnosis | null;
+  active_experiment: Experiment | null; latest_finished_experiment?: Experiment | null; latest_diagnosis: Diagnosis | null;
   diagnosis_provenance?: import("./generated/models").DiagnosisProvenance | null;
   last_checkpoint: Checkpoint | null; git: GitState | null;
   serial_connected: boolean; allowed_workflow_events: string[];

@@ -2542,6 +2542,7 @@
         "apps/backend/tests/test_assistant_diagnosis_review.py",
         "apps/backend/tests/test_assistant_outbound_candidate.py",
         "apps/backend/tests/test_capture_inbox.py",
+        "apps/backend/tests/test_diagnosis_and_experiments.py",
         "apps/backend/tests/test_e2e_happy_path.py",
         "apps/backend/tests/test_hypothesis_grounding.py",
         "apps/backend/tests/test_project_revision_integrity.py",
@@ -5416,6 +5417,7 @@
       "direct_test_call_sites": [
         "apps/backend/tests/test_api_projects.py",
         "apps/backend/tests/test_assistant_frozen_submission.py",
+        "apps/backend/tests/test_diagnosis_and_experiments.py",
         "apps/backend/tests/test_e2e_happy_path.py",
         "apps/backend/tests/test_typed_actions.py"
       ],
