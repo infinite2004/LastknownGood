@@ -273,7 +273,7 @@ export interface ProjectState {
   serial_connected: boolean; allowed_workflow_events: string[];
 }
 
-export interface Report { id: number; project_id: number; format: string; file_path: string; created_at: string }
+export interface Report { checksum?: string | null; id: number; project_id: number; format: string; file_path: string; created_at: string }
 
 export type SerialWsMessage =
   | { type: "serial_heartbeat"; websocket_messages_dropped: number }

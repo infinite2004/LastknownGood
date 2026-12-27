@@ -637,6 +637,7 @@ export interface ReportCreateRequest {
 }
 
 export interface ReportOut {
+  checksum?: string | null;
   id: number;
   project_id: number;
   format: string;

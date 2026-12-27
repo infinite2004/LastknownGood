@@ -563,3 +563,13 @@ pre.diff-summary { background: var(--bg); border: 1px solid var(--line); border-
 
 .evidence-expanded { width: 100%; max-height: 520px; object-fit: contain; background: var(--bg); }
 .evidence-text { max-height: 240px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Restore review needs a readable full-width surface, not narrow project tiles. */
+.checkpoint-list { grid-template-columns: minmax(0, 1fr); }
+.checkpoint-list .project-card-head { flex-wrap: wrap; }
+.checkpoint-list .project-card { min-width: 0; overflow-wrap: anywhere; }
+.checkpoint-list .field input { width: 100%; min-width: 0; }
+.checkpoint-list details { margin: 8px 0; }
+.checkpoint-report-file { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 0; }
+.checkpoint-report-file span { min-width: 0; }
+.checkpoint-report-file p { flex-basis: 100%; margin: 0; }

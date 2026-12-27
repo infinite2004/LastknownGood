@@ -3959,6 +3959,17 @@
       },
       "ReportOut": {
         "properties": {
+          "checksum": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checksum"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -4974,6 +4985,23 @@
             "schema": {
               "title": "Checkpoint Id",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expected_sha256",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[a-f0-9]{64}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expected Sha256"
             }
           }
         ],
@@ -8317,6 +8345,23 @@
               "title": "Report Id",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "expected_project_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expected Project Id"
+            }
           }
         ],
         "responses": {
@@ -8358,6 +8403,40 @@
             "schema": {
               "title": "Report Id",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expected_project_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expected Project Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expected_sha256",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[a-f0-9]{64}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expected Sha256"
             }
           }
         ],

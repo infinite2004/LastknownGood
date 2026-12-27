@@ -70,16 +70,23 @@ def get_checkpoint(checkpoint_id: int, db: Session = Depends(get_db, scope="func
 
 
 @checkpoints_router.get("/checkpoints/{checkpoint_id}/download")
-def download_checkpoint(checkpoint_id: int, db: Session = Depends(get_db, scope="function")) -> StreamingResponse:
+def download_checkpoint(
+    checkpoint_id: int,
+    expected_sha256: str | None = Query(default=None, pattern=r"^[a-f0-9]{64}$"),
+    db: Session = Depends(get_db, scope="function"),
+) -> StreamingResponse:
     checkpoint = db.get(Checkpoint, checkpoint_id)
     if checkpoint is None:
         raise HTTPException(status_code=404, detail="Checkpoint not found.")
     if not checkpoint.firmware_archive_path or not Path(checkpoint.firmware_archive_path).exists():
         raise HTTPException(status_code=404, detail="This checkpoint has no firmware archive on disk.")
+    checksum = json.loads(checkpoint.snapshot_json).get("archive_file_sha256")
+    if expected_sha256 is not None and checksum != expected_sha256:
+        raise HTTPException(status_code=409, detail="Checkpoint archive identity has changed.")
     return prepare_download(
         Path(checkpoint.firmware_archive_path),
         get_settings().data_dir,
-        checksum=json.loads(checkpoint.snapshot_json).get("archive_file_sha256"),
+        checksum=checksum,
         archive=True,
     )
 
@@ -162,18 +169,31 @@ def create_integrity_check_job(db: Session = Depends(get_db, scope="function")) 
 
 
 @checkpoints_router.get("/reports/{report_id}", response_model=ReportOut)
-def get_report(report_id: int, db: Session = Depends(get_db, scope="function")) -> Report:
+def get_report(
+    report_id: int, expected_project_id: int | None = Query(default=None, ge=1), db: Session = Depends(get_db, scope="function")
+) -> Report:
     report = db.get(Report, report_id)
-    if report is None:
+    if report is None or (expected_project_id is not None and report.project_id != expected_project_id):
         raise HTTPException(status_code=404, detail="Report not found.")
     return report
 
 
 @checkpoints_router.get("/reports/{report_id}/download")
-def download_report(report_id: int, db: Session = Depends(get_db, scope="function")) -> StreamingResponse:
+def download_report(
+    report_id: int,
+    expected_project_id: int | None = Query(default=None, ge=1),
+    expected_sha256: str | None = Query(default=None, pattern=r"^[a-f0-9]{64}$"),
+    db: Session = Depends(get_db, scope="function"),
+) -> StreamingResponse:
     report = db.get(Report, report_id)
-    if report is None or not Path(report.file_path).exists():
+    if (
+        report is None
+        or (expected_project_id is not None and report.project_id != expected_project_id)
+        or not Path(report.file_path).exists()
+    ):
         raise HTTPException(status_code=404, detail="Report file not found on disk. Export it again.")
+    if expected_sha256 is not None and report.checksum != expected_sha256:
+        raise HTTPException(status_code=409, detail="Report identity has changed. Review the saved report before downloading.")
     return prepare_download(Path(report.file_path), get_settings().data_dir, checksum=report.checksum)
 
 

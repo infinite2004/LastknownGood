@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
 import os
@@ -322,10 +323,27 @@ def serialize_checkpoint(checkpoint: Checkpoint, *, include_snapshot: bool = Fal
 def compare(db: Session, left_id: int, right_id: int) -> dict[str, Any]:
     left = db.get(Checkpoint, left_id)
     right = db.get(Checkpoint, right_id)
-    if left is None or right is None:
-        raise ApplicationError(status_code=404, detail="One or both checkpoints were not found.")
+    if left is None or right is None or left.project_id != right.project_id:
+        raise ApplicationError(status_code=404, detail="Both checkpoints must belong to the same project.")
+    if left.id == right.id:
+        raise ApplicationError(status_code=422, detail="Choose two distinct checkpoints.")
     diff = compare_snapshots(json.loads(left.snapshot_json), json.loads(right.snapshot_json))
     return {"left": serialize_checkpoint(left).model_dump(), "right": serialize_checkpoint(right).model_dump(), "differences": diff}
+
+
+def _bound_archive(checkpoint: Checkpoint, archive: Path) -> tuple[dict[str, Any], str]:
+    expected = json.loads(checkpoint.snapshot_json).get("archive_file_sha256")
+    try:
+        if not isinstance(expected, str) or len(expected) != 64 or _sha256(archive) != expected:
+            raise ValueError("Archive differs from the immutable checkpoint checksum")
+        manifest = verify_checkpoint_archive(archive)
+        if manifest.get("checkpoint_id") != str(checkpoint.id) or manifest.get("project_id") != str(checkpoint.project_id):
+            raise ValueError("Archive identity does not match the checkpoint")
+        if _sha256(archive) != expected:
+            raise ValueError("Archive changed during verification")
+    except (OSError, ValueError, zipfile.BadZipFile) as error:
+        raise ApplicationError(status_code=422, detail=f"Archive verification failed: {error}") from error
+    return manifest, expected
 
 
 def restore_dry_run(db: Session, checkpoint: Checkpoint, destination: Path) -> dict[str, Any]:
@@ -338,14 +356,44 @@ def restore_dry_run(db: Session, checkpoint: Checkpoint, destination: Path) -> d
     if any(parent.is_symlink() for parent in (destination, *destination.parents)):
         raise ApplicationError(status_code=422, detail="The extraction destination cannot contain symbolic links.")
     destination = destination.resolve()
-    if destination.exists() and any(destination.iterdir()):
+    if destination.exists() and (not destination.is_dir() or any(destination.iterdir())):
         raise ApplicationError(status_code=409, detail="Choose a new or empty destination folder; restore dry run never overwrites files.")
     parent = destination if destination.exists() else destination.parent
     if not parent.exists() or not os.access(parent, os.W_OK):
         raise ApplicationError(status_code=422, detail="The destination is not writable.")
     if shutil.disk_usage(parent).free < archive_path.stat().st_size * 3:
         raise ApplicationError(status_code=507, detail="There is not enough free space for verified extraction.")
-    manifest = verify_checkpoint_archive(archive_path)
+    # Copy verified bytes into private temporary storage; extraction never reopens
+    # a mutable original whose contents could have changed after preview.
+    staging_root = get_settings().data_dir
+    limit = get_settings().max_firmware_archive_bytes + 4 * 1024 * 1024
+    try:
+        size = archive_path.stat().st_size
+        if size > limit:
+            raise ApplicationError(status_code=413, detail="Checkpoint ZIP exceeds the restore size limit.")
+        if shutil.disk_usage(staging_root).free < size:
+            raise ApplicationError(status_code=507, detail="There is not enough private staging space for verified extraction.")
+        with tempfile.TemporaryDirectory(prefix="lkg-restore-", dir=staging_root) as temporary:
+            pinned = Path(temporary) / "archive.zip"
+            total = 0
+            with archive_path.open("rb") as source, pinned.open("xb") as output:
+                while chunk := source.read(1024 * 1024):
+                    total += len(chunk)
+                    if total > limit:
+                        raise ApplicationError(status_code=413, detail="Checkpoint ZIP exceeds the restore size limit.")
+                    output.write(chunk)
+            manifest, _ = _bound_archive(checkpoint, pinned)
+            return _extract_verified(db, checkpoint, destination, pinned, manifest)
+    except OSError as error:
+        raise ApplicationError(
+            status_code=507 if error.errno == errno.ENOSPC else 422,
+            detail="Verified restore staging failed. Inspect the destination before retrying.",
+        ) from error
+
+
+def _extract_verified(
+    db: Session, checkpoint: Checkpoint, destination: Path, archive_path: Path, manifest: dict[str, Any]
+) -> dict[str, Any]:
     created = not destination.exists()
     destination.mkdir(parents=False, exist_ok=True)
     try:
@@ -392,19 +440,22 @@ def preview_restore(db: Session, checkpoint: Checkpoint, destination: Path) -> d
     if not checkpoint.firmware_archive_path:
         raise ApplicationError(status_code=409, detail="This checkpoint has no archive.")
     archive = Path(checkpoint.firmware_archive_path)
-    try:
-        manifest = verify_checkpoint_archive(archive)
-    except (OSError, ValueError, zipfile.BadZipFile) as error:
-        raise ApplicationError(status_code=422, detail=f"Archive verification failed: {error}") from error
+    manifest, archive_hash = _bound_archive(checkpoint, archive)
     destination = destination.expanduser()
-    if destination.is_symlink() or (destination.exists() and (not destination.is_dir() or any(destination.iterdir()))):
+    if any(parent.is_symlink() for parent in (destination, *destination.parents)) or (
+        destination.exists() and (not destination.is_dir() or any(destination.iterdir()))
+    ):
         raise ApplicationError(status_code=409, detail="Choose a new or empty destination directory.")
+    destination = destination.resolve()
+    parent = destination if destination.exists() else destination.parent
+    if not parent.is_dir() or not os.access(parent, os.W_OK):
+        raise ApplicationError(status_code=422, detail="The destination is not writable.")
     project = db.get(Project, checkpoint.project_id)
     return {
         "checkpoint_id": checkpoint.id,
         "destination": str(destination),
         "writes_performed": False,
-        "archive_file_sha256": _sha256(archive),
+        "archive_file_sha256": archive_hash,
         "archive_integrity": "passed",
         "restoration_completeness": manifest["completeness"],
         "physical_functionality": "not_verified",

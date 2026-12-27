@@ -193,14 +193,14 @@ Inventory: **101 HTTP-method/WebSocket operations**, **7 native commands**. No d
 ## GET `/api/v1/checkpoints/{checkpoint_id}/download`
 
 - Handler: `app.api.routes.checkpoints.download_checkpoint` (`apps/backend/app/api/routes/checkpoints.py`).
-- Request schema / limits: `{"body":{},"parameters":[{"in":"path","name":"checkpoint_id","required":true,"schema":{"title":"Checkpoint Id","type":"integer"}}]}`.
+- Request schema / limits: `{"body":{},"parameters":[{"in":"path","name":"checkpoint_id","required":true,"schema":{"title":"Checkpoint Id","type":"integer"}},{"in":"query","name":"expected_sha256","required":false,"schema":{"anyOf":[{"pattern":"^[a-f0-9]{64}$","type":"string"},{"type":"null"}],"title":"Expected Sha256"}}]}`.
 - Response schema: `{"200":{"content":{"application/json":{"schema":{}}},"description":"Successful Response"},"422":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}},"description":"Validation Error"}}`.
 - Authentication: LaunchAuthMiddleware: per-launch Bearer + allowed Origin.
 - Ownership: Authenticated owner's checkpoint/report/project IDs; comparisons may intentionally span own projects. Observed handler checks: `db.get(Checkpoint`.
 - Transaction: Commit/rollback + artifact callbacks before response (function-scoped get_db).
 - Side effects: Read/prepare response; see handler/service effects below.
 - Filesystem/network: Private staged artifacts/download copies; extraction only into approved empty destination; full import is native/offline, not HTTP.
-- Expected errors: 404, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
+- Expected errors: 404, 409, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/screens/Checkpoints.tsx`.
 - Existing direct test call sites: `apps/backend/tests/test_checkpoints_and_reports.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
@@ -234,8 +234,8 @@ Inventory: **101 HTTP-method/WebSocket operations**, **7 native commands**. No d
 - Filesystem/network: Private staged artifacts/download copies; extraction only into approved empty destination; full import is native/offline, not HTTP.
 - Expected errors: 404, 409, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/screens/Checkpoints.tsx`.
-- Existing direct test call sites: None matched statically.
-- Missing tests: No exact literal call-site match. May be covered indirectly; add targeted regression for changed behavior.
+- Existing direct test call sites: `apps/backend/tests/test_checkpoints_and_reports.py`.
+- Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Prefer restore-preview/restore-extract. Deprecated restore-dry-run is legacy extraction, retained for generated-client/tests; downloads pin verified bytes.
 
 ## POST `/api/v1/checkpoints/{checkpoint_id}/restore-preview`
@@ -250,7 +250,7 @@ Inventory: **101 HTTP-method/WebSocket operations**, **7 native commands**. No d
 - Filesystem/network: Private staged artifacts/download copies; extraction only into approved empty destination; full import is native/offline, not HTTP.
 - Expected errors: 404, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/screens/Checkpoints.tsx`.
-- Existing direct test call sites: `apps/backend/tests/test_recovery_boundaries.py`.
+- Existing direct test call sites: `apps/backend/tests/test_checkpoints_and_reports.py`, `apps/backend/tests/test_recovery_boundaries.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Prefer restore-preview/restore-extract. Deprecated restore-dry-run is legacy extraction, retained for generated-client/tests; downloads pin verified bytes.
 
@@ -682,7 +682,7 @@ Inventory: **101 HTTP-method/WebSocket operations**, **7 native commands**. No d
 - Filesystem/network: Owned project directories/watchers/checkpoints; local Git status/diff only, no remote push.
 - Expected errors: 201, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/api/hooks.ts`.
-- Existing direct test call sites: `apps/backend/tests/test_api_projects.py`, `apps/backend/tests/test_assistant_conversations.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`, `apps/backend/tests/test_capture_inbox.py`, `apps/backend/tests/test_diagnosis_and_experiments.py`, `apps/backend/tests/test_e2e_happy_path.py`, `apps/backend/tests/test_hypothesis_grounding.py`, `apps/backend/tests/test_project_revision_integrity.py`, `apps/backend/tests/test_typed_actions.py`.
+- Existing direct test call sites: `apps/backend/tests/test_api_projects.py`, `apps/backend/tests/test_assistant_conversations.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`, `apps/backend/tests/test_capture_inbox.py`, `apps/backend/tests/test_checkpoints_and_reports.py`, `apps/backend/tests/test_diagnosis_and_experiments.py`, `apps/backend/tests/test_e2e_happy_path.py`, `apps/backend/tests/test_hypothesis_grounding.py`, `apps/backend/tests/test_project_revision_integrity.py`, `apps/backend/tests/test_typed_actions.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Preserve archival/revision boundaries; real firmware/device validation pending.
 
@@ -1097,7 +1097,7 @@ Inventory: **101 HTTP-method/WebSocket operations**, **7 native commands**. No d
 - Side effects: Read/prepare response; see handler/service effects below.
 - Filesystem/network: Bounded evidence files/context; approved cloud generation or explicit health only; jobs use independent sessions.
 - Expected errors: 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
-- Frontend callers: `apps/desktop/src/api/hooks.ts`, `apps/desktop/src/components/TopNav.tsx`, `apps/desktop/src/components/workspace/DiagnosisPanel.tsx`, `apps/desktop/src/components/workspace/EvidenceTab.tsx`, `apps/desktop/src/components/workspace/FrozenDiagnosisApproval.tsx`, `apps/desktop/src/screens/FrozenSnapshot.tsx`.
+- Frontend callers: `apps/desktop/src/api/hooks.ts`, `apps/desktop/src/components/TopNav.tsx`, `apps/desktop/src/components/workspace/DiagnosisPanel.tsx`, `apps/desktop/src/components/workspace/EvidenceTab.tsx`, `apps/desktop/src/components/workspace/FrozenDiagnosisApproval.tsx`, `apps/desktop/src/screens/Checkpoints.tsx`, `apps/desktop/src/screens/FrozenSnapshot.tsx`.
 - Existing direct test call sites: `apps/backend/tests/test_assistant_conversations.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`, `apps/backend/tests/test_diagnosis_request_receipts.py`, `apps/backend/tests/test_jobs.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Desktop uses diagnosis-jobs; keep synchronous/regenerate compatibility. Cloud retry requires new review; offline fallback is explicit.
@@ -1313,7 +1313,7 @@ Inventory: **101 HTTP-method/WebSocket operations**, **7 native commands**. No d
 ## GET `/api/v1/reports/{report_id}`
 
 - Handler: `app.api.routes.checkpoints.get_report` (`apps/backend/app/api/routes/checkpoints.py`).
-- Request schema / limits: `{"body":{},"parameters":[{"in":"path","name":"report_id","required":true,"schema":{"title":"Report Id","type":"integer"}}]}`.
+- Request schema / limits: `{"body":{},"parameters":[{"in":"path","name":"report_id","required":true,"schema":{"title":"Report Id","type":"integer"}},{"in":"query","name":"expected_project_id","required":false,"schema":{"anyOf":[{"minimum":1,"type":"integer"},{"type":"null"}],"title":"Expected Project Id"}}]}`.
 - Response schema: `{"200":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ReportOut"}}},"description":"Successful Response"},"422":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}},"description":"Validation Error"}}`.
 - Authentication: LaunchAuthMiddleware: per-launch Bearer + allowed Origin.
 - Ownership: Authenticated owner's checkpoint/report/project IDs; comparisons may intentionally span own projects. Observed handler checks: `db.get(Report`.
@@ -1321,22 +1321,22 @@ Inventory: **101 HTTP-method/WebSocket operations**, **7 native commands**. No d
 - Side effects: Read/prepare response; see handler/service effects below.
 - Filesystem/network: Private staged artifacts/download copies; extraction only into approved empty destination; full import is native/offline, not HTTP.
 - Expected errors: 404, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
-- Frontend callers: No exact active literal found; compatibility/native/dynamic review required.
-- Existing direct test call sites: None matched statically.
-- Missing tests: No exact literal call-site match. May be covered indirectly; add targeted regression for changed behavior.
+- Frontend callers: `apps/desktop/src/screens/Checkpoints.tsx`.
+- Existing direct test call sites: `apps/backend/tests/test_checkpoints_and_reports.py`.
+- Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Prefer restore-preview/restore-extract. Deprecated restore-dry-run is legacy extraction, retained for generated-client/tests; downloads pin verified bytes.
 
 ## GET `/api/v1/reports/{report_id}/download`
 
 - Handler: `app.api.routes.checkpoints.download_report` (`apps/backend/app/api/routes/checkpoints.py`).
-- Request schema / limits: `{"body":{},"parameters":[{"in":"path","name":"report_id","required":true,"schema":{"title":"Report Id","type":"integer"}}]}`.
+- Request schema / limits: `{"body":{},"parameters":[{"in":"path","name":"report_id","required":true,"schema":{"title":"Report Id","type":"integer"}},{"in":"query","name":"expected_project_id","required":false,"schema":{"anyOf":[{"minimum":1,"type":"integer"},{"type":"null"}],"title":"Expected Project Id"}},{"in":"query","name":"expected_sha256","required":false,"schema":{"anyOf":[{"pattern":"^[a-f0-9]{64}$","type":"string"},{"type":"null"}],"title":"Expected Sha256"}}]}`.
 - Response schema: `{"200":{"content":{"application/json":{"schema":{}}},"description":"Successful Response"},"422":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}},"description":"Validation Error"}}`.
 - Authentication: LaunchAuthMiddleware: per-launch Bearer + allowed Origin.
 - Ownership: Authenticated owner's checkpoint/report/project IDs; comparisons may intentionally span own projects. Observed handler checks: `db.get(Report`.
 - Transaction: Commit/rollback + artifact callbacks before response (function-scoped get_db).
 - Side effects: Read/prepare response; see handler/service effects below.
 - Filesystem/network: Private staged artifacts/download copies; extraction only into approved empty destination; full import is native/offline, not HTTP.
-- Expected errors: 404, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
+- Expected errors: 404, 409, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/screens/Checkpoints.tsx`.
 - Existing direct test call sites: `apps/backend/tests/test_checkpoints_and_reports.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.

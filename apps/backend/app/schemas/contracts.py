@@ -779,6 +779,7 @@ class ReportCreateRequest(BaseModel):
 
 
 class ReportOut(ORMModel):
+    checksum: str | None = None
     id: int
     project_id: int
     format: str
