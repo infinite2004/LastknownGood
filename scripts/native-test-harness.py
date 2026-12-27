@@ -493,6 +493,8 @@ def run_case(
             destination / "main.ino"
         ).read_bytes() == first_bytes and source.read_bytes() == second_bytes
         expect_http_error(f"{restore_path}/restore-extract", approval, 409)
+        assert (destination / "main.ino").read_bytes() == first_bytes
+        assert source.read_bytes() == second_bytes
         archives = list(root.rglob(f"checkpoint-{first['id']}.zip"))
         assert len(archives) == 1 and archives[0].resolve().is_relative_to(root)
         archive = archives[0]
@@ -516,7 +518,23 @@ def run_case(
             )
             assert not tamper_destination.exists()
         finally:
-            archive.write_bytes(original_archive)
+            with tempfile.NamedTemporaryFile(
+                dir=archive.parent, delete=False
+            ) as staged:
+                staged.write(original_archive)
+                staged.flush()
+                os.fsync(staged.fileno())
+                staged_path = Path(staged.name)
+            try:
+                os.replace(staged_path, archive)
+            finally:
+                staged_path.unlink(missing_ok=True)
+        assert hashlib.sha256(archive.read_bytes()).hexdigest() == digest
+        restored_preview = api(
+            f"{restore_path}/restore-preview", {"destination": str(tamper_destination)}
+        )
+        assert restored_preview["archive_file_sha256"] == digest
+        assert not tamper_destination.exists()
         result["checkpoint_verified_restore_and_tamper_guard_passed"] = True
 
         report_job = api(f"/projects/{pid}/report-jobs", {"format": "both"})
@@ -531,7 +549,9 @@ def run_case(
         report_ids = report_job["result"]["report_ids"]
         assert len(report_ids) == 2
 
-        def verify_reports() -> None:
+        report_baseline: dict[int, tuple[str, str]] = {}
+
+        def verify_reports(*, initial: bool = False) -> None:
             jobs = api(f"/projects/{pid}/jobs")
             saved_job = next(j for j in jobs if j["id"] == report_job_id)
             assert (
@@ -559,10 +579,25 @@ def run_case(
                 )
                 with urllib.request.urlopen(request, timeout=10) as response:
                     assert response.headers["x-lkg-sha256"] == checksum
-                    assert hashlib.sha256(response.read()).hexdigest() == checksum
+                    downloaded = response.read()
+                    assert (
+                        downloaded
+                        and hashlib.sha256(downloaded).hexdigest() == checksum
+                    )
+                    if report["format"] == "json":
+                        assert isinstance(json.loads(downloaded), dict)
+                    else:
+                        assert "## Restoration Instructions" in downloaded.decode(
+                            "utf-8"
+                        )
+                identity = (report["format"], checksum)
+                if initial:
+                    report_baseline[rid] = identity
+                else:
+                    assert report_baseline[rid] == identity
             assert formats == {"markdown", "json"}
 
-        verify_reports()
+        verify_reports(initial=True)
         result["report_scope_and_download_passed"] = True
         exported = api("/data-exports", {})
         export_path = root / "exports" / exported["filename"]
@@ -685,25 +720,40 @@ def run_case(
             assert result["sidecar_lock_released"]
         return result
     finally:
-        if process.poll() is None:
-            os.killpg(process.pid, signal.SIGTERM)
-            try:
-                process.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                os.killpg(process.pid, signal.SIGKILL)
-                process.wait(timeout=5)
-        if not lock_free(root / "settings/application.lock"):
-            try:
-                os.killpg(process.pid, signal.SIGTERM)
-            except ProcessLookupError:
-                pass
-        log.close()
-        result["real_data_unchanged"] = tree_fingerprint(default) == baseline
-        (root / "test-result.json").write_text(json.dumps(result, indent=2))
-        if not result["real_data_unchanged"]:
-            raise RuntimeError(
-                "Default data changed during the test; stop and investigate without automatic restoration."
+        try:
+            # Only signal the process group while the supervised leader is
+            # still alive. A reaped PID/PGID is not a safe identity.
+            if process.poll() is None:
+                try:
+                    os.killpg(process.pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+                try:
+                    process.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    os.killpg(process.pid, signal.SIGKILL)
+                    process.wait(timeout=5)
+            deadline = time.monotonic() + 15
+            while (
+                not lock_free(root / "settings/application.lock")
+                and time.monotonic() < deadline
+            ):
+                time.sleep(0.2)
+            result["sidecar_lock_released"] = lock_free(
+                root / "settings/application.lock"
             )
+            if not result["sidecar_lock_released"]:
+                raise RuntimeError(
+                    "Isolated sidecar lock remains held; inspect the supervised test before retrying."
+                )
+        finally:
+            log.close()
+            result["real_data_unchanged"] = tree_fingerprint(default) == baseline
+            (root / "test-result.json").write_text(json.dumps(result, indent=2))
+            if not result["real_data_unchanged"]:
+                raise RuntimeError(
+                    "Default data changed during the test; stop and investigate without automatic restoration."
+                )
 
 
 def main() -> int:
