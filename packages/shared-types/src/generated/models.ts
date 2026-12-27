@@ -20,6 +20,7 @@ export interface Body_upload_evidence_api_v1_projects__project_id__evidence_post
   type: string;
   title: string;
   background?: boolean;
+  include_in_ai_context?: boolean;
   file?: string | null;
 }
 
@@ -480,6 +481,7 @@ export interface HypothesisOut {
 }
 
 export interface JobOut {
+  evidence_id?: number | null;
   id: number;
   kind: string;
   project_id: number | null;

@@ -111,6 +111,7 @@ export function createClient(options: ClientOptions) {
     store_api_key_api_v1_settings_ai_key_put: (body: Models.ProviderKeyUpdate) => request<void>("PUT", `/api/v1/settings/ai/key`, body),
     remove_api_key_api_v1_settings_ai_key__provider__delete: (provider: "anthropic" | "openai" | "gemini") => request<void>("DELETE", `/api/v1/settings/ai/key/${encodeURIComponent(String(provider))}`),
     update_ai_mode_api_v1_settings_ai_mode_put: (body: Models.DiagnosisModeUpdate) => request<void>("PUT", `/api/v1/settings/ai/mode`, body),
+    evidence_limits_api_v1_settings_evidence_limits_get: () => request<Record<string, unknown>>("GET", `/api/v1/settings/evidence-limits`),
     runtime_identity_api_v1_settings_runtime_identity_get: () => request<Record<string, unknown>>("GET", `/api/v1/settings/runtime-identity`),
   };
 }

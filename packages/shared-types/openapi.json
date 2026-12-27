@@ -108,6 +108,11 @@
             ],
             "title": "File"
           },
+          "include_in_ai_context": {
+            "default": true,
+            "title": "Include In Ai Context",
+            "type": "boolean"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -2878,6 +2883,17 @@
               }
             ],
             "title": "Error Message"
+          },
+          "evidence_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Id"
           },
           "id": {
             "title": "Id",
@@ -8664,6 +8680,29 @@
         "summary": "Update Ai Mode",
         "tags": [
           "settings"
+        ]
+      }
+    },
+    "/api/v1/settings/evidence-limits": {
+      "get": {
+        "operationId": "evidence_limits_api_v1_settings_evidence_limits_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Evidence Limits Api V1 Settings Evidence Limits Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Evidence Limits",
+        "tags": [
+          "diagnosis"
         ]
       }
     },

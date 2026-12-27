@@ -80,6 +80,7 @@ function installBackend() {
       const json = (data: unknown) =>
         Promise.resolve(new Response(JSON.stringify(data), { status: 200, headers: { "Content-Type": "application/json" } }));
       if (path === "/projects") return json([project1, project2]);
+      if (path === "/settings/evidence-limits") return json({ max_bytes: 10485760, extensions: [".txt", ".png"] });
       if (path in states) return json(states[path]);
       if (path === "/devices/serial-ports") return json([]);
       if (path.endsWith("/serial/status")) return json(serialStatus);

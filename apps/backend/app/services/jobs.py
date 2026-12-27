@@ -32,8 +32,16 @@ class JobQueueError(RuntimeError):
         self.status_code = status_code
 
 
+def _evidence_target(job: Job) -> int | None:
+    if job.kind != "evidence_extraction":
+        return None
+    target = json.loads(job.payload_json).get("evidence_id")
+    return target if type(target) is int and target > 0 else None
+
+
 def serialize_job(job: Job) -> JobOut:
     return JobOut(
+        evidence_id=_evidence_target(job),
         id=job.id,
         kind=job.kind,
         project_id=job.project_id,
@@ -101,6 +109,9 @@ class JobManager:
                         "This operation was interrupted. Review its artifacts before retrying; automatic duplicate writes were prevented."
                     )
                     job.completed_at = datetime.now(UTC)
+                    target = db.get(Evidence, _evidence_target(job)) if _evidence_target(job) is not None else None
+                    if target is not None and target.project_id == job.project_id and target.deleted_at is None:
+                        target.extraction_status = "failed"
             db.commit()
             queued = db.query(Job.id).filter(Job.status == "queued").order_by(Job.id).limit(self.settings.job_queue_capacity).all()
         for (job_id,) in queued:
@@ -184,6 +195,10 @@ class JobManager:
             job.status = "cancelled"
             job.progress = 0
             job.completed_at = datetime.now(UTC)
+            target_id = _evidence_target(job)
+            target = db.get(Evidence, target_id) if target_id is not None else None
+            if target is not None and target.project_id == job.project_id and target.deleted_at is None:
+                target.extraction_status = "cancelled"
         db.commit()
         db.refresh(job)
         return job
@@ -216,6 +231,14 @@ class JobManager:
         )
         if duplicate or db.query(Job).filter(Job.status.in_(["queued", "running"])).count() >= self.settings.job_queue_capacity:
             raise JobQueueError("Another matching job is active or the local queue is full. Wait and retry.")
+        if job.kind == "evidence_extraction":
+            target_id = _evidence_target(job)
+            target = db.get(Evidence, target_id) if target_id is not None else None
+            if target is None or target.project_id != job.project_id or target.deleted_at is not None or not target.file_path:
+                raise JobQueueError("The evidence file is removed or no longer available.")
+            target.extraction_status = "pending"
+        else:
+            target = None
         job.status = "queued"
         job.progress = 0
         job.cancel_requested = False
@@ -229,6 +252,8 @@ class JobManager:
             job.status = "failed"
             job.error_code = "queue_full"
             job.error_message = "The local job queue is full."
+            if target is not None:
+                target.extraction_status = "failed"
             db.commit()
             raise JobQueueError(job.error_message, status_code=429) from error
         db.refresh(job)
@@ -321,7 +346,7 @@ class JobManager:
                     if job.kind == "evidence_extraction":
                         evidence_id = json.loads(job.payload_json).get("evidence_id")
                         evidence = db.get(Evidence, evidence_id) if isinstance(evidence_id, int) else None
-                        if evidence is not None:
+                        if evidence is not None and evidence.project_id == job.project_id and evidence.deleted_at is None:
                             evidence.extraction_status = "failed"
                     db.commit()
             return {}
@@ -354,16 +379,19 @@ class JobManager:
             verify_database_integrity(database_path(self.settings))
             return {"integrity": "ok"}
         if kind == "evidence_extraction":
-            from app.services.evidence_extraction import extract_evidence, validate_evidence_extension
+            from app.services.evidence_extraction import EvidenceExtractionError, extract_evidence, validate_evidence_extension
 
             evidence_id = int(payload["evidence_id"])
             with self.factory() as db:
                 evidence = db.get(Evidence, evidence_id)
-                if evidence is None or not evidence.file_path:
+                if evidence is None or evidence.project_id != project_id or evidence.deleted_at is not None or not evidence.file_path:
                     raise ApplicationError(status_code=404, detail="Evidence file not found.")
                 path = Path(evidence.file_path)
-                detected, text, status, metadata = extract_evidence(path, path.name, evidence.mime_type, self.settings)
-                validate_evidence_extension(path.name, detected)
+                try:
+                    detected, text, status, metadata = extract_evidence(path, path.name, evidence.mime_type, self.settings)
+                    validate_evidence_extension(path.name, detected)
+                except EvidenceExtractionError as error:
+                    raise ApplicationError(status_code=error.status_code, detail=str(error)) from error
                 prior = evidence.extraction_metadata
                 metadata.update(
                     {

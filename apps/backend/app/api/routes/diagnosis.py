@@ -37,7 +37,7 @@ from app.schemas.contracts import (
 from app.services import projects as project_service
 from app.services.diagnosis.service import preview_diagnosis, run_diagnosis, serialize_diagnosis
 from app.services.downloads import prepare_download
-from app.services.evidence_extraction import EvidenceExtractionError, store_and_extract_upload
+from app.services.evidence_extraction import ALLOWED_EXTENSIONS, EvidenceExtractionError, store_and_extract_upload
 from app.services.jobs import JobQueueError, get_job_manager, serialize_job
 from app.services.timeline import record_event
 
@@ -95,6 +95,15 @@ _ALLOWED_EVIDENCE_TYPES = {
 }
 
 
+@diagnosis_router.get("/settings/evidence-limits")
+def evidence_limits() -> dict[str, object]:
+    settings = get_settings()
+    return {
+        "max_bytes": settings.max_evidence_bytes,
+        "extensions": sorted({extension for extensions in ALLOWED_EXTENSIONS.values() for extension in extensions}),
+    }
+
+
 @diagnosis_router.get("/projects/{project_id}/evidence", response_model=list[EvidenceOut])
 def list_evidence(project_id: int, db: Session = Depends(get_db, scope="function")) -> list[Evidence]:
     project_service.get_project_or_404(db, project_id)
@@ -113,6 +122,7 @@ async def upload_evidence(
     type: str = Form(...),
     title: str = Form(...),
     background: bool = Form(default=False),
+    include_in_ai_context: bool = Form(default=True),
     file: UploadFile | None = File(default=None),
     db: Session = Depends(get_db, scope="function"),
 ) -> Evidence:
@@ -155,6 +165,7 @@ async def upload_evidence(
         mime_type=mime,
         checksum=checksum,
         source="user",
+        include_in_ai_context=include_in_ai_context,
         extracted_text=extracted_text,
         extraction_status=extraction_status,
         extraction_metadata_json=extraction_metadata_json,
@@ -224,11 +235,27 @@ def delete_evidence(evidence_id: int, db: Session = Depends(get_db, scope="funct
         raise HTTPException(status_code=404, detail="Evidence not found.")
     if evidence.deleted_at is not None:
         raise HTTPException(status_code=410, detail="This evidence was removed; its historical provenance remains available.")
+    active_extractions = (
+        db.query(Job)
+        .filter(Job.project_id == evidence.project_id, Job.kind == "evidence_extraction", Job.status.in_(["queued", "running"]))
+        .all()
+    )
+    if any(json.loads(job.payload_json).get("evidence_id") == evidence.id for job in active_extractions):
+        raise HTTPException(
+            status_code=409, detail="Evidence processing is active. Wait or cancel the queued job before removing the file."
+        )
     if evidence.file_path and Path(evidence.file_path).exists():
         base = project_dir(evidence.project_id, "evidence")
         if is_within_directory(str(base), evidence.file_path):
             delete_after_commit(db, Path(evidence.file_path))
-    record_event(db, evidence.project_id, "evidence_removed", f"Evidence removed: {evidence.title}")
+    record_event(
+        db,
+        evidence.project_id,
+        "evidence_removed",
+        f"Evidence removed: {evidence.title}",
+        related_entity_type="evidence",
+        related_entity_id=evidence.id,
+    )
     project_service.revise_project(db, project_service.get_project_or_404(db, evidence.project_id), "Evidence removed")
     from app.db.models.entities import CaptureItem
 

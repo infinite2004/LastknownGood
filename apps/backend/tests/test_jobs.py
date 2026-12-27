@@ -279,3 +279,43 @@ def test_graceful_diagnosis_shutdown_never_requeues(client: Any, project: Any, m
     with factory() as db:
         job = db.get(Job, jid)
         assert job and job.status == "failed" and job.error_code == "fresh_diagnosis_required" and job.attempts == 1
+
+
+def test_evidence_job_target_cancel_retry_and_removed_guard(client: Any, project: Any) -> None:
+    from app.db.models.entities import Evidence
+    from app.services.jobs import serialize_job
+
+    project_id = project["id"]
+    upload = client.post(
+        f"/api/v1/projects/{project_id}/evidence",
+        data={"type": "notes", "title": "Synthetic local evidence"},
+        files={"file": ("test.txt", b"fixture only", "text/plain")},
+    )
+    assert upload.status_code == 201
+    evidence_id = upload.json()["id"]
+    factory = get_session_factory()
+    manager = JobManager(factory, get_settings())
+    with factory() as db:
+        evidence = db.get(Evidence, evidence_id)
+        assert evidence is not None
+        evidence.extraction_status = "pending"
+        job = Job(kind="evidence_extraction", project_id=project_id, status="queued", payload_json=json.dumps({"evidence_id": evidence_id}))
+        db.add(job)
+        db.commit()
+        job_id = job.id
+        assert serialize_job(job).evidence_id == evidence_id
+    assert client.delete(f"/api/v1/evidence/{evidence_id}").status_code == 409
+    with factory() as db:
+        job = db.get(Job, job_id)
+        assert job is not None
+        manager.cancel(db, job)
+        assert db.get(Evidence, evidence_id).extraction_status == "cancelled"
+        manager.retry(db, job)
+        assert db.get(Evidence, evidence_id).extraction_status == "pending"
+        manager.cancel(db, job)
+    assert client.delete(f"/api/v1/evidence/{evidence_id}").status_code == 204
+    with factory() as db:
+        job = db.get(Job, job_id)
+        assert job is not None
+        with pytest.raises(JobQueueError, match="removed"):
+            manager.retry(db, job)

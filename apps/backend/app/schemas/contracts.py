@@ -791,6 +791,7 @@ class DiagnosisModeUpdate(BaseModel):
 
 
 class JobOut(ORMModel):
+    evidence_id: int | None = None
     id: int
     kind: str
     project_id: int | None

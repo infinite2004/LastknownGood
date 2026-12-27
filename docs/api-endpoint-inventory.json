@@ -1493,17 +1493,21 @@
         "apps/backend/tests/test_assistant_diagnosis_review.py",
         "apps/backend/tests/test_assistant_frozen_submission.py",
         "apps/backend/tests/test_assistant_outbound_candidate.py",
-        "apps/backend/tests/test_downloads_and_provenance.py"
+        "apps/backend/tests/test_downloads_and_provenance.py",
+        "apps/backend/tests/test_evidence_extraction_and_preview.py",
+        "apps/backend/tests/test_jobs.py"
       ],
       "errors": [
         "204",
         "404",
+        "409",
         "410",
         "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
       ],
       "filesystem_network": "Bounded evidence files/context; approved cloud generation or explicit health only; jobs use independent sessions.",
       "frontend_callers": [
-        "apps/desktop/src/api/hooks.ts"
+        "apps/desktop/src/api/hooks.ts",
+        "apps/desktop/src/components/workspace/EvidenceTab.tsx"
       ],
       "handler": "app.api.routes.diagnosis.delete_evidence",
       "method": "DELETE",
@@ -1551,7 +1555,8 @@
       "coverage_limit": "Static literal route references only; not measured branch coverage or a claim every behavior is tested.",
       "deprecated": false,
       "direct_test_call_sites": [
-        "apps/backend/tests/test_downloads_and_provenance.py"
+        "apps/backend/tests/test_downloads_and_provenance.py",
+        "apps/backend/tests/test_evidence_extraction_and_preview.py"
       ],
       "errors": [
         "404",
@@ -1559,7 +1564,8 @@
       ],
       "filesystem_network": "Bounded evidence files/context; approved cloud generation or explicit health only; jobs use independent sessions.",
       "frontend_callers": [
-        "apps/desktop/src/api/hooks.ts"
+        "apps/desktop/src/api/hooks.ts",
+        "apps/desktop/src/components/workspace/EvidenceTab.tsx"
       ],
       "handler": "app.api.routes.diagnosis.evidence_metadata",
       "method": "GET",
@@ -1627,7 +1633,8 @@
       ],
       "filesystem_network": "Bounded evidence files/context; approved cloud generation or explicit health only; jobs use independent sessions.",
       "frontend_callers": [
-        "apps/desktop/src/api/hooks.ts"
+        "apps/desktop/src/api/hooks.ts",
+        "apps/desktop/src/components/workspace/EvidenceTab.tsx"
       ],
       "handler": "app.api.routes.diagnosis.update_evidence",
       "method": "PATCH",
@@ -4596,6 +4603,7 @@
         "apps/desktop/src/api/hooks.ts",
         "apps/desktop/src/components/TopNav.tsx",
         "apps/desktop/src/components/workspace/DiagnosisPanel.tsx",
+        "apps/desktop/src/components/workspace/EvidenceTab.tsx",
         "apps/desktop/src/components/workspace/FrozenDiagnosisApproval.tsx",
         "apps/desktop/src/screens/FrozenSnapshot.tsx"
       ],
@@ -5481,6 +5489,7 @@
         "apps/backend/tests/test_assistant_outbound_candidate.py",
         "apps/backend/tests/test_capture_inbox.py",
         "apps/backend/tests/test_e2e_happy_path.py",
+        "apps/backend/tests/test_evidence_extraction_and_preview.py",
         "apps/backend/tests/test_firmware_watcher_lifecycle.py",
         "apps/backend/tests/test_project_revision_integrity.py"
       ],
@@ -6101,6 +6110,48 @@
       },
       "side_effects": "Preferences/keychain operations; no project DB transaction.",
       "source": "apps/backend/app/api/routes/settings.py",
+      "transaction": "No injected ORM transaction; service-managed boundaries as noted."
+    },
+    {
+      "authentication": "LaunchAuthMiddleware: per-launch Bearer + allowed Origin",
+      "coverage_limit": "Static literal route references only; not measured branch coverage or a claim every behavior is tested.",
+      "deprecated": false,
+      "direct_test_call_sites": [
+        "apps/backend/tests/test_evidence_extraction_and_preview.py"
+      ],
+      "errors": [
+        "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
+      ],
+      "filesystem_network": "Bounded evidence files/context; approved cloud generation or explicit health only; jobs use independent sessions.",
+      "frontend_callers": [
+        "apps/desktop/src/components/workspace/EvidenceTab.tsx"
+      ],
+      "handler": "app.api.routes.diagnosis.evidence_limits",
+      "method": "GET",
+      "missing_tests": "Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.",
+      "observed_handler_checks": [],
+      "openapi_included": true,
+      "ownership": "Project/evidence/diagnosis/job lookups; context and result association checks enforce project ownership.",
+      "parameters": [],
+      "path": "/api/v1/settings/evidence-limits",
+      "recommended_action": "Desktop uses diagnosis-jobs; keep synchronous/regenerate compatibility. Cloud retry requires new review; offline fallback is explicit.",
+      "request_schema": {},
+      "response_schema": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Response Evidence Limits Api V1 Settings Evidence Limits Get",
+                "type": "object"
+              }
+            }
+          },
+          "description": "Successful Response"
+        }
+      },
+      "side_effects": "Read/prepare response; see handler/service effects below.",
+      "source": "apps/backend/app/api/routes/diagnosis.py",
       "transaction": "No injected ORM transaction; service-managed boundaries as noted."
     },
     {

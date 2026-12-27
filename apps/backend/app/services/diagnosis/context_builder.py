@@ -93,6 +93,7 @@ def build_context(
         db.query(Evidence)
         .filter(Evidence.deleted_at.is_(None))
         .filter(Evidence.project_id == project.id, Evidence.include_in_ai_context.is_(True))
+        .filter((Evidence.file_path.is_(None)) | (Evidence.extraction_status.in_(["complete", "truncated", "metadata_only"])))
     )
     if included_evidence_ids is not None:
         eligible = {
@@ -279,6 +280,8 @@ def build_context_preview(
         reason: str | None
         if not row.include_in_ai_context:
             reason = "Excluded in the evidence settings."
+        elif row.file_path and row.extraction_status not in {"complete", "truncated", "metadata_only"}:
+            reason = "Evidence processing has not completed successfully."
         elif selected is not None and row.id not in selected:
             reason = "Removed from this diagnosis request."
         elif row.id not in context_ids:

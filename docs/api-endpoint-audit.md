@@ -12,7 +12,7 @@ Deprecated restore-dry-run retains legacy extraction behavior; only generated-cl
 
 Diagnosis sync/regenerate/jobs share orchestration. The UI prefers jobs. Cloud request receipts consume request IDs before I/O; interrupted cloud work cannot auto-retry. Explicit evidence deletion retains tombstones/IDs/checksums; content is gone (410) and current context excludes it. Import source labels remain unverified claims.
 
-Inventory: **100 HTTP-method/WebSocket operations**, **7 native commands**. No duplicate mounted method/path pairs found.
+Inventory: **101 HTTP-method/WebSocket operations**, **7 native commands**. No duplicate mounted method/path pairs found.
 
 ## GET `/api/v1/boards`
 
@@ -408,9 +408,9 @@ Inventory: **100 HTTP-method/WebSocket operations**, **7 native commands**. No d
 - Transaction: Commit/rollback + artifact callbacks before response (function-scoped get_db).
 - Side effects: Shared diagnosis orchestration; exact cloud consent, revision/image/fingerprint checks, single-flight and durable request receipts; tombstones retain historical IDs.
 - Filesystem/network: Bounded evidence files/context; approved cloud generation or explicit health only; jobs use independent sessions.
-- Expected errors: 204, 404, 410, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
-- Frontend callers: `apps/desktop/src/api/hooks.ts`.
-- Existing direct test call sites: `apps/backend/tests/test_assistant_conversations.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_frozen_submission.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`, `apps/backend/tests/test_downloads_and_provenance.py`.
+- Expected errors: 204, 404, 409, 410, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
+- Frontend callers: `apps/desktop/src/api/hooks.ts`, `apps/desktop/src/components/workspace/EvidenceTab.tsx`.
+- Existing direct test call sites: `apps/backend/tests/test_assistant_conversations.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_frozen_submission.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`, `apps/backend/tests/test_downloads_and_provenance.py`, `apps/backend/tests/test_evidence_extraction_and_preview.py`, `apps/backend/tests/test_jobs.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Desktop uses diagnosis-jobs; keep synchronous/regenerate compatibility. Cloud retry requires new review; offline fallback is explicit.
 
@@ -425,8 +425,8 @@ Inventory: **100 HTTP-method/WebSocket operations**, **7 native commands**. No d
 - Side effects: Read/prepare response; see handler/service effects below.
 - Filesystem/network: Bounded evidence files/context; approved cloud generation or explicit health only; jobs use independent sessions.
 - Expected errors: 404, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
-- Frontend callers: `apps/desktop/src/api/hooks.ts`.
-- Existing direct test call sites: `apps/backend/tests/test_downloads_and_provenance.py`.
+- Frontend callers: `apps/desktop/src/api/hooks.ts`, `apps/desktop/src/components/workspace/EvidenceTab.tsx`.
+- Existing direct test call sites: `apps/backend/tests/test_downloads_and_provenance.py`, `apps/backend/tests/test_evidence_extraction_and_preview.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Desktop uses diagnosis-jobs; keep synchronous/regenerate compatibility. Cloud retry requires new review; offline fallback is explicit.
 
@@ -441,7 +441,7 @@ Inventory: **100 HTTP-method/WebSocket operations**, **7 native commands**. No d
 - Side effects: Shared diagnosis orchestration; exact cloud consent, revision/image/fingerprint checks, single-flight and durable request receipts; tombstones retain historical IDs.
 - Filesystem/network: Bounded evidence files/context; approved cloud generation or explicit health only; jobs use independent sessions.
 - Expected errors: 404, 410, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
-- Frontend callers: `apps/desktop/src/api/hooks.ts`.
+- Frontend callers: `apps/desktop/src/api/hooks.ts`, `apps/desktop/src/components/workspace/EvidenceTab.tsx`.
 - Existing direct test call sites: `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_frozen_submission.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`, `apps/backend/tests/test_evidence_extraction_and_preview.py`, `apps/backend/tests/test_hypothesis_grounding.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Desktop uses diagnosis-jobs; keep synchronous/regenerate compatibility. Cloud retry requires new review; offline fallback is explicit.
@@ -1097,7 +1097,7 @@ Inventory: **100 HTTP-method/WebSocket operations**, **7 native commands**. No d
 - Side effects: Read/prepare response; see handler/service effects below.
 - Filesystem/network: Bounded evidence files/context; approved cloud generation or explicit health only; jobs use independent sessions.
 - Expected errors: 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
-- Frontend callers: `apps/desktop/src/api/hooks.ts`, `apps/desktop/src/components/TopNav.tsx`, `apps/desktop/src/components/workspace/DiagnosisPanel.tsx`, `apps/desktop/src/components/workspace/FrozenDiagnosisApproval.tsx`, `apps/desktop/src/screens/FrozenSnapshot.tsx`.
+- Frontend callers: `apps/desktop/src/api/hooks.ts`, `apps/desktop/src/components/TopNav.tsx`, `apps/desktop/src/components/workspace/DiagnosisPanel.tsx`, `apps/desktop/src/components/workspace/EvidenceTab.tsx`, `apps/desktop/src/components/workspace/FrozenDiagnosisApproval.tsx`, `apps/desktop/src/screens/FrozenSnapshot.tsx`.
 - Existing direct test call sites: `apps/backend/tests/test_assistant_conversations.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`, `apps/backend/tests/test_diagnosis_request_receipts.py`, `apps/backend/tests/test_jobs.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Desktop uses diagnosis-jobs; keep synchronous/regenerate compatibility. Cloud retry requires new review; offline fallback is explicit.
@@ -1306,7 +1306,7 @@ Inventory: **100 HTTP-method/WebSocket operations**, **7 native commands**. No d
 - Filesystem/network: Owned project directories/watchers/checkpoints; local Git status/diff only, no remote push.
 - Expected errors: 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/api/hooks.ts`.
-- Existing direct test call sites: `apps/backend/tests/test_api_projects.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`, `apps/backend/tests/test_capture_inbox.py`, `apps/backend/tests/test_e2e_happy_path.py`, `apps/backend/tests/test_firmware_watcher_lifecycle.py`, `apps/backend/tests/test_project_revision_integrity.py`.
+- Existing direct test call sites: `apps/backend/tests/test_api_projects.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`, `apps/backend/tests/test_capture_inbox.py`, `apps/backend/tests/test_e2e_happy_path.py`, `apps/backend/tests/test_evidence_extraction_and_preview.py`, `apps/backend/tests/test_firmware_watcher_lifecycle.py`, `apps/backend/tests/test_project_revision_integrity.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Preserve archival/revision boundaries; real firmware/device validation pending.
 
@@ -1453,6 +1453,22 @@ Inventory: **100 HTTP-method/WebSocket operations**, **7 native commands**. No d
 - Existing direct test call sites: `apps/backend/tests/test_capture_inbox.py`, `apps/backend/tests/test_diagnosis_request_receipts.py`, `apps/backend/tests/test_settings_modes.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Do not expose this interface to phones/LAN or reuse unrestricted launch token.
+
+## GET `/api/v1/settings/evidence-limits`
+
+- Handler: `app.api.routes.diagnosis.evidence_limits` (`apps/backend/app/api/routes/diagnosis.py`).
+- Request schema / limits: `{"body":{},"parameters":[]}`.
+- Response schema: `{"200":{"content":{"application/json":{"schema":{"additionalProperties":true,"title":"Response Evidence Limits Api V1 Settings Evidence Limits Get","type":"object"}}},"description":"Successful Response"}}`.
+- Authentication: LaunchAuthMiddleware: per-launch Bearer + allowed Origin.
+- Ownership: Project/evidence/diagnosis/job lookups; context and result association checks enforce project ownership. Observed handler checks: `delegated/global`.
+- Transaction: No injected ORM transaction; service-managed boundaries as noted.
+- Side effects: Read/prepare response; see handler/service effects below.
+- Filesystem/network: Bounded evidence files/context; approved cloud generation or explicit health only; jobs use independent sessions.
+- Expected errors: 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
+- Frontend callers: `apps/desktop/src/components/workspace/EvidenceTab.tsx`.
+- Existing direct test call sites: `apps/backend/tests/test_evidence_extraction_and_preview.py`.
+- Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
+- Action: Desktop uses diagnosis-jobs; keep synchronous/regenerate compatibility. Cloud retry requires new review; offline fallback is explicit.
 
 ## GET `/api/v1/settings/runtime-identity`
 

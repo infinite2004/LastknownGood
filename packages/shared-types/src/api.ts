@@ -223,6 +223,7 @@ export interface Diagnosis {
 }
 
 export interface Job {
+  evidence_id?: number | null;
   id: number; kind: string; project_id: number | null;
   status: "queued" | "running" | "completed" | "failed" | "cancelled";
   progress: number; result: Record<string, unknown> | null;

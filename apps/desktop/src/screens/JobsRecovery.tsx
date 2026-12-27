@@ -111,6 +111,7 @@ function JobCard({
   const title = kindLabel(job.kind);
   const progress = Math.max(0, Math.min(100, Math.round(job.progress)));
   const references = publicReferenceLabels(job.result);
+  if (job.kind === "evidence_extraction" && isPublicId(job.evidence_id) && !references.includes(`Evidence #${job.evidence_id}`)) references.push(`Evidence #${job.evidence_id}`);
   const isTerminal = job.status === "failed" || job.status === "cancelled";
   const isRunningLocal = job.status === "running" && job.kind !== "diagnosis";
   const canCancel =

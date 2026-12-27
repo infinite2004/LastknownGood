@@ -79,7 +79,7 @@ export function useEvidence(projectId: number) {
   return useQuery({
     queryKey: keys.evidence(projectId),
     queryFn: () => get<Evidence[]>(`/projects/${projectId}/evidence`),
-    refetchInterval: (query) => query.state.data?.some((item) => item.extraction_status === "pending") ? 500 : false,
+    refetchInterval: (query) => query.state.data?.some((item) => item.file_path && item.extraction_status === "pending") ? 500 : false,
   });
 }
 export function useProjectJobs(projectId: number) {
@@ -182,16 +182,18 @@ export function useAddObservation(projectId: number) {
 export function useUploadEvidence(projectId: number) {
   const invalidate = useInvalidator(projectId);
   return useMutation({
+    retry: false,
     mutationFn: (form: FormData) => postForm<Evidence>(`/projects/${projectId}/evidence`, form),
-    onSuccess: invalidate,
+    onSettled: invalidate,
   });
 }
 export function useToggleEvidenceAi(projectId: number) {
   const invalidate = useInvalidator(projectId);
   return useMutation({
+    retry: false,
     mutationFn: ({ id, include }: { id: number; include: boolean }) =>
       patch<Evidence>(`/evidence/${id}`, { include_in_ai_context: include }),
-    onSuccess: invalidate,
+    onSettled: invalidate,
   });
 }
 export function useRequestDiagnosis(projectId: number) {
