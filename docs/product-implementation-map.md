@@ -97,3 +97,38 @@ Regression evidence: 398 backend / 107 frontend / 49 domain tests, lint/type/bui
 GitHub's successful arm64 Package smoke run [52165487057](https://github.com/infinite2004/LastknownGood/actions/runs/52165487057) produced the exact clean source commit `a51a5ca379116a5e5170c2e0bf878230874add3f`. The downloaded artifact matched GitHub's SHA-256 metadata, both executables were arm64, and deep strict code-signature verification passed. This is the unsigned smoke distribution (not Developer ID/notarized). The expanded native harness ran the packaged app in isolated mock-only disposable roots, verified frozen backend source digest and effective data directory, and exercised two distinct synthetic firmware checkpoints, scoped comparison, read-only preview, exact approval, no overwrite, tampered ZIP rejection, persisted report job and project/checksum-bound downloads (both JSON and Markdown). Both normal and forced termination modes passed; the normal mode additionally exported/imported the data and verified report/history persistence after restart. Prior capture, frozen diagnosis and citation tests also passed. Default application data fingerprints were unchanged and sidecar locks released. Xcode 27.3 (27C47) available. Hosted Quality, Package, JS/Rust security and dependency review passed; [Security run 52165487097](https://github.com/infinite2004/LastknownGood/actions/runs/52165487097) still has the sole Pillow 13.0.0 advisory CVE-2026-137940. Real device/provider, human native UI/clean-machine, signed distribution and user acceptance are not proven by this test.
 
 Independent OpenCode review tightened the test itself: pre-export report IDs/formats/checksums bind the restart check, JSON/Markdown content is inspected, the rejected second extraction must leave both firmware copies unchanged, a private atomic archive repair must restore the exact digest and positive preview, and cleanup must record default-data integrity even on failure without targeting a reaped process group. Both full native modes were repeated successfully after these changes.
+
+### Interrupted startup recovery and serial history (2026-12-27)
+
+A damaged SQLite database previously prevented Restore Latest from even preparing
+a safety backup: revision lookup and SQLite's logical backup both need readable
+pages. The restore now validates the frozen replacement and its revision first,
+captures the exact existing main/WAL/SHM/journal component set before opening it
+with SQLite, verifies all component hashes as a set, and retains private raw
+evidence separately from selectable logical backups. A working copy is used to
+inspect the previous database; healthy data also gets a verified logical
+pre-restore backup, unreadable data is retained under damaged-pre-restore.
+Raw preservation is conservative and not automatically pruned; disk space must
+be available before activation. The approved replacement and raw snapshot
+manifest are bound to an isolated durable pending intent. Old sidecars are
+removed only after preservation and intent publication; startup completes
+the existing approved intent before opening the database, and a corrupt or
+tampered intent fails closed. Export/import refuse while pending rather than
+starting a conflicting recovery. Backup publication validates integrity and
+checksums before pruning older copies.
+
+Startup now marks open serial-session records from a previous process as
+interrupted/error with a recorded recovery timestamp and one timeline event;
+retained lines remain accessible, actual disconnect time and any unrecorded
+data remain unknown, and no physical port is automatically opened or retried.
+Synthetic tests cover raw sidecars, failed preservation, damaged replacement,
+manifest identity, interrupted activation and altered recovery evidence, as
+well as repeat startup without duplicate serial events. The actual source
+backend ran in a private mock-only root: FAKE-ESP32 boot lines persisted after
+SIGKILL/restart with disconnected status, corrupt header failed startup, actual
+offline recovery CLI preserved the damaged bytes, restored a verified backup,
+and a fresh backend restart retained the project and prior serial lines. No
+hardware, provider, user data or existing preview was touched. The native
+harness now includes these paths; exact new CI package execution is a separate
+gate. OpenCode independently identified the possible SQLite mutation before
+preservation and the replace/sidecar crash window; both were addressed.

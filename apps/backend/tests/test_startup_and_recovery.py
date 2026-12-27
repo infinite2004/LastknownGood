@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import sqlite3
 import stat
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
@@ -35,7 +37,7 @@ def _settings(root: Path) -> Settings:
 
 
 def _query(path: Path, sql: str) -> Any:
-    with sqlite3.connect(path) as connection:
+    with closing(sqlite3.connect(path)) as connection:
         row = connection.execute(sql).fetchone()
     return row[0] if row is not None else None
 
@@ -253,3 +255,207 @@ def test_bootstrap_restores_persisted_watcher_and_shutdown_is_repeatable(tmp_pat
         asyncio.run(shutdown_application(second))
     assert second.watch_manager.live_thread_count() == 0
     assert second.instance_lock.acquired is False
+
+
+def test_restore_corrupt_database_preserves_raw_bytes_and_excludes_quarantine(tmp_path: Path) -> None:
+    from app.recovery_cli import restore_latest
+
+    settings = _settings(tmp_path)
+    ensure_data_dirs(settings)
+    prepare_database(settings)
+    path = database_path(settings)
+    with closing(sqlite3.connect(path)) as sql, sql:
+        sql.execute("INSERT INTO board_profiles (key,name,default_baud_rate,supported) VALUES ('recoverable','Synthetic',115200,1)")
+    backup = create_database_backup(settings, "app-start", source_revision="0010", target_revision="0010")
+    assert backup is not None
+    damaged = b"not a database -- synthetic damage"
+    path.write_bytes(damaged)
+    result = restore_latest(settings)
+    preserved = Path(result["safety_backup"])
+    assert preserved.parent.name == "damaged-pre-restore"
+    assert (preserved / "source.sqlite3").read_bytes() == damaged
+    manifest = json.loads((preserved / "manifest.json").read_text())
+    assert manifest["recoverable"] is False
+    assert manifest["files"]["source.sqlite3"] == hashlib.sha256(damaged).hexdigest()
+    assert stat.S_IMODE(preserved.stat().st_mode) == 0o700
+    assert stat.S_IMODE((preserved / "source.sqlite3").stat().st_mode) == 0o600
+    assert _query(path, "SELECT COUNT(*) FROM board_profiles WHERE key='recoverable'") == 1
+    # Quarantine must never become the next restore candidate.
+    assert Path(restore_latest(settings)["restored_from"]) == backup
+
+
+def test_corrupt_backup_refuses_before_touching_damaged_database(tmp_path: Path) -> None:
+    settings = _settings(tmp_path)
+    ensure_data_dirs(settings)
+    ready = prepare_database(settings)
+    backup = create_database_backup(settings, "app-start", source_revision=ready.current_revision, target_revision=ready.target_revision)
+    assert backup is not None
+    path = database_path(settings)
+    damaged = b"synthetic database damage"
+    path.write_bytes(damaged)
+    source = backup / "database.sqlite3"
+    source.write_bytes(b"not SQLite")
+    manifest_path = backup / "manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    manifest["files"]["database.sqlite3"] = hashlib.sha256(source.read_bytes()).hexdigest()
+    manifest_path.write_text(json.dumps(manifest))
+    with pytest.raises(DatabaseStartupError):
+        restore_database_backup(settings, backup)
+    assert path.read_bytes() == damaged
+    assert not (tmp_path / "backups" / "damaged-pre-restore").exists()
+
+
+def test_damaged_database_preservation_failure_never_overwrites_source(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    settings = _settings(tmp_path)
+    ensure_data_dirs(settings)
+    ready = prepare_database(settings)
+    backup = create_database_backup(settings, "app-start", source_revision=ready.current_revision, target_revision=ready.target_revision)
+    assert backup is not None
+    path = database_path(settings)
+    original = b"damage to preserve"
+    path.write_bytes(original)
+
+    def fail_copy(*args: Any, **kwargs: Any) -> None:
+        raise OSError("synthetic disk failure")
+
+    monkeypatch.setattr("app.db.migrations.shutil.copyfileobj", fail_copy)
+    with pytest.raises(OSError):
+        restore_database_backup(settings, backup)
+    assert path.read_bytes() == original
+
+
+def test_manifest_rejects_unbound_recovery_file_and_symlink(tmp_path: Path) -> None:
+    settings = _settings(tmp_path)
+    ensure_data_dirs(settings)
+    ready = prepare_database(settings)
+    backup = create_database_backup(settings, "app-start", source_revision=ready.current_revision, target_revision=ready.target_revision)
+    assert backup is not None
+    manifest_path = backup / "manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    manifest["recovery_file"] = "unbound.sqlite3"
+    manifest_path.write_text(json.dumps(manifest))
+    with pytest.raises(DatabaseStartupError, match="unsupported recovery"):
+        restore_database_backup(settings, backup)
+    manifest["recovery_file"] = "database.sqlite3"
+    manifest_path.write_text(json.dumps(manifest))
+    source = backup / "database.sqlite3"
+    alias = tmp_path / "synthetic-copy.sqlite3"
+    source.rename(alias)
+    source.symlink_to(alias)
+    with pytest.raises(DatabaseStartupError, match="checksum"):
+        restore_database_backup(settings, backup)
+
+
+def test_interrupted_serial_closes_once_at_startup_without_reconnect(tmp_path: Path) -> None:
+    from app.db.models.entities import Project, SerialEntry, SerialSession, TimelineEvent
+
+    settings = _settings(tmp_path)
+    first = bootstrap_application(settings)
+    try:
+        with first.session_factory() as db:
+            project = Project(name="Interrupted synthetic session")
+            db.add(project)
+            db.flush()
+            session = SerialSession(project_id=project.id, port="FAKE-ESP32", baud_rate=115200, status="active")
+            db.add(session)
+            db.flush()
+            db.add(SerialEntry(session_id=session.id, direction="rx", content="Retained synthetic line"))
+            pid, sid = project.id, session.id
+            db.commit()
+    finally:
+        asyncio.run(shutdown_application(first))
+    for _ in range(2):
+        reopened = bootstrap_application(settings)
+        try:
+            assert reopened.serial_manager.status(pid).state == "disconnected"
+            with reopened.session_factory() as db:
+                record = db.get(SerialSession, sid)
+                assert record is not None and record.status == "error" and record.ended_at is not None
+                assert db.query(SerialEntry).filter_by(session_id=sid).one().content == "Retained synthetic line"
+                events = (
+                    db.query(TimelineEvent).filter_by(project_id=pid, related_entity_type="serial_session", related_entity_id=sid).all()
+                )
+                assert len(events) == 1 and "interrupted" in events[0].title
+        finally:
+            asyncio.run(shutdown_application(reopened))
+
+
+def test_interrupted_restore_finishes_before_sqlite_open_and_preserves_sidecars(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.db.migrations import database_restore_pending
+
+    settings = _settings(tmp_path)
+    ensure_data_dirs(settings)
+    prepare_database(settings)
+    destination = database_path(settings)
+    with closing(sqlite3.connect(destination)) as sql, sql:
+        sql.execute("INSERT INTO board_profiles(key,name,default_baud_rate,supported) VALUES ('recoverable','Synthetic',115200,1)")
+    backup = create_database_backup(settings, "app-start", source_revision="0010", target_revision="0010")
+    assert backup is not None
+    original = {"source.sqlite3": b"damaged db", "source-wal": b"old WAL pages", "source-shm": b"old SHM", "source-journal": b"old journal"}
+    for suffix in ("", "-wal", "-shm", "-journal"):
+        Path(f"{destination}{suffix}").write_bytes(original[f"source{suffix or '.sqlite3'}"])
+    replace_file = Path.replace
+
+    def interrupt_at_activation(self: Path, target: Path) -> Path:
+        if Path(target) == destination and self.parent.name.startswith(".activate-"):
+            raise OSError("synthetic interruption after sidecar removal")
+        return replace_file(self, target)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "replace", interrupt_at_activation)
+        with pytest.raises(DatabaseStartupError, match="Pending database restore"):
+            restore_database_backup(settings, backup)
+    assert database_restore_pending(settings)
+    assert destination.read_bytes() == original["source.sqlite3"]
+    saved = next((tmp_path / "backups" / "damaged-pre-restore").iterdir())
+    assert all((saved / name).read_bytes() == data for name, data in original.items())
+    assert not any(Path(f"{destination}{suffix}").exists() for suffix in ("-wal", "-shm", "-journal"))
+    # Previously approved restore is completed before prepare_database opens SQLite.
+    prepare_database(settings)
+    assert not database_restore_pending(settings)
+    assert _query(destination, "SELECT COUNT(*) FROM board_profiles WHERE key='recoverable'") == 1
+
+
+def test_changed_raw_evidence_blocks_pending_restore(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.db.migrations import database_restore_pending
+
+    settings = _settings(tmp_path)
+    ensure_data_dirs(settings)
+    prepare_database(settings)
+    destination = database_path(settings)
+    backup = create_database_backup(settings, "app-start", source_revision="0010", target_revision="0010")
+    assert backup is not None
+    destination.write_bytes(b"damaged")
+    replace_file = Path.replace
+
+    def interrupt(self: Path, target: Path) -> Path:
+        if Path(target) == destination and self.parent.name.startswith(".activate-"):
+            raise OSError("synthetic interruption")
+        return replace_file(self, target)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "replace", interrupt)
+        with pytest.raises(DatabaseStartupError):
+            restore_database_backup(settings, backup)
+    saved = next((tmp_path / "backups" / "damaged-pre-restore").iterdir())
+    (saved / "source.sqlite3").write_bytes(b"altered evidence")
+    with pytest.raises(DatabaseStartupError, match="Pending database restore"):
+        prepare_database(settings)
+    assert database_restore_pending(settings) and destination.read_bytes() == b"damaged"
+
+
+def test_restore_rejects_manifest_revision_mismatch(tmp_path: Path) -> None:
+    settings = _settings(tmp_path)
+    ensure_data_dirs(settings)
+    prepare_database(settings)
+    destination = database_path(settings)
+    backup = create_database_backup(settings, "app-start", source_revision="0010", target_revision="0010")
+    assert backup is not None
+    before = destination.read_bytes()
+    manifest_path = backup / "manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    manifest["source_revision"] = "0009"
+    manifest_path.write_text(json.dumps(manifest))
+    with pytest.raises(DatabaseStartupError, match="revision"):
+        restore_database_backup(settings, backup)
+    assert destination.read_bytes() == before

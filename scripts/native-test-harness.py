@@ -606,6 +606,28 @@ def run_case(
             hashlib.sha256(export_path.read_bytes()).hexdigest() == exported["sha256"]
         )
         result["full_export_verified"] = True
+        # Leave the fake peripheral active through shutdown. Never enumerate or
+        # select a physical port: this mode explicitly enables only the test input.
+        serial = api(
+            f"/projects/{pid}/serial/connect",
+            {"port": "FAKE-ESP32", "baud_rate": 115200},
+        )
+        sid = serial["id"]
+        assert serial["port"] == "FAKE-ESP32" and serial["project_id"] == pid
+        deadline = time.monotonic() + 15
+        retained: list[dict[str, Any]] = []
+        while time.monotonic() < deadline:
+            retained = api(f"/serial/sessions/{sid}")
+            if len(retained) >= 3:
+                break
+            time.sleep(0.2)
+        assert [row["content"] for row in retained[:3]] == [
+            "Boot OK",
+            "init display",
+            "refresh start",
+        ]
+        assert api(f"/projects/{pid}/serial/status")["active_session_id"] == sid
+        result["fake_serial_live_passed"] = True
         if mode == "normal" and review_seconds:
             for _ in range(review_seconds):
                 if process.poll() is not None:
@@ -639,6 +661,33 @@ def run_case(
         result["sidecar_lock_released"] = lock_free(root / "settings/application.lock")
         if not result["sidecar_lock_released"]:
             raise RuntimeError("A supervised sidecar retained its data lock.")
+        # Restart the same unmodified fixture BEFORE importing its earlier
+        # snapshot; otherwise retained serial data would be silently masked.
+        (root / ".native-test-control.json").unlink(missing_ok=True)
+        process = subprocess.Popen(
+            [str(executable)],
+            env=environment,
+            stdout=log,
+            stderr=log,
+            start_new_session=True,
+        )
+        verify_identity()
+        fresh_state = api(f"/projects/{pid}/serial/status")
+        assert (
+            fresh_state["state"] == "disconnected"
+            and fresh_state["active_session_id"] is None
+        )
+        history = api(f"/projects/{pid}/serial/sessions")
+        saved = next(row for row in history if row["id"] == sid)
+        assert saved["ended_at"] is not None and saved["status"] in {"closed", "error"}
+        assert api(f"/serial/sessions/{sid}")[: len(retained)] == retained
+        assert api(f"{bench_path}/serial/sessions") == []
+        result["fake_serial_shutdown_history_passed"] = True
+        control = root / ".native-test-control.json"
+        control.write_text(json.dumps({"action": "ui_quit", "token": token}))
+        control.chmod(0o600)
+        process.wait(timeout=30)
+        assert process.returncode == 0 and lock_free(root / "settings/application.lock")
         if mode == "normal":
             validate_root(root, default)
             sidecar = executable.parent / "lkg-backend"
@@ -718,6 +767,95 @@ def run_case(
                 root / "settings/application.lock"
             )
             assert result["sidecar_lock_released"]
+            # An actual damaged SQLite file in the disposable instance must
+            # fail closed. Restore from the latest verified startup backup,
+            # preserving the damaged bytes outside the selectable backup set.
+            validate_root(root, default)
+            database = root / "database/last-known-good.db"
+            corrupt = b"synthetic unrecoverable SQLite header"
+            # Ensure no outstanding DB connection or journal before injection.
+            assert lock_free(root / "settings/application.lock")
+            assert database.is_file() and not database.is_symlink()
+            assert all(
+                not Path(f"{database}{suffix}").exists()
+                for suffix in ("-wal", "-shm", "-journal")
+            )
+            database.write_bytes(corrupt)
+            control = root / ".native-test-control.json"
+            control.unlink(missing_ok=True)
+            status_path = root / "settings/startup-status.json"
+            previous_status = status_path.read_bytes()
+            process = subprocess.Popen(
+                [str(executable)],
+                env=environment,
+                stdout=log,
+                stderr=log,
+                start_new_session=True,
+            )
+            deadline = time.monotonic() + 40
+            while time.monotonic() < deadline:
+                current_status = status_path.read_bytes()
+                if current_status != previous_status:
+                    state = json.loads(current_status)
+                    if state["phase"] == "failed":
+                        break
+                    assert state["phase"] != "ready", (
+                        "Corrupt fixture unexpectedly became ready"
+                    )
+                time.sleep(0.2)
+            else:
+                raise RuntimeError(
+                    "Corrupt fixture did not reach explicit failure state"
+                )
+            assert state["error_code"] == "database_corrupt" and state["ready"] is False
+            assert database.read_bytes() == corrupt
+            deadline = time.monotonic() + 10
+            while (
+                not lock_free(root / "settings/application.lock")
+                and time.monotonic() < deadline
+            ):
+                time.sleep(0.2)
+            assert lock_free(root / "settings/application.lock")
+            result["corrupt_startup_failed_closed"] = True
+            if process.poll() is None:
+                os.killpg(process.pid, signal.SIGTERM)
+                process.wait(timeout=15)
+            assert lock_free(root / "settings/application.lock")
+            recovered = subprocess.run(
+                [str(sidecar), "--recovery-action", "restore-latest"],
+                check=False,
+                env=environment,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            assert recovered.returncode == 0, "Native recovery command failed"
+            receipt = json.loads(recovered.stdout.strip().splitlines()[-1])
+            assert receipt["status"] == "ok"
+            preserved = Path(receipt["safety_backup"]).resolve()
+            assert (
+                preserved.is_relative_to(root)
+                and preserved.parent.name == "damaged-pre-restore"
+            )
+            assert (preserved / "source.sqlite3").read_bytes() == corrupt
+            result["corrupt_database_preserved"] = True
+            process = subprocess.Popen(
+                [str(executable)],
+                env=environment,
+                stdout=log,
+                stderr=log,
+                start_new_session=True,
+            )
+            verify_identity()
+            assert api(f"/projects/{pid}/state")["last_checkpoint"] is not None
+            verify_reports()
+            result["corrupt_database_restored_and_restarted"] = True
+            control.write_text(json.dumps({"action": "ui_quit", "token": token}))
+            control.chmod(0o600)
+            process.wait(timeout=30)
+            assert process.returncode == 0 and lock_free(
+                root / "settings/application.lock"
+            )
         return result
     finally:
         try:

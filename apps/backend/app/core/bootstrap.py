@@ -7,6 +7,7 @@ import logging
 import os
 import threading
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 
 from sqlalchemy.engine import Engine
@@ -17,12 +18,13 @@ from app.core.instance_lock import InstanceAlreadyRunningError, InstanceLock
 from app.core.logging import configure_logging
 from app.core.paths import ensure_data_dirs
 from app.core.startup import StartupPhase, startup_status
-from app.db.migrations import DatabasePreparation, DatabaseStartupError, prepare_database
-from app.db.models.entities import Project
+from app.db.migrations import DatabasePreparation, DatabaseStartupError, prepare_database, recover_pending_database_restore
+from app.db.models.entities import Project, SerialSession
 from app.db.session import configure_engine, dispose_engine, get_engine
 from app.services.firmware.watcher import FirmwareWatchManager, set_watch_manager, shutdown_watch_manager
 from app.services.preferences import load_preferences
 from app.services.serial.manager import SerialManager, WebSocketHub, get_serial_manager, hub, shutdown_serial_manager
+from app.services.timeline import record_event
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +66,27 @@ def _restore_project_watchers(manager: FirmwareWatchManager, session_factory: se
     return restored, unavailable
 
 
+def _reconcile_interrupted_serial(db: Session) -> None:
+    """A previous process's open session is historical, never a live connection."""
+    # Called inside the exclusive application lock, before the serial manager
+    # is available. No physical port enumeration or automatic reconnect.
+    rows = db.query(SerialSession).filter(SerialSession.ended_at.is_(None)).all()
+    for session in rows:
+        session.ended_at = datetime.now(UTC)
+        session.status = "error"
+        record_event(
+            db,
+            session.project_id,
+            "serial_disconnected",
+            "Serial session interrupted before shutdown",
+            description=(
+                "Retained history recovered; exact disconnect time and unrecorded data are unknown. Select a port to start a new session."
+            ),
+            related_entity_type="serial_session",
+            related_entity_id=session.id,
+        )
+
+
 def bootstrap_application(settings: Settings | None = None) -> ApplicationContext:
     """Prepare every dependency before the API is considered ready."""
     resolved = settings or get_settings()
@@ -87,6 +110,7 @@ def bootstrap_application(settings: Settings | None = None) -> ApplicationContex
         instance_lock.acquire()
         from app.services.full_recovery import recover_pending_import
 
+        recover_pending_database_restore(resolved)
         recover_pending_import(resolved)
         startup_status.update(StartupPhase.CHECKING_DATABASE, "Checking database integrity and migration state.")
         database = prepare_database(resolved, report_database_status)
@@ -104,6 +128,7 @@ def bootstrap_application(settings: Settings | None = None) -> ApplicationContex
         )
         with session_factory() as db:
             seed_board_profiles(db)
+            _reconcile_interrupted_serial(db)
             if resolved.seed_demo_project:
                 sample = Path(__file__).resolve().parents[4] / "sample-data" / "frozen-eink-display" / "firmware"
                 seed_demo_project(db, sample if sample.is_dir() else None)
