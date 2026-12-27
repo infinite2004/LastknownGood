@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactElement } from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Diagnosis, Experiment, ProjectState } from "@shared/api";
 import { DiagnosisPanel } from "../DiagnosisPanel";
@@ -10,7 +11,7 @@ const { previewMock, diagnosisMock } = vi.hoisted(() => ({ previewMock: vi.fn(),
 
 function wrap(ui: ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+  return render(<QueryClientProvider client={client}><MemoryRouter>{ui}</MemoryRouter></QueryClientProvider>);
 }
 
 const baseProject = {
@@ -128,6 +129,16 @@ describe("DiagnosisPanel", () => {
     previewMock.mockReset();
     diagnosisMock.mockReset();
   });
+  it("opens only the matching frozen historical diagnosis context with its expected digest", () => {
+    const digest = "a".repeat(64);
+    const provenance = { project_id: 1, diagnosis_id: 10, conversation_id: 99, context_version_id: 52, context_version_digest: digest, job_id: 3, reviewed_revision: 2, current_revision: 3, citations: [] };
+    const view = wrap(<DiagnosisPanel state={makeState({ latest_diagnosis: diagnosis, diagnosis_provenance: provenance })}/>);
+    expect(screen.getByRole("link", { name: "Open exact saved context" })).toHaveAttribute("href", `/projects/1/assistant/conversations/99/context-versions/52?digest=${digest}`);
+    view.unmount();
+    wrap(<DiagnosisPanel state={makeState({ latest_diagnosis: diagnosis, diagnosis_provenance: { ...provenance, project_id: 2 } })}/>);
+    expect(screen.queryByRole("link", { name: "Open exact saved context" })).not.toBeInTheDocument();
+  });
+
   it("shows an empty state before any diagnosis exists", () => {
     wrap(<DiagnosisPanel state={makeState()} />);
     expect(screen.getByText(/No diagnosis yet/i)).toBeInTheDocument();

@@ -1,3 +1,4 @@
+import { snapshotPath } from "../snapshotRoutes";
 import { Link } from "react-router-dom";
 import type { DiagnosisProvenance } from "@shared/generated/models";
 import { useDialogFocus } from "../useDialogFocus";
@@ -389,7 +390,7 @@ export function DiagnosisPanel({ state }: { state: ProjectState }) {
                 </p>}
                 {provenance.context_version_id != null && provenance.conversation_id != null && (
                   <p className="small">Frozen conversation #{provenance.conversation_id} · context version #{provenance.context_version_id}
-                    {" · "}<Link to={`/projects/${projectId}/assistant`}>Open Engineering Context Assistant</Link>
+                    {" · "}<Link to={snapshotPath(projectId, provenance.conversation_id, provenance.context_version_id, provenance.context_version_digest)}>Open exact saved context</Link>
                     {provenance.context_version_digest && <span className="mono"> · SHA-256 {provenance.context_version_digest.slice(0, 12)}…</span>}
                     {provenance.job_id != null && <> · <Link to={`/projects/${projectId}/jobs`}>Job #{provenance.job_id} in Jobs &amp; Recovery</Link></>}
                   </p>

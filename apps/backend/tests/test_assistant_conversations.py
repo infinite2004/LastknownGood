@@ -192,6 +192,30 @@ def test_frozen_context_version_is_immutable_after_tombstone_and_new_messages(cl
     )
 
 
+def test_frozen_history_read_rejects_corrupt_digest_and_scope(client: Any, project: Any) -> None:
+    pid = project["id"]
+    conversation = _conversation(client, pid)
+    note = _message(client, pid, conversation["id"], "Original immutable note.")
+    created = _context_version(client, pid, conversation["id"], [note["id"]], []).json()
+    path = f"/api/v1/projects/{pid}/conversations/{conversation['id']}/context-versions/{created['id']}"
+    assert client.get(path).status_code == 200
+    with sqlite3.connect(database_path(get_settings())) as db:
+        db.execute("UPDATE context_versions SET digest = ? WHERE id = ?", ("0" * 64, created["id"]))
+    rejected = client.get(path)
+    assert rejected.status_code == 409 and "digest" in rejected.json()["detail"].lower()
+    assert "Original immutable note" not in rejected.text
+    snapshot = {**created["snapshot"], "project_id": pid + 1}
+    canonical = json.dumps(snapshot, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    with sqlite3.connect(database_path(get_settings())) as db:
+        db.execute(
+            "UPDATE context_versions SET snapshot_json = ?, digest = ? WHERE id = ?",
+            (canonical, hashlib.sha256(canonical.encode()).hexdigest(), created["id"]),
+        )
+    rejected = client.get(path)
+    assert rejected.status_code == 409 and "project conversation" in rejected.json()["detail"].lower()
+    assert "Original immutable note" not in rejected.text
+
+
 def test_cross_project_and_cross_conversation_references_rejected(client: Any, project: Any) -> None:
     first_project = project["id"]
     second_project = _create_project(client, "Other Fixture")["id"]

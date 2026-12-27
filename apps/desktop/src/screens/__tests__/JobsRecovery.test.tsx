@@ -194,6 +194,13 @@ function renderApp(path: string) {
 }
 
 describe("JobsRecovery", () => {
+  it("links completed frozen diagnosis to its exact project context, not a default conversation", async () => {
+    installBackend({ jobs: { 1: [makeJob(1, { kind: "diagnosis", status: "completed", result: { diagnosis_id: 42, conversation_id: 99, context_version_id: 52 } }), makeJob(2, { kind: "diagnosis", status: "failed", result: { conversation_id: 100, context_version_id: 53 } })] } });
+    renderJobs();
+    expect(await screen.findByRole("link", { name: "Open exact saved context" })).toHaveAttribute("href", "/projects/1/assistant/conversations/99/context-versions/52");
+    expect(screen.getAllByRole("link", { name: "Open exact saved context" })).toHaveLength(1);
+  });
+
   it("shows the scoped latest 50 jobs with sanitized errors and only public reference IDs", async () => {
     const featured = makeJob(52, {
       kind: "evidence_extraction",

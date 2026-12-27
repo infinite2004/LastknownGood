@@ -33,7 +33,7 @@ from app.services.diagnosis.outbound_candidate import (
     frozen_request_key,
     verify_diagnosis_outbound_candidate,
 )
-from app.services.diagnosis.review_bridge import build_diagnosis_review_preview
+from app.services.diagnosis.review_bridge import build_diagnosis_review_preview, parse_frozen_snapshot
 from app.services.jobs import JobQueueError, get_job_manager, serialize_job
 
 assistant_router = APIRouter(tags=["assistant"])
@@ -134,9 +134,13 @@ def get_context_version(
     context_version_id: int,
     db: Session = Depends(get_db, scope="function"),
 ) -> ContextVersion:
-    project_service.get_project_or_404(db, project_id)
-    assistant_service.get_conversation_or_404(db, project_id, conversation_id)
-    return assistant_service.get_context_version_or_404(db, project_id, conversation_id, context_version_id)
+    project = project_service.get_project_or_404(db, project_id)
+    conversation = assistant_service.get_conversation_or_404(db, project_id, conversation_id)
+    version = assistant_service.get_context_version_or_404(db, project_id, conversation_id, context_version_id)
+    # History remains readable after evidence deletion, but a corrupt or wrongly
+    # scoped record must never be rendered as the reviewed frozen snapshot.
+    parse_frozen_snapshot(version, project, conversation)
+    return version
 
 
 @assistant_router.post(

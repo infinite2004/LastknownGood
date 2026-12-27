@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { Job } from "@shared/api";
 import { useCancelJob, useProjectJobs, useRetryJob } from "../api/hooks";
 import { EmptyState } from "../components/common";
+import { snapshotPath } from "../components/snapshotRoutes";
 import { describeError, formatTime } from "../components/format";
 
 type JobStatus = Job["status"];
@@ -182,9 +183,9 @@ function JobCard({
         </p>
       )}
 
-      {job.status === "completed" && job.kind === "diagnosis" && job.result &&
+      {job.status === "completed" && job.kind === "diagnosis" && job.project_id === projectId && job.result &&
         isPublicId(job.result.conversation_id) && isPublicId(job.result.context_version_id) && (
-          <p className="small"><Link to={`/projects/${projectId}/assistant`}>Open project assistant</Link> to locate frozen conversation #{job.result.conversation_id}, context version #{job.result.context_version_id}.</p>
+          <p className="small"><Link to={snapshotPath(projectId, job.result.conversation_id, job.result.context_version_id)}>Open exact saved context</Link> · frozen conversation #{job.result.conversation_id}, context version #{job.result.context_version_id}.</p>
         )}
       {job.cancel_requested && job.status !== "cancelled" && (
         <p className="small dim job-note">

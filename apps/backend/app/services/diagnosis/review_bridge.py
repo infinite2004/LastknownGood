@@ -57,9 +57,10 @@ def _is_reference_id(value: Any) -> bool:
     return type(value) is int and 1 <= value <= _MAX_REFERENCE_ID
 
 
-def _parse_snapshot(
+def parse_frozen_snapshot(
     version: ContextVersion, project: Project, conversation: Conversation
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Validate the immutable stored record, independent of current evidence eligibility."""
     try:
         snapshot = json.loads(version.snapshot_json)
     except (TypeError, json.JSONDecodeError) as error:
@@ -286,7 +287,7 @@ def prepare_frozen_context(
         raise ApplicationError(status_code=404, detail="Project conversation not found.")
     if version.project_id != project.id or version.conversation_id != conversation.id:
         raise ApplicationError(status_code=404, detail="Context version not found.")
-    snapshot_messages, snapshot_evidence = _parse_snapshot(version, project, conversation)
+    snapshot_messages, snapshot_evidence = parse_frozen_snapshot(version, project, conversation)
     _validate_current_messages(db, project, conversation, snapshot_messages)
     selected_rows = _validate_current_evidence(db, project, snapshot_evidence)
 
