@@ -74,6 +74,7 @@ export function TopNav() {
         )}
         <NavLink to="/capture-inbox">Capture Inbox</NavLink>
         <NavLink to="/settings">Settings</NavLink>
+        <NavLink to="/recovery">System recovery</NavLink>
         <NavLink to="/help">Help</NavLink>
       </nav>
       <div className="nav-spacer" />

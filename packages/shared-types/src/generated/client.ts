@@ -54,6 +54,7 @@ export function createClient(options: ClientOptions) {
     complete_experiment_api_v1_experiments__experiment_id__complete_post: (experiment_id: number, body: Models.ExperimentCompleteRequest) => request<Models.ExperimentOut>("POST", `/api/v1/experiments/${encodeURIComponent(String(experiment_id))}/complete`, body),
     start_experiment_api_v1_experiments__experiment_id__start_post: (experiment_id: number, body: Models.ExperimentStartRequest | null) => request<Models.ExperimentOut>("POST", `/api/v1/experiments/${encodeURIComponent(String(experiment_id))}/start`, body),
     health_api_v1_health_get: () => request<Record<string, unknown>>("GET", `/api/v1/health`),
+    list_integrity_check_jobs_api_v1_integrity_check_jobs_get: () => request<Array<Models.JobOut>>("GET", `/api/v1/integrity-check-jobs`),
     create_integrity_check_job_api_v1_integrity_check_jobs_post: () => request<Models.JobOut>("POST", `/api/v1/integrity-check-jobs`),
     get_job_api_v1_jobs__job_id__get: (job_id: number) => request<Models.JobOut>("GET", `/api/v1/jobs/${encodeURIComponent(String(job_id))}`),
     cancel_job_api_v1_jobs__job_id__cancel_post: (job_id: number) => request<Models.JobOut>("POST", `/api/v1/jobs/${encodeURIComponent(String(job_id))}/cancel`),

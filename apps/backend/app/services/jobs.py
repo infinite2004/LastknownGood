@@ -67,23 +67,30 @@ class JobManager:
         with self.factory() as db:
             active = db.query(Job).filter(Job.status.in_(["queued", "running"])).all()
             for job in active:
-                if _is_frozen_job(job):
+                if job.kind == "diagnosis":
                     job.status = "failed"
-                    job.error_code = "fresh_frozen_approval_required"
-                    job.error_message = (
-                        "The frozen diagnosis was interrupted. Review a fresh candidate and explicitly approve a new request."
-                    )
+                    if _is_frozen_job(job):
+                        job.error_code = "fresh_frozen_approval_required"
+                        job.error_message = (
+                            "The frozen diagnosis was interrupted. Review a fresh candidate and explicitly approve a new request."
+                        )
+                    elif json.loads(job.payload_json).get("approved_for_cloud"):
+                        job.error_code = "fresh_cloud_approval_required"
+                        job.error_message = "The cloud request may already have been sent. Review a fresh preview before resubmitting."
+                    else:
+                        job.error_code = "fresh_diagnosis_required"
+                        job.error_message = "The diagnosis was interrupted. Review current context and submit a new diagnosis explicitly."
+                    job.completed_at = datetime.now(UTC)
+                    continue
+                if job.kind == "integrity_check":
+                    job.status = "failed"
+                    job.error_code = "integrity_check_interrupted"
+                    job.error_message = "The database check was interrupted. Run a new check to verify the current database."
                     job.completed_at = datetime.now(UTC)
                     continue
                 if job.status != "running":
                     continue
-                if job.kind == "diagnosis" and json.loads(job.payload_json).get("approved_for_cloud"):
-                    job.status = "failed"
-                    job.error_code = "fresh_cloud_approval_required"
-                    job.error_message = "The cloud request may already have been sent. Review a fresh preview before resubmitting."
-                    job.completed_at = datetime.now(UTC)
-                    continue
-                if job.kind in {"diagnosis", "evidence_extraction", "integrity_check"} and job.attempts < job.max_attempts:
+                if job.kind == "evidence_extraction" and job.attempts < job.max_attempts:
                     job.status = "queued"
                     job.error_code = "interrupted"
                     job.error_message = "The app stopped while this job was running; it was queued again."
@@ -127,10 +134,14 @@ class JobManager:
         active_count = db.query(Job).filter(Job.status.in_(["queued", "running"])).count()
         if active_count >= self.settings.job_queue_capacity:
             raise JobQueueError("The local job queue is full. Wait for a job to finish and retry.", status_code=429)
-        if project_id is not None:
+        if project_id is not None or kind == "integrity_check":
             duplicate = db.query(Job).filter(Job.project_id == project_id, Job.kind == kind, Job.status.in_(["queued", "running"])).first()
             if duplicate:
-                raise JobQueueError(f"A {kind.replace('_', ' ')} job is already active for this project.")
+                raise JobQueueError(
+                    f"A {kind.replace('_', ' ')} job is already active."
+                    if project_id is None
+                    else f"A {kind.replace('_', ' ')} job is already active for this project."
+                )
         job = Job(
             kind=kind,
             project_id=project_id,
@@ -178,6 +189,12 @@ class JobManager:
         return job
 
     def retry(self, db: Session, job: Job) -> Job:
+        if job.kind == "diagnosis" and job.error_code in {
+            "fresh_diagnosis_required",
+            "fresh_cloud_approval_required",
+            "fresh_frozen_approval_required",
+        }:
+            raise JobQueueError("The interrupted diagnosis needs fresh context review and a new explicit request; it cannot be replayed.")
         if _is_frozen_job(job):
             raise JobQueueError(
                 "Frozen diagnosis approval cannot be reused. Review a fresh candidate and explicitly approve a new request."
@@ -273,6 +290,12 @@ class JobManager:
                         job.status = "failed" if self.stopping else "cancelled"
                         job.error_code = "fresh_frozen_approval_required"
                         job.error_message = "Frozen diagnosis interrupted or cancelled. Review a fresh candidate and approve a new request."
+                        job.completed_at = datetime.now(UTC)
+                    elif job.kind == "diagnosis" and self.stopping:
+                        job.status = "failed"
+                        is_cloud = json.loads(job.payload_json).get("approved_for_cloud")
+                        job.error_code = "fresh_cloud_approval_required" if is_cloud else "fresh_diagnosis_required"
+                        job.error_message = "The diagnosis was interrupted. Review a fresh preview and explicitly submit a new request."
                         job.completed_at = datetime.now(UTC)
                     else:
                         job.status = "queued" if self.stopping else "cancelled"

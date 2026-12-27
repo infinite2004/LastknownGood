@@ -6,6 +6,7 @@ import { NewProject } from "./screens/NewProject";
 import { Workspace } from "./screens/Workspace";
 import { Checkpoints } from "./screens/Checkpoints";
 import { Settings } from "./screens/Settings";
+import { SystemRecovery } from "./screens/SystemRecovery";
 import { BoardContextSetup } from "./screens/BoardContextSetup";
 import { ProjectSettings } from "./screens/ProjectSettings";
 import { JobsRecovery } from "./screens/JobsRecovery";
@@ -31,6 +32,7 @@ export default function App() {
           <Route path="/projects/:projectId/settings" element={<ProjectSettings />} />
           <Route path="/capture-inbox" element={<CaptureInbox />} />
           <Route path="/settings" element={<Settings />} />
+          <Route path="/recovery" element={<SystemRecovery />} />
           <Route path="/help" element={<Help />} />
         </Routes>
       </div>

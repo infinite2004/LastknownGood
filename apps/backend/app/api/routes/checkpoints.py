@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.db.models.entities import (
     Checkpoint,
+    Job,
     Report,
 )
 from app.db.session import get_db
@@ -121,10 +122,41 @@ def create_report_job(project_id: int, payload: ReportCreateRequest, db: Session
         raise HTTPException(status_code=error.status_code, detail=str(error)) from error
 
 
+def _integrity_job_summary(job: Job) -> JobOut:
+    """Only app-wide database verification metadata, never raw failures or project payloads."""
+    summary = serialize_job(job)
+    result = (
+        {"integrity": "ok"}
+        if job.status == "completed" and isinstance(summary.result, dict) and summary.result.get("integrity") == "ok"
+        else None
+    )
+    code = (
+        "integrity_check_interrupted"
+        if job.error_code == "integrity_check_interrupted"
+        else "integrity_check_failed"
+        if job.error_code
+        else None
+    )
+    message = (
+        "The database check was interrupted. Run a new check."
+        if code == "integrity_check_interrupted"
+        else "The database check did not complete successfully. Review local diagnostics or run a new check."
+        if code
+        else None
+    )
+    return summary.model_copy(update={"result": result, "error_code": code, "error_message": message})
+
+
+@checkpoints_router.get("/integrity-check-jobs", response_model=list[JobOut])
+def list_integrity_check_jobs(db: Session = Depends(get_db, scope="function")) -> list[JobOut]:
+    jobs = db.query(Job).filter(Job.project_id.is_(None), Job.kind == "integrity_check").order_by(Job.id.desc()).limit(50).all()
+    return [_integrity_job_summary(job) for job in jobs]
+
+
 @checkpoints_router.post("/integrity-check-jobs", response_model=JobOut, status_code=202)
 def create_integrity_check_job(db: Session = Depends(get_db, scope="function")) -> JobOut:
     try:
-        return serialize_job(get_job_manager().create(db, "integrity_check", None, {}))
+        return _integrity_job_summary(get_job_manager().create(db, "integrity_check", None, {}))
     except JobQueueError as error:
         raise HTTPException(status_code=error.status_code, detail=str(error)) from error
 

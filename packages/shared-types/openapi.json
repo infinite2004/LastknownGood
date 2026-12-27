@@ -5822,6 +5822,29 @@
       }
     },
     "/api/v1/integrity-check-jobs": {
+      "get": {
+        "operationId": "list_integrity_check_jobs_api_v1_integrity_check_jobs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/JobOut"
+                  },
+                  "title": "Response List Integrity Check Jobs Api V1 Integrity Check Jobs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Integrity Check Jobs",
+        "tags": [
+          "checkpoints"
+        ]
+      },
       "post": {
         "operationId": "create_integrity_check_job_api_v1_integrity_check_jobs_post",
         "responses": {

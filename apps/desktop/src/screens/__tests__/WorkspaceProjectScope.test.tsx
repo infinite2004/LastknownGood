@@ -224,6 +224,7 @@ describe("local UI project scope", () => {
       "/projects/1/settings",
       "/capture-inbox",
       "/settings",
+      "/recovery",
       "/help",
     ]);
 
@@ -237,6 +238,7 @@ describe("local UI project scope", () => {
       /^\/projects\/\d+\/settings$/,
       /^\/capture-inbox$/,
       /^\/settings$/,
+      /^\/recovery$/,
       /^\/help$/,
     ];
     for (const href of hrefs) {

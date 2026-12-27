@@ -2087,11 +2087,57 @@
         "apps/backend/tests/test_jobs.py"
       ],
       "errors": [
+        "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
+      ],
+      "filesystem_network": "Private staged artifacts/download copies; extraction only into approved empty destination; full import is native/offline, not HTTP.",
+      "frontend_callers": [
+        "apps/desktop/src/screens/SystemRecovery.tsx"
+      ],
+      "handler": "app.api.routes.checkpoints.list_integrity_check_jobs",
+      "method": "GET",
+      "missing_tests": "Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.",
+      "observed_handler_checks": [],
+      "openapi_included": true,
+      "ownership": "Authenticated owner's checkpoint/report/project IDs; comparisons may intentionally span own projects.",
+      "parameters": [],
+      "path": "/api/v1/integrity-check-jobs",
+      "recommended_action": "Prefer restore-preview/restore-extract. Deprecated restore-dry-run is legacy extraction, retained for generated-client/tests; downloads pin verified bytes.",
+      "request_schema": {},
+      "response_schema": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/JobOut"
+                },
+                "title": "Response List Integrity Check Jobs Api V1 Integrity Check Jobs Get",
+                "type": "array"
+              }
+            }
+          },
+          "description": "Successful Response"
+        }
+      },
+      "side_effects": "Read/prepare response; see handler/service effects below.",
+      "source": "apps/backend/app/api/routes/checkpoints.py",
+      "transaction": "Commit/rollback + artifact callbacks before response (function-scoped get_db)."
+    },
+    {
+      "authentication": "LaunchAuthMiddleware: per-launch Bearer + allowed Origin",
+      "coverage_limit": "Static literal route references only; not measured branch coverage or a claim every behavior is tested.",
+      "deprecated": false,
+      "direct_test_call_sites": [
+        "apps/backend/tests/test_jobs.py"
+      ],
+      "errors": [
         "202",
         "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
       ],
       "filesystem_network": "Private staged artifacts/download copies; extraction only into approved empty destination; full import is native/offline, not HTTP.",
-      "frontend_callers": [],
+      "frontend_callers": [
+        "apps/desktop/src/screens/SystemRecovery.tsx"
+      ],
       "handler": "app.api.routes.checkpoints.create_integrity_check_job",
       "method": "POST",
       "missing_tests": "Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.",

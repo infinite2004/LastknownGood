@@ -12,7 +12,7 @@ Deprecated restore-dry-run retains legacy extraction behavior; only generated-cl
 
 Diagnosis sync/regenerate/jobs share orchestration. The UI prefers jobs. Cloud request receipts consume request IDs before I/O; interrupted cloud work cannot auto-retry. Explicit evidence deletion retains tombstones/IDs/checksums; content is gone (410) and current context excludes it. Import source labels remain unverified claims.
 
-Inventory: **99 HTTP-method/WebSocket operations**, **7 native commands**. No duplicate mounted method/path pairs found.
+Inventory: **100 HTTP-method/WebSocket operations**, **7 native commands**. No duplicate mounted method/path pairs found.
 
 ## GET `/api/v1/boards`
 
@@ -542,6 +542,22 @@ Inventory: **99 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Keep health minimal/public; catalogue is authenticated.
 
+## GET `/api/v1/integrity-check-jobs`
+
+- Handler: `app.api.routes.checkpoints.list_integrity_check_jobs` (`apps/backend/app/api/routes/checkpoints.py`).
+- Request schema / limits: `{"body":{},"parameters":[]}`.
+- Response schema: `{"200":{"content":{"application/json":{"schema":{"items":{"$ref":"#/components/schemas/JobOut"},"title":"Response List Integrity Check Jobs Api V1 Integrity Check Jobs Get","type":"array"}}},"description":"Successful Response"}}`.
+- Authentication: LaunchAuthMiddleware: per-launch Bearer + allowed Origin.
+- Ownership: Authenticated owner's checkpoint/report/project IDs; comparisons may intentionally span own projects. Observed handler checks: `delegated/global`.
+- Transaction: Commit/rollback + artifact callbacks before response (function-scoped get_db).
+- Side effects: Read/prepare response; see handler/service effects below.
+- Filesystem/network: Private staged artifacts/download copies; extraction only into approved empty destination; full import is native/offline, not HTTP.
+- Expected errors: 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
+- Frontend callers: `apps/desktop/src/screens/SystemRecovery.tsx`.
+- Existing direct test call sites: `apps/backend/tests/test_jobs.py`.
+- Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
+- Action: Prefer restore-preview/restore-extract. Deprecated restore-dry-run is legacy extraction, retained for generated-client/tests; downloads pin verified bytes.
+
 ## POST `/api/v1/integrity-check-jobs`
 
 - Handler: `app.api.routes.checkpoints.create_integrity_check_job` (`apps/backend/app/api/routes/checkpoints.py`).
@@ -553,7 +569,7 @@ Inventory: **99 HTTP-method/WebSocket operations**, **7 native commands**. No du
 - Side effects: Checkpoint/report/jobs or coordinated full-data snapshots; some download/export routes have no ORM dependency.
 - Filesystem/network: Private staged artifacts/download copies; extraction only into approved empty destination; full import is native/offline, not HTTP.
 - Expected errors: 202, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
-- Frontend callers: No exact active literal found; compatibility/native/dynamic review required.
+- Frontend callers: `apps/desktop/src/screens/SystemRecovery.tsx`.
 - Existing direct test call sites: `apps/backend/tests/test_jobs.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Prefer restore-preview/restore-extract. Deprecated restore-dry-run is legacy extraction, retained for generated-client/tests; downloads pin verified bytes.

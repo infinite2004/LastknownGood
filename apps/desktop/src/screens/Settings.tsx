@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { del, downloadFile, get, post, request } from "../api/client";
 import { importDataArchive, selectDataImport } from "../api/native";
@@ -221,6 +222,7 @@ export function Settings() {
 
       <section className="panel-section section-gap">
         <h3>Backup and recovery</h3>
+        <p><Link to="/recovery">Open system recovery and database checks</Link></p>
         <p className="small dim">A full export includes the SQLite database and every project artifact with a versioned manifest and SHA-256 checksums. API keys, launch tokens, keychain data, logs, caches, and temporary files are excluded.</p>
         <div className="row">
           <button onClick={() => fullExport.mutate()} disabled={fullExport.isPending}>

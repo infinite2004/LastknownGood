@@ -311,7 +311,7 @@ function JobsRecoveryForProject({ projectId }: { projectId: number }) {
 
       <p className="small dim">
         Latest {MAX_VISIBLE_JOBS} job records for this project. Only reported status, progress, attempts, timestamps,
-        sanitized errors, and public reference IDs are shown; payloads and raw results stay local.
+        sanitized errors, and public reference IDs are shown; payloads and raw results stay local. App-wide database checks are in <Link to="/recovery">System recovery</Link>.
       </p>
 
       {loading && <p role="status">Loading jobs…</p>}
@@ -328,7 +328,7 @@ function JobsRecoveryForProject({ projectId }: { projectId: number }) {
       {!loading && jobsQuery.data && projectJobs.length === 0 && (
         <EmptyState
           title="No jobs for this project yet."
-          hint="Diagnosis, evidence extraction, checkpoint archives, report exports, and integrity checks appear here when queued."
+          hint="Diagnosis, evidence extraction, checkpoint archives and report exports appear here when queued. App-wide database checks are in System recovery."
         />
       )}
 
