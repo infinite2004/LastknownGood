@@ -129,6 +129,8 @@ SIGKILL/restart with disconnected status, corrupt header failed startup, actual
 offline recovery CLI preserved the damaged bytes, restored a verified backup,
 and a fresh backend restart retained the project and prior serial lines. No
 hardware, provider, user data or existing preview was touched. The native
-harness now includes these paths; exact new CI package execution is a separate
-gate. OpenCode independently identified the possible SQLite mutation before
+harness now includes these paths; exact new CI package execution has passed
+(below). OpenCode independently identified the possible SQLite mutation before
 preservation and the replace/sidecar crash window; both were addressed.
+
+Exact package acceptance: [GitHub Package run 52180849502](https://github.com/infinite2004/LastknownGood/actions/runs/52180849502), clean source `671cca16245c7e90daff5015b502a653c5b866f8`, artifact 18004368704, SHA-256 `55f62b67a635126ee21e682ea6d0ffe3b7e73529b3de88b4c764a24a3a7b5bd4`. Both arm64 executables and deep strict code signature verified; unsigned smoke package, not signed distribution. Exact packaged backend digest matched current source. Both supervised normal and forced native runs passed, including fake serial history across shutdown, prior capture/citation/checkpoint/report workflow and released lock. Normal run also verified corruption fails closed, raw damaged bytes are preserved, approved offline restore restarts successfully, and report identity persists; ordinary data fingerprint unchanged in both modes. Hosted Quality, Package, JS/Rust and dependency review passed. [Security run 52180849437](https://github.com/infinite2004/LastknownGood/actions/runs/52180849437) still reports only Pillow 13.0.0 CVE-2026-137940; release blocked. Next distinct software gate is upgrade from an actual prior schema in an isolated root; human cross-Mac installation, physical devices/provider and distribution signing remain separate.

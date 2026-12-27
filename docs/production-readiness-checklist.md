@@ -13,10 +13,11 @@ Reviewed December 27, 2026. Current evidence and missing Benchstate features are
 - [x] Experimental local Capture Inbox, explicit association and honest source claims.
 - [x] Checkpoint production/comparison, read-only preview and approved extraction.
 - [x] Coordinated full export, native staged import and fault-injected rollback.
-- [x] Latest full application suite: 398 backend, 107 frontend, 49 domain checks passed.
-- [x] Current-source hosted Quality and unsigned arm64 macOS packaging passed for a51a5ca.
+- [x] Latest full application suite: 406 backend, 107 frontend, 49 domain checks passed.
+- [x] Current-source hosted Quality and unsigned arm64 macOS packaging passed for 671cca1.
 - [ ] Hosted Security fully green: sole Pillow 13.0.0 CVE-2026-137940 remains a release blocker; no suppression.
-- [x] Exact a51a5ca isolated packaged synthetic workflow, source identity, checkpoint restore/tamper refusal, scoped report download and restart persistence, normal/forced shutdown evidence.
+- [x] Exact 671cca1 isolated packaged synthetic workflow, source identity, checkpoint restore/tamper refusal, scoped report download and restart persistence, normal/forced shutdown evidence.
+- [x] Packaged startup corruption fails closed, verified offline restore preserves damaged bytes, and fake serial history survives normal/forced shutdown.
 - [x] Version-consistent unsigned alpha.5 test artifact recorded; publication not approved.
 
 ## Pending acceptance and distribution
