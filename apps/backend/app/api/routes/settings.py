@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException
 
@@ -44,17 +44,19 @@ def update_ai_mode(payload: DiagnosisModeUpdate) -> None:
 
 
 @settings_router.post("/ai/health", response_model=ProviderHealthOut)
-async def check_ai_health() -> ProviderHealthOut:
+async def check_ai_health(expected_provider: Literal["mock", "anthropic", "openai", "gemini"] | None = None) -> ProviderHealthOut:
     provider = get_provider()
+    if expected_provider is not None and provider.name != expected_provider:
+        raise HTTPException(status_code=409, detail="Provider changed. Refresh settings before checking connectivity.")
     health = await provider.health()
     return ProviderHealthOut(**health.__dict__)
 
 
 @settings_router.put("/ai/key", status_code=204)
 def store_api_key(payload: ProviderKeyUpdate) -> None:
-    provider = payload.provider or get_settings().ai_provider
-    if provider not in {"anthropic", "openai", "gemini"}:
-        raise HTTPException(status_code=422, detail="Select a cloud AI provider before saving an API key.")
+    provider = payload.provider
+    if provider != get_settings().ai_provider:
+        raise HTTPException(status_code=409, detail="Provider changed. Refresh settings before saving a key.")
     value = payload.api_key.get_secret_value()
     if not value or len(value) < 8:
         raise HTTPException(status_code=422, detail="Provide a non-empty API key.")
@@ -69,12 +71,14 @@ def store_api_key(payload: ProviderKeyUpdate) -> None:
         )
 
 
-@settings_router.delete("/ai/key", status_code=204)
-def remove_api_key() -> None:
-    provider = get_settings().ai_provider
-    if provider not in {"anthropic", "openai", "gemini"}:
-        raise HTTPException(status_code=422, detail="Select a cloud AI provider before removing an API key.")
-    delete_api_key(provider)
+@settings_router.delete("/ai/key/{provider}", status_code=204)
+def remove_api_key(provider: Literal["anthropic", "openai", "gemini"]) -> None:
+    if provider != get_settings().ai_provider:
+        raise HTTPException(status_code=409, detail="Provider changed. Refresh settings before removing a key.")
+    if api_key_status(provider)["source"] == "env":
+        raise HTTPException(status_code=409, detail="Environment keys must be removed outside LastKnownGood.")
+    if not delete_api_key(provider):
+        raise HTTPException(status_code=503, detail="OS keychain removal could not be verified. Refresh settings.")
 
 
 @settings_router.get("/runtime-identity")

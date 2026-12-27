@@ -905,5 +905,5 @@ class CaptureItemOut(ORMModel):
 
 class ProviderKeyUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    provider: Literal["anthropic", "openai", "gemini"] | None = None
+    provider: Literal["anthropic", "openai", "gemini"]
     api_key: SecretStr = Field(min_length=8, max_length=4096)

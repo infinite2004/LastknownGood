@@ -297,7 +297,7 @@ Inventory: **100 HTTP-method/WebSocket operations**, **7 native commands**. No d
 - Side effects: Checkpoint/report/jobs or coordinated full-data snapshots; some download/export routes have no ORM dependency.
 - Filesystem/network: Private staged artifacts/download copies; extraction only into approved empty destination; full import is native/offline, not HTTP.
 - Expected errors: 201, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
-- Frontend callers: `apps/desktop/src/screens/Settings.tsx`.
+- Frontend callers: No exact active literal found; compatibility/native/dynamic review required.
 - Existing direct test call sites: `apps/backend/tests/test_snapshot_producers.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Prefer restore-preview/restore-extract. Deprecated restore-dry-run is legacy extraction, retained for generated-client/tests; downloads pin verified bytes.
@@ -313,7 +313,7 @@ Inventory: **100 HTTP-method/WebSocket operations**, **7 native commands**. No d
 - Side effects: Read/prepare response; see handler/service effects below.
 - Filesystem/network: Private staged artifacts/download copies; extraction only into approved empty destination; full import is native/offline, not HTTP.
 - Expected errors: 400, 404, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
-- Frontend callers: `apps/desktop/src/screens/Settings.tsx`.
+- Frontend callers: No exact active literal found; compatibility/native/dynamic review required.
 - Existing direct test call sites: None matched statically.
 - Missing tests: No exact literal call-site match. May be covered indirectly; add targeted regression for changed behavior.
 - Action: Prefer restore-preview/restore-extract. Deprecated restore-dry-run is legacy extraction, retained for generated-client/tests; downloads pin verified bytes.
@@ -377,7 +377,7 @@ Inventory: **100 HTTP-method/WebSocket operations**, **7 native commands**. No d
 - Side effects: Checkpoint/report/jobs or coordinated full-data snapshots; some download/export routes have no ORM dependency.
 - Filesystem/network: Private staged artifacts/download copies; extraction only into approved empty destination; full import is native/offline, not HTTP.
 - Expected errors: 201, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
-- Frontend callers: `apps/desktop/src/screens/Settings.tsx`.
+- Frontend callers: No exact active literal found; compatibility/native/dynamic review required.
 - Existing direct test call sites: `apps/backend/tests/test_diagnostics.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Prefer restore-preview/restore-extract. Deprecated restore-dry-run is legacy extraction, retained for generated-client/tests; downloads pin verified bytes.
@@ -393,7 +393,7 @@ Inventory: **100 HTTP-method/WebSocket operations**, **7 native commands**. No d
 - Side effects: Read/prepare response; see handler/service effects below.
 - Filesystem/network: Private staged artifacts/download copies; extraction only into approved empty destination; full import is native/offline, not HTTP.
 - Expected errors: 400, 404, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
-- Frontend callers: `apps/desktop/src/screens/Settings.tsx`.
+- Frontend callers: No exact active literal found; compatibility/native/dynamic review required.
 - Existing direct test call sites: `apps/backend/tests/test_diagnostics.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Prefer restore-preview/restore-extract. Deprecated restore-dry-run is legacy extraction, retained for generated-client/tests; downloads pin verified bytes.
@@ -1393,33 +1393,17 @@ Inventory: **100 HTTP-method/WebSocket operations**, **7 native commands**. No d
 ## POST `/api/v1/settings/ai/health`
 
 - Handler: `app.api.routes.settings.check_ai_health` (`apps/backend/app/api/routes/settings.py`).
-- Request schema / limits: `{"body":{},"parameters":[]}`.
-- Response schema: `{"200":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ProviderHealthOut"}}},"description":"Successful Response"}}`.
+- Request schema / limits: `{"body":{},"parameters":[{"in":"query","name":"expected_provider","required":false,"schema":{"anyOf":[{"enum":["mock","anthropic","openai","gemini"],"type":"string"},{"type":"null"}],"title":"Expected Provider"}}]}`.
+- Response schema: `{"200":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ProviderHealthOut"}}},"description":"Successful Response"},"422":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}},"description":"Validation Error"}}`.
 - Authentication: LaunchAuthMiddleware: per-launch Bearer + allowed Origin.
 - Ownership: Authenticated local owner settings; key/provider allowlist; runtime identity reveals private paths only with token. Observed handler checks: `delegated/global`.
 - Transaction: No injected ORM transaction; service-managed boundaries as noted.
 - Side effects: Preferences/keychain operations; no project DB transaction.
 - Filesystem/network: OS keychain/preferences; selected provider health sends an explicit bounded network request; no diagnosis generation here.
-- Expected errors: 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
+- Expected errors: 409, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/screens/Settings.tsx`.
 - Existing direct test call sites: `apps/backend/tests/test_settings_modes.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
-- Action: Do not expose this interface to phones/LAN or reuse unrestricted launch token.
-
-## DELETE `/api/v1/settings/ai/key`
-
-- Handler: `app.api.routes.settings.remove_api_key` (`apps/backend/app/api/routes/settings.py`).
-- Request schema / limits: `{"body":{},"parameters":[]}`.
-- Response schema: `{"204":{"description":"Successful Response"}}`.
-- Authentication: LaunchAuthMiddleware: per-launch Bearer + allowed Origin.
-- Ownership: Authenticated local owner settings; key/provider allowlist; runtime identity reveals private paths only with token. Observed handler checks: `delegated/global`.
-- Transaction: No injected ORM transaction; service-managed boundaries as noted.
-- Side effects: Preferences/keychain operations; no project DB transaction.
-- Filesystem/network: OS keychain/preferences; selected provider health sends an explicit bounded network request; no diagnosis generation here.
-- Expected errors: 204, 422, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
-- Frontend callers: `apps/desktop/src/screens/Settings.tsx`.
-- Existing direct test call sites: None matched statically.
-- Missing tests: No exact literal call-site match. May be covered indirectly; add targeted regression for changed behavior.
 - Action: Do not expose this interface to phones/LAN or reuse unrestricted launch token.
 
 ## PUT `/api/v1/settings/ai/key`
@@ -1432,10 +1416,26 @@ Inventory: **100 HTTP-method/WebSocket operations**, **7 native commands**. No d
 - Transaction: No injected ORM transaction; service-managed boundaries as noted.
 - Side effects: Preferences/keychain operations; no project DB transaction.
 - Filesystem/network: OS keychain/preferences; selected provider health sends an explicit bounded network request; no diagnosis generation here.
-- Expected errors: 204, 422, 501, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
+- Expected errors: 204, 409, 422, 501, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/screens/Settings.tsx`.
-- Existing direct test call sites: `apps/backend/tests/test_endpoint_contracts.py`.
+- Existing direct test call sites: `apps/backend/tests/test_endpoint_contracts.py`, `apps/backend/tests/test_settings_modes.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
+- Action: Do not expose this interface to phones/LAN or reuse unrestricted launch token.
+
+## DELETE `/api/v1/settings/ai/key/{provider}`
+
+- Handler: `app.api.routes.settings.remove_api_key` (`apps/backend/app/api/routes/settings.py`).
+- Request schema / limits: `{"body":{},"parameters":[{"in":"path","name":"provider","required":true,"schema":{"enum":["anthropic","openai","gemini"],"title":"Provider","type":"string"}}]}`.
+- Response schema: `{"204":{"description":"Successful Response"},"422":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}},"description":"Validation Error"}}`.
+- Authentication: LaunchAuthMiddleware: per-launch Bearer + allowed Origin.
+- Ownership: Authenticated local owner settings; key/provider allowlist; runtime identity reveals private paths only with token. Observed handler checks: `delegated/global`.
+- Transaction: No injected ORM transaction; service-managed boundaries as noted.
+- Side effects: Preferences/keychain operations; no project DB transaction.
+- Filesystem/network: OS keychain/preferences; selected provider health sends an explicit bounded network request; no diagnosis generation here.
+- Expected errors: 204, 409, 503, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
+- Frontend callers: `apps/desktop/src/screens/Settings.tsx`.
+- Existing direct test call sites: None matched statically.
+- Missing tests: No exact literal call-site match. May be covered indirectly; add targeted regression for changed behavior.
 - Action: Do not expose this interface to phones/LAN or reuse unrestricted launch token.
 
 ## PUT `/api/v1/settings/ai/mode`
@@ -1465,7 +1465,7 @@ Inventory: **100 HTTP-method/WebSocket operations**, **7 native commands**. No d
 - Side effects: Read/prepare response; see handler/service effects below.
 - Filesystem/network: OS keychain/preferences; selected provider health sends an explicit bounded network request; no diagnosis generation here.
 - Expected errors: 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
-- Frontend callers: No exact active literal found; compatibility/native/dynamic review required.
+- Frontend callers: `apps/desktop/src/screens/Settings.tsx`.
 - Existing direct test call sites: None matched statically.
 - Missing tests: No exact literal call-site match. May be covered indirectly; add targeted regression for changed behavior.
 - Action: Do not expose this interface to phones/LAN or reuse unrestricted launch token.

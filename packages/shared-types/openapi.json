@@ -3909,23 +3909,17 @@
             "writeOnly": true
           },
           "provider": {
-            "anyOf": [
-              {
-                "enum": [
-                  "anthropic",
-                  "openai",
-                  "gemini"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "enum": [
+              "anthropic",
+              "openai",
+              "gemini"
             ],
-            "title": "Provider"
+            "title": "Provider",
+            "type": "string"
           }
         },
         "required": [
+          "provider",
           "api_key"
         ],
         "title": "ProviderKeyUpdate",
@@ -8513,6 +8507,30 @@
     "/api/v1/settings/ai/health": {
       "post": {
         "operationId": "check_ai_health_api_v1_settings_ai_health_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "expected_provider",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "mock",
+                    "anthropic",
+                    "openai",
+                    "gemini"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expected Provider"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -8523,6 +8541,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Check Ai Health",
@@ -8532,18 +8560,6 @@
       }
     },
     "/api/v1/settings/ai/key": {
-      "delete": {
-        "operationId": "remove_api_key_api_v1_settings_ai_key_delete",
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Remove Api Key",
-        "tags": [
-          "settings"
-        ]
-      },
       "put": {
         "operationId": "store_api_key_api_v1_settings_ai_key_put",
         "requestBody": {
@@ -8572,6 +8588,46 @@
           }
         },
         "summary": "Store Api Key",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/v1/settings/ai/key/{provider}": {
+      "delete": {
+        "operationId": "remove_api_key_api_v1_settings_ai_key__provider__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "enum": [
+                "anthropic",
+                "openai",
+                "gemini"
+              ],
+              "title": "Provider",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Api Key",
         "tags": [
           "settings"
         ]

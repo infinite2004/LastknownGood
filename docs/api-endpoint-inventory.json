@@ -1081,9 +1081,7 @@
         "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
       ],
       "filesystem_network": "Private staged artifacts/download copies; extraction only into approved empty destination; full import is native/offline, not HTTP.",
-      "frontend_callers": [
-        "apps/desktop/src/screens/Settings.tsx"
-      ],
+      "frontend_callers": [],
       "handler": "app.api.routes.checkpoints.create_full_data_export",
       "method": "POST",
       "missing_tests": "Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.",
@@ -1123,9 +1121,7 @@
         "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
       ],
       "filesystem_network": "Private staged artifacts/download copies; extraction only into approved empty destination; full import is native/offline, not HTTP.",
-      "frontend_callers": [
-        "apps/desktop/src/screens/Settings.tsx"
-      ],
+      "frontend_callers": [],
       "handler": "app.api.routes.checkpoints.download_full_data_export",
       "method": "GET",
       "missing_tests": "No exact literal call-site match. May be covered indirectly; add targeted regression for changed behavior.",
@@ -1384,9 +1380,7 @@
         "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
       ],
       "filesystem_network": "Private staged artifacts/download copies; extraction only into approved empty destination; full import is native/offline, not HTTP.",
-      "frontend_callers": [
-        "apps/desktop/src/screens/Settings.tsx"
-      ],
+      "frontend_callers": [],
       "handler": "app.api.routes.checkpoints.create_diagnostics",
       "method": "POST",
       "missing_tests": "Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.",
@@ -1428,9 +1422,7 @@
         "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
       ],
       "filesystem_network": "Private staged artifacts/download copies; extraction only into approved empty destination; full import is native/offline, not HTTP.",
-      "frontend_callers": [
-        "apps/desktop/src/screens/Settings.tsx"
-      ],
+      "frontend_callers": [],
       "handler": "app.api.routes.checkpoints.download_diagnostics",
       "method": "GET",
       "missing_tests": "Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.",
@@ -5873,6 +5865,7 @@
         "apps/backend/tests/test_settings_modes.py"
       ],
       "errors": [
+        "409",
         "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
       ],
       "filesystem_network": "OS keychain/preferences; selected provider health sends an explicit bounded network request; no diagnosis generation here.",
@@ -5885,7 +5878,30 @@
       "observed_handler_checks": [],
       "openapi_included": true,
       "ownership": "Authenticated local owner settings; key/provider allowlist; runtime identity reveals private paths only with token.",
-      "parameters": [],
+      "parameters": [
+        {
+          "in": "query",
+          "name": "expected_provider",
+          "required": false,
+          "schema": {
+            "anyOf": [
+              {
+                "enum": [
+                  "mock",
+                  "anthropic",
+                  "openai",
+                  "gemini"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Provider"
+          }
+        }
+      ],
       "path": "/api/v1/settings/ai/health",
       "recommended_action": "Do not expose this interface to phones/LAN or reuse unrestricted launch token.",
       "request_schema": {},
@@ -5899,39 +5915,16 @@
             }
           },
           "description": "Successful Response"
-        }
-      },
-      "side_effects": "Preferences/keychain operations; no project DB transaction.",
-      "source": "apps/backend/app/api/routes/settings.py",
-      "transaction": "No injected ORM transaction; service-managed boundaries as noted."
-    },
-    {
-      "authentication": "LaunchAuthMiddleware: per-launch Bearer + allowed Origin",
-      "coverage_limit": "Static literal route references only; not measured branch coverage or a claim every behavior is tested.",
-      "deprecated": false,
-      "direct_test_call_sites": [],
-      "errors": [
-        "204",
-        "422",
-        "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
-      ],
-      "filesystem_network": "OS keychain/preferences; selected provider health sends an explicit bounded network request; no diagnosis generation here.",
-      "frontend_callers": [
-        "apps/desktop/src/screens/Settings.tsx"
-      ],
-      "handler": "app.api.routes.settings.remove_api_key",
-      "method": "DELETE",
-      "missing_tests": "No exact literal call-site match. May be covered indirectly; add targeted regression for changed behavior.",
-      "observed_handler_checks": [],
-      "openapi_included": true,
-      "ownership": "Authenticated local owner settings; key/provider allowlist; runtime identity reveals private paths only with token.",
-      "parameters": [],
-      "path": "/api/v1/settings/ai/key",
-      "recommended_action": "Do not expose this interface to phones/LAN or reuse unrestricted launch token.",
-      "request_schema": {},
-      "response_schema": {
-        "204": {
-          "description": "Successful Response"
+        },
+        "422": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HTTPValidationError"
+              }
+            }
+          },
+          "description": "Validation Error"
         }
       },
       "side_effects": "Preferences/keychain operations; no project DB transaction.",
@@ -5943,10 +5936,12 @@
       "coverage_limit": "Static literal route references only; not measured branch coverage or a claim every behavior is tested.",
       "deprecated": false,
       "direct_test_call_sites": [
-        "apps/backend/tests/test_endpoint_contracts.py"
+        "apps/backend/tests/test_endpoint_contracts.py",
+        "apps/backend/tests/test_settings_modes.py"
       ],
       "errors": [
         "204",
+        "409",
         "422",
         "501",
         "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
@@ -5974,6 +5969,65 @@
         },
         "required": true
       },
+      "response_schema": {
+        "204": {
+          "description": "Successful Response"
+        },
+        "422": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HTTPValidationError"
+              }
+            }
+          },
+          "description": "Validation Error"
+        }
+      },
+      "side_effects": "Preferences/keychain operations; no project DB transaction.",
+      "source": "apps/backend/app/api/routes/settings.py",
+      "transaction": "No injected ORM transaction; service-managed boundaries as noted."
+    },
+    {
+      "authentication": "LaunchAuthMiddleware: per-launch Bearer + allowed Origin",
+      "coverage_limit": "Static literal route references only; not measured branch coverage or a claim every behavior is tested.",
+      "deprecated": false,
+      "direct_test_call_sites": [],
+      "errors": [
+        "204",
+        "409",
+        "503",
+        "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
+      ],
+      "filesystem_network": "OS keychain/preferences; selected provider health sends an explicit bounded network request; no diagnosis generation here.",
+      "frontend_callers": [
+        "apps/desktop/src/screens/Settings.tsx"
+      ],
+      "handler": "app.api.routes.settings.remove_api_key",
+      "method": "DELETE",
+      "missing_tests": "No exact literal call-site match. May be covered indirectly; add targeted regression for changed behavior.",
+      "observed_handler_checks": [],
+      "openapi_included": true,
+      "ownership": "Authenticated local owner settings; key/provider allowlist; runtime identity reveals private paths only with token.",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "provider",
+          "required": true,
+          "schema": {
+            "enum": [
+              "anthropic",
+              "openai",
+              "gemini"
+            ],
+            "title": "Provider",
+            "type": "string"
+          }
+        }
+      ],
+      "path": "/api/v1/settings/ai/key/{provider}",
+      "recommended_action": "Do not expose this interface to phones/LAN or reuse unrestricted launch token.",
+      "request_schema": {},
       "response_schema": {
         "204": {
           "description": "Successful Response"
@@ -6058,7 +6112,9 @@
         "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
       ],
       "filesystem_network": "OS keychain/preferences; selected provider health sends an explicit bounded network request; no diagnosis generation here.",
-      "frontend_callers": [],
+      "frontend_callers": [
+        "apps/desktop/src/screens/Settings.tsx"
+      ],
       "handler": "app.api.routes.settings.runtime_identity",
       "method": "GET",
       "missing_tests": "No exact literal call-site match. May be covered indirectly; add targeted regression for changed behavior.",

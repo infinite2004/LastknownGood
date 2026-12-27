@@ -626,7 +626,7 @@ export interface ProviderHealthOut {
 }
 
 export interface ProviderKeyUpdate {
-  provider?: "anthropic" | "openai" | "gemini" | null;
+  provider: "anthropic" | "openai" | "gemini";
   api_key: string;
 }
 
