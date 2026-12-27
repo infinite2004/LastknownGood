@@ -432,6 +432,138 @@ def run_case(
         )
         assert api(f"/projects/{pid}/state")["diagnosis_provenance"]["job_id"] is None
         result["frozen_approval_and_citation_passed"] = True
+        # Native checkpoint recovery and report acceptance: operate only inside
+        # the already identity-verified, disposable test root.
+        firmware = root / "synthetic-firmware"
+        firmware.mkdir()
+        source = firmware / "main.ino"
+        first_bytes = b"// Synthetic revision one\n"
+        second_bytes = b"// Synthetic revision two\n"
+        source.write_bytes(first_bytes)
+        api(
+            f"/projects/{pid}",
+            {"firmware_path": str(firmware), "status": "working"},
+            "PATCH",
+        )
+        first = api(f"/projects/{pid}/checkpoints", {"name": "Synthetic revision one"})
+        source.write_bytes(second_bytes)
+        second = api(f"/projects/{pid}/checkpoints", {"name": "Synthetic revision two"})
+        compare = {
+            "left_checkpoint_id": first["id"],
+            "right_checkpoint_id": second["id"],
+        }
+        diff = api("/checkpoints/compare", compare)
+        assert diff["differences"]["firmware"]["changed"] == ["main.ino"]
+        expect_http_error(
+            "/checkpoints/compare", {**compare, "right_checkpoint_id": first["id"]}, 422
+        )
+        api(bench_path, {"status": "working"}, "PATCH")
+        foreign = api(f"{bench_path}/checkpoints", {"name": "Other project checkpoint"})
+        expect_http_error(
+            "/checkpoints/compare",
+            {**compare, "right_checkpoint_id": foreign["id"]},
+            404,
+        )
+        restore_path = f"/checkpoints/{first['id']}"
+        destination = root / "synthetic-restored"
+        preview = api(
+            f"{restore_path}/restore-preview", {"destination": str(destination)}
+        )
+        assert preview["destination"] == str(destination) and not destination.exists()
+        digest = first["archive_file_sha256"]
+        assert preview["archive_file_sha256"] == digest
+        approval = {
+            "destination": str(destination),
+            "archive_file_sha256": digest,
+            "approved": True,
+        }
+        expect_http_error(
+            f"{restore_path}/restore-extract", {**approval, "approved": False}, 409
+        )
+        expect_http_error(
+            f"{restore_path}/restore-extract",
+            {**approval, "archive_file_sha256": "0" * 64},
+            409,
+        )
+        assert not destination.exists()
+        assert (
+            api(f"{restore_path}/restore-extract", approval)["verification"] == "passed"
+        )
+        assert (
+            destination / "main.ino"
+        ).read_bytes() == first_bytes and source.read_bytes() == second_bytes
+        expect_http_error(f"{restore_path}/restore-extract", approval, 409)
+        archives = list(root.rglob(f"checkpoint-{first['id']}.zip"))
+        assert len(archives) == 1 and archives[0].resolve().is_relative_to(root)
+        archive = archives[0]
+        original_archive = archive.read_bytes()
+        assert hashlib.sha256(original_archive).hexdigest() == digest
+        import zipfile
+
+        tamper_destination = root / "synthetic-tampered-restore"
+        try:
+            with zipfile.ZipFile(archive, "a") as zf:
+                zf.comment = b"Synthetic changed archive bytes"
+            expect_http_error(
+                f"{restore_path}/restore-preview",
+                {"destination": str(tamper_destination)},
+                422,
+            )
+            expect_http_error(
+                f"{restore_path}/restore-extract",
+                {**approval, "destination": str(tamper_destination)},
+                422,
+            )
+            assert not tamper_destination.exists()
+        finally:
+            archive.write_bytes(original_archive)
+        result["checkpoint_verified_restore_and_tamper_guard_passed"] = True
+
+        report_job = api(f"/projects/{pid}/report-jobs", {"format": "both"})
+        report_job_id = report_job["id"]
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            report_job = api(f"/jobs/{report_job_id}")
+            if report_job["status"] in {"completed", "failed", "cancelled"}:
+                break
+            time.sleep(0.2)
+        assert report_job["status"] == "completed" and report_job["attempts"] == 1
+        report_ids = report_job["result"]["report_ids"]
+        assert len(report_ids) == 2
+
+        def verify_reports() -> None:
+            jobs = api(f"/projects/{pid}/jobs")
+            saved_job = next(j for j in jobs if j["id"] == report_job_id)
+            assert (
+                saved_job["status"] == "completed"
+                and saved_job["result"]["report_ids"] == report_ids
+            )
+            assert all(j["id"] != report_job_id for j in api(f"{bench_path}/jobs"))
+            formats = set()
+            for rid in report_ids:
+                path = f"/reports/{rid}"
+                report = api(f"{path}?expected_project_id={pid}")
+                formats.add(report["format"])
+                checksum = report["checksum"]
+                assert report["project_id"] == pid and len(checksum) == 64
+                expect_http_error(f"{path}?expected_project_id={bench_id}", None, 404)
+                expect_http_error(
+                    f"{path}/download?expected_project_id={bench_id}", None, 404
+                )
+                expect_http_error(
+                    f"{path}/download?expected_sha256={'0' * 64}", None, 409
+                )
+                request = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/v1{path}/download?expected_project_id={pid}&expected_sha256={checksum}",
+                    headers={"Authorization": f"Bearer {token}"},
+                )
+                with urllib.request.urlopen(request, timeout=10) as response:
+                    assert response.headers["x-lkg-sha256"] == checksum
+                    assert hashlib.sha256(response.read()).hexdigest() == checksum
+            assert formats == {"markdown", "json"}
+
+        verify_reports()
+        result["report_scope_and_download_passed"] = True
         exported = api("/data-exports", {})
         export_path = root / "exports" / exported["filename"]
         assert export_path.is_file() and export_path.resolve().is_relative_to(root)
@@ -515,6 +647,8 @@ def run_case(
             )
             assert len(api("/capture-inbox/items")) == 1
             result["restart_history_and_capture_passed"] = True
+            verify_reports()
+            result["report_persisted_after_import_and_restart"] = True
             restored_bench = api(f"{bench_path}/state")
             assert restored_bench["project"]["power_source"] == "Synthetic USB"
             assert len(restored_bench["components"]) == len(restored_bench["pins"]) == 1

@@ -1,6 +1,6 @@
 # Production readiness checklist
 
-Reviewed December 14, 2026. Current evidence and missing Benchstate features are in [core feature status](core-feature-status.md). Checked means implemented with automated evidence; physical, human and trusted-distribution gates remain independent.
+Reviewed December 27, 2026. Current evidence and missing Benchstate features are in [the product implementation map](product-implementation-map.md). Checked means implemented with automated evidence; physical, human and trusted-distribution gates remain independent.
 
 ## Existing desktop core
 
@@ -13,10 +13,11 @@ Reviewed December 14, 2026. Current evidence and missing Benchstate features are
 - [x] Experimental local Capture Inbox, explicit association and honest source claims.
 - [x] Checkpoint production/comparison, read-only preview and approved extraction.
 - [x] Coordinated full export, native staged import and fault-injected rollback.
-- [x] Fresh backend suite: 338 passed; domain subset overlaps.
-- [x] Current-source hosted Quality, Security and macOS packaging passed (links in status page).
-- [x] Isolated packaged synthetic workflow, source identity and normal/forced shutdown evidence.
-- [x] Version-consistent local alpha.5 preparation approved; exact artifact recorded.
+- [x] Latest full application suite: 398 backend, 107 frontend, 49 domain checks passed.
+- [x] Current-source hosted Quality and unsigned arm64 macOS packaging passed for a51a5ca.
+- [ ] Hosted Security fully green: sole Pillow 13.0.0 CVE-2026-137940 remains a release blocker; no suppression.
+- [x] Exact a51a5ca isolated packaged synthetic workflow, source identity, checkpoint restore/tamper refusal, scoped report download and restart persistence, normal/forced shutdown evidence.
+- [x] Version-consistent unsigned alpha.5 test artifact recorded; publication not approved.
 
 ## Pending acceptance and distribution
 
@@ -32,10 +33,10 @@ Reviewed December 14, 2026. Current evidence and missing Benchstate features are
 
 ## Benchstate scope beyond the working core
 
-- [ ] Inspect authoritative Pencil document and approved tokens/frames.
-- [ ] Implement approved shell, first-run and Greenhouse Node 04 vertical slice.
-- [ ] Persistent engineering conversations and immutable context-version model.
-- [ ] Complete designed Job/Recovery Center and interruption/resume surfaces.
+- [x] Inspect authoritative Pencil document and map 36 frames to implementation.
+- [x] Implement core shell, first-run and isolated synthetic vertical slice; physical acceptance separate.
+- [x] Persistent engineering conversations and immutable context-version model; exact-candidate review and mock job verified.
+- [x] Project-scoped Jobs & Recovery and global integrity/recovery surfaces; simulated interruptions verified.
 - [ ] Resolve owner-controlled branding, retention and context-freshness decisions.
 - [ ] Optional Context Probe, instruments and wearable stages after their approval/physical gates.
 - [ ] Optional Evidence Vault architecture/privacy approval before any hosted dependency.
