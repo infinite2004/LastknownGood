@@ -161,16 +161,16 @@ export function useSerialConnect(projectId: number) {
   const invalidate = useInvalidator(projectId);
   return useMutation({
     mutationFn: (body: { port: string; baud_rate: number }) => post<SerialSession>(`/projects/${projectId}/serial/connect`, body),
-    onSuccess: invalidate,
+    retry: false, onSettled: invalidate,
   });
 }
 export function useSerialDisconnect(projectId: number) {
   const invalidate = useInvalidator(projectId);
-  return useMutation({ mutationFn: () => post(`/projects/${projectId}/serial/disconnect`), onSuccess: invalidate });
+  return useMutation({ mutationFn: () => post(`/projects/${projectId}/serial/disconnect`), retry: false, onSettled: invalidate });
 }
 export function useSerialReconnect(projectId: number) {
   const invalidate = useInvalidator(projectId);
-  return useMutation({ mutationFn: () => post<SerialConnectionState>(`/projects/${projectId}/serial/reconnect`), onSuccess: invalidate });
+  return useMutation({ mutationFn: () => post<SerialConnectionState>(`/projects/${projectId}/serial/reconnect`), retry: false, onSettled: invalidate });
 }
 export function useAddObservation(projectId: number) {
   const invalidate = useInvalidator(projectId);

@@ -5766,7 +5766,9 @@
       "authentication": "LaunchAuthMiddleware: per-launch Bearer + allowed Origin",
       "coverage_limit": "Static literal route references only; not measured branch coverage or a claim every behavior is tested.",
       "deprecated": false,
-      "direct_test_call_sites": [],
+      "direct_test_call_sites": [
+        "apps/backend/tests/test_serial.py"
+      ],
       "errors": [
         "404",
         "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
@@ -5777,7 +5779,7 @@
       ],
       "handler": "app.api.routes.serial.export_serial_session",
       "method": "GET",
-      "missing_tests": "No exact literal call-site match. May be covered indirectly; add targeted regression for changed behavior.",
+      "missing_tests": "Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.",
       "observed_handler_checks": [
         "db.get(SerialSession"
       ],

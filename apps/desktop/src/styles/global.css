@@ -137,7 +137,7 @@ label { display: block; font-size: 12px; color: var(--ink-dim); margin-bottom: 4
 
 /* ---- Workspace grid: flexible center, scrollable panels ---- */
 .workspace {
-  --dock-h: clamp(250px, 35vh, 320px);
+  --dock-h: clamp(300px, 43vh, 370px);
   flex: 1; min-width: 0; min-height: 0;
   display: grid;
   grid-template-columns: clamp(236px, 20vw, 286px) minmax(0, 1fr) clamp(228px, 19vw, 276px);
@@ -225,6 +225,12 @@ table.pins .pin-number { color: var(--accent); }
 .serial-monitor > p { flex: none; margin: 4px 12px; overflow-wrap: anywhere; }
 .serial-toolbar select, .serial-toolbar input { min-width: 0; max-width: 100%; }
 .serial-toolbar { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--line); flex: none; flex-wrap: wrap; }
+.serial-diagnostics { flex: none; margin: 4px 12px; }
+.serial-diagnostics summary { cursor: pointer; }
+.serial-state { font-size: 12px; font-family: var(--mono); color: var(--ink-dim); }
+.serial-state-connected { color: var(--accent); }
+.serial-state-connecting, .serial-state-reconnecting { color: var(--caution); }
+.serial-state-port_busy, .serial-state-permission_denied, .serial-state-device_removed, .serial-state-error { color: var(--broken); }
 .serial-output {
   flex: 1 1 100px; min-height: 100px; overflow-y: auto; overflow-wrap: anywhere; padding: 8px 12px; margin: 0;
   font-family: var(--mono); font-size: 12px; background: var(--bg); line-height: 1.6;
@@ -343,7 +349,7 @@ pre.diff-summary { background: var(--bg); border: 1px solid var(--line); border-
   .shell { --nav-w: 204px; }
   .topnav { padding: 12px 8px 10px; gap: 8px; }
   .nav-project { padding: 8px; }
-  .workspace { --dock-h: clamp(280px, 41vh, 320px); }
+  .workspace { --dock-h: clamp(320px, 47vh, 370px); }
 }
 @media (max-width: 1120px) {
   .workspace {

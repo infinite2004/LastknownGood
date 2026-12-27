@@ -1370,8 +1370,8 @@ Inventory: **100 HTTP-method/WebSocket operations**, **7 native commands**. No d
 - Filesystem/network: Explicit device selection opens read-only serial; private rotating logs/export; no remote network (local WS only).
 - Expected errors: 404, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/components/workspace/SerialMonitor.tsx`.
-- Existing direct test call sites: None matched statically.
-- Missing tests: No exact literal call-site match. May be covered indirectly; add targeted regression for changed behavior.
+- Existing direct test call sites: `apps/backend/tests/test_serial.py`.
+- Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Physical adapter reset/unplug/sleep behavior remains owner validation; no deliberate reset/buffer clear.
 
 ## GET `/api/v1/settings/ai`

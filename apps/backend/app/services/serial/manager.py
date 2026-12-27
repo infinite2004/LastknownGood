@@ -179,23 +179,40 @@ class SerialManager:
 
     @staticmethod
     def _matches(identity: dict[str, Any], candidate: SerialPortInfo) -> bool:
+        # Without a serial number, two identical boards are indistinguishable.
+        # A matching path or product alone is not proof of identity after unplug.
         serial_number = identity.get("serial_number")
-        if serial_number:
-            return candidate.serial_number == serial_number
-        required = [
-            ("vid", candidate.vid),
-            ("pid", candidate.pid),
-            ("manufacturer", candidate.manufacturer),
-            ("product", candidate.product),
-        ]
-        comparable = [(key, value) for key, value in required if identity.get(key) is not None]
-        return bool(comparable) and all(identity[key] == value for key, value in comparable)
+        if not serial_number or candidate.serial_number != serial_number:
+            return False
+        return all(identity.get(key) is None or identity[key] == value for key, value in (("vid", candidate.vid), ("pid", candidate.pid)))
 
-    async def connect(self, project_id: int, port: str, baud_rate: int) -> int:
+    def _reconnect_target(self, identity: dict[str, Any]) -> SerialPortInfo | None:
+        if not identity.get("serial_number"):
+            raise SerialConnectionError("SERIAL_IDENTITY_UNVERIFIED")
+        matches = [item for item in self.list_ports() if self._matches(identity, item)]
+        if len(matches) > 1:
+            raise SerialConnectionError("SERIAL_AMBIGUOUS_DEVICE")
+        return matches[0] if matches else None
+
+    async def connect(self, project_id: int, port: str, baud_rate: int, *, expected_identity: dict[str, Any] | None = None) -> int:
         async with self._lock:
             if project_id in self._connections:
                 raise SerialConnectionError("SERIAL_PORT_BUSY", "A connection is already active for this project")
-            info = next((item for item in self.list_ports() if item.device == port), SerialPortInfo(device=port))
+            if expected_identity is not None:
+                current = self.status(project_id)
+                if current.state == "disconnected" or current.device_identity != expected_identity:
+                    raise SerialConnectionError("SERIAL_RECONNECT_FAILED", "The saved selection changed")
+                try:
+                    match = self._reconnect_target(expected_identity)
+                    if match is None:
+                        raise SerialConnectionError("SERIAL_RECONNECT_FAILED")
+                except SerialConnectionError as error:
+                    self._set_error(project_id, error, state="error")
+                    raise
+                port = match.device
+                info = match
+            else:
+                info = next((item for item in self.list_ports() if item.device == port), SerialPortInfo(device=port))
             identity = self._identity(info)
             self._set_state(
                 project_id,
@@ -207,13 +224,18 @@ class SerialManager:
                 last_error=None,
                 recovery_action=None,
                 reconnect_attempt=0,
+                active_session_id=None,
                 available_actions=[],
             )
             adapter = self._adapter_factory(port)
             try:
                 await adapter.connect(port, baud_rate)
             except SerialConnectionError as error:
-                terminal = {"SERIAL_PERMISSION_DENIED": "permission_denied", "SERIAL_PORT_BUSY": "port_busy"}.get(error.code, "error")
+                terminal = {
+                    "SERIAL_PERMISSION_DENIED": "permission_denied",
+                    "SERIAL_PORT_BUSY": "port_busy",
+                    "SERIAL_DEVICE_REMOVED": "device_removed",
+                }.get(error.code, "error")
                 self._set_error(project_id, error, state=terminal)
                 raise
 
@@ -262,13 +284,16 @@ class SerialManager:
 
     def _set_error(self, project_id: int, error: SerialConnectionError, *, state: str) -> None:
         logger.warning("%s for project %s (%s)", error.code, project_id, error.technical_detail or "no technical detail")
+        actions = RECOVERY_ACTIONS
+        if error.code in {"SERIAL_AMBIGUOUS_DEVICE", "SERIAL_IDENTITY_UNVERIFIED"}:
+            actions = [action for action in RECOVERY_ACTIONS if action != "reconnect_now"]
         self._set_state(
             project_id,
             state=state,
             last_error_code=error.code,
             last_error=error.explanation,
             recovery_action=error.recovery_action,
-            available_actions=RECOVERY_ACTIONS,
+            available_actions=actions,
         )
 
     async def reconnect(self, project_id: int) -> int:
@@ -277,17 +302,29 @@ class SerialManager:
             connection = self._connections[project_id]
             if state.state == "connected":
                 return connection.session_id
-            if await self._attempt_reconnect(project_id, connection, immediate=True):
-                return connection.session_id
-            raise SerialConnectionError("SERIAL_RECONNECT_FAILED")
-        if not state.selected_port or not state.baud_rate:
-            raise SerialConnectionError("SERIAL_RECONNECT_FAILED", "No previous device selection is available")
-        return await self.connect(project_id, state.selected_port, state.baud_rate)
+            # The pump owns the reconnect loop; a second attempt would race it.
+            raise SerialConnectionError("SERIAL_RECONNECT_IN_PROGRESS")
+        if not state.selected_port or not state.baud_rate or state.state == "disconnected":
+            raise SerialConnectionError("SERIAL_RECONNECT_FAILED", "No interrupted session is available")
+        return await self.connect(project_id, state.selected_port, state.baud_rate, expected_identity=state.device_identity or {})
 
     async def disconnect(self, project_id: int, *, reason: str = "user") -> None:
+        async with self._lock:
+            await self._disconnect(project_id, reason=reason)
+
+    async def _disconnect(self, project_id: int, *, reason: str) -> None:
         connection = self._connections.pop(project_id, None)
         if connection is None:
-            self._set_state(project_id, state="disconnected", active_session_id=None, reconnect_attempt=0, available_actions=[])
+            self._set_state(
+                project_id,
+                state="disconnected",
+                active_session_id=None,
+                reconnect_attempt=0,
+                available_actions=[],
+                last_error_code=None,
+                last_error=None,
+                recovery_action=None,
+            )
             return
         connection.stopping = True
         await connection.adapter.disconnect()
@@ -302,7 +339,16 @@ class SerialManager:
         self._close_session(
             project_id, connection.session_id, status="closed" if reason in {"user", "shutdown"} else "error", reason=reason
         )
-        self._set_state(project_id, state="disconnected", active_session_id=None, reconnect_attempt=0, available_actions=[])
+        self._set_state(
+            project_id,
+            state="disconnected",
+            active_session_id=None,
+            reconnect_attempt=0,
+            available_actions=[],
+            last_error_code=None,
+            last_error=None,
+            recovery_action=None,
+        )
 
     async def shutdown(self) -> None:
         for project_id in list(self._connections):
@@ -381,9 +427,16 @@ class SerialManager:
                     await self._flush(connection)
                     self._set_error(project_id, error, state="device_removed" if error.code == "SERIAL_DEVICE_REMOVED" else "error")
                     if not await self._attempt_reconnect(project_id, connection):
+                        if connection.stopping:
+                            break
                         self._connections.pop(project_id, None)
                         self._close_session(project_id, connection.session_id, status="error", reason="reconnect_failed")
-                        self._set_error(project_id, SerialConnectionError("SERIAL_RECONNECT_FAILED", error.technical_detail), state="error")
+                        current = self.status(project_id)
+                        if current.last_error_code not in {"SERIAL_AMBIGUOUS_DEVICE", "SERIAL_IDENTITY_UNVERIFIED"}:
+                            self._set_error(
+                                project_id, SerialConnectionError("SERIAL_RECONNECT_FAILED", error.technical_detail), state="error"
+                            )
+                        self._set_state(project_id, active_session_id=None)
                         break
         except asyncio.CancelledError:
             raise
@@ -396,7 +449,7 @@ class SerialManager:
             if writer:
                 await asyncio.to_thread(writer.close)
 
-    async def _attempt_reconnect(self, project_id: int, connection: _Connection, *, immediate: bool = False) -> bool:
+    async def _attempt_reconnect(self, project_id: int, connection: _Connection) -> bool:
         await connection.adapter.disconnect()
         attempts = self._settings.serial_reconnect_attempts
         for index in range(attempts):
@@ -410,19 +463,14 @@ class SerialManager:
                 recovery_action="Reconnect the cable or select another port.",
                 available_actions=RECOVERY_ACTIONS,
             )
-            if not immediate:
-                await self._sleep(RECONNECT_DELAYS[index])
-            immediate = False
-            available = self.list_ports()
-            matches = [item for item in available if self._matches(connection.identity, item)]
-            if len(matches) > 1:
-                self._set_error(
-                    project_id,
-                    SerialConnectionError("SERIAL_AMBIGUOUS_DEVICE", "Multiple devices match; select a port manually"),
-                    state="error",
-                )
+            await self._sleep(RECONNECT_DELAYS[index])
+            if connection.stopping:
                 return False
-            match = matches[0] if matches else None
+            try:
+                match = self._reconnect_target(connection.identity)
+            except SerialConnectionError as error:
+                self._set_error(project_id, error, state="error")
+                return False
             if match is None:
                 continue
             target_port = match.device

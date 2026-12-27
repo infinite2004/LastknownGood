@@ -106,3 +106,18 @@ def test_websocket_replays_current_connected_status(client, project):
     assert status["type"] == "serial_status"
     assert status["state"] == "connected"
     assert status["connected"] is True
+
+
+def test_serial_export_retains_full_closed_session(client, project):
+    pid = project["id"]
+    session = client.post(f"/api/v1/projects/{pid}/serial/connect", json={"port": FAKE_PORT, "baud_rate": 115200})
+    assert session.status_code == 200
+    sid = session.json()["id"]
+    time.sleep(0.5)
+    assert client.post(f"/api/v1/projects/{pid}/serial/disconnect").status_code == 204
+    rows = client.get(f"/api/v1/serial/sessions/{sid}").json()
+    exported = client.get(f"/api/v1/serial/sessions/{sid}/export")
+    assert exported.status_code == 200, exported.text
+    assert "Boot OK" in exported.text
+    assert len(exported.text.splitlines()) == len(rows)
+    assert f"serial-session-{sid}.txt" in exported.headers["Content-Disposition"]
