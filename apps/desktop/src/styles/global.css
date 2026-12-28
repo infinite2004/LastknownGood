@@ -573,3 +573,15 @@ pre.diff-summary { background: var(--bg); border: 1px solid var(--line); border-
 .checkpoint-report-file { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 0; }
 .checkpoint-report-file span { min-width: 0; }
 .checkpoint-report-file p { flex-basis: 100%; margin: 0; }
+
+
+/* The bench instrument is evidence-first, not another editor. */
+.toolchain-view { padding: 10px 12px; min-width: 0; overflow-wrap: anywhere; }
+.toolchain-header { flex-wrap: wrap; align-items: flex-start; }
+.toolchain-header h3, .toolchain-header p { margin: 0 0 4px; }
+.toolchain-header .row { flex-wrap: wrap; }
+.toolchain-receipts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 8px; }
+.toolchain-receipt { min-width: 0; }
+.toolchain-receipt p { margin: 4px 0; }
+.toolchain-receipt button { margin-top: 6px; }
+.toolchain-details { margin-top: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--radius); }

@@ -30,7 +30,7 @@ ALLOWED_EXTENSIONS: dict[str, set[str]] = {
     "image/png": {".png"},
     "text/csv": {".csv"},
     "text/markdown": {".markdown", ".md"},
-    "text/plain": {".txt"},
+    "text/plain": {".txt", ".ino", ".cpp", ".cc", ".c", ".h", ".hpp", ".ini"},
     "text/x-diff": {".diff", ".patch"},
     "text/x-log": {".log", ".out"},
 }
@@ -170,6 +170,9 @@ def _image_metadata(data: bytes, mime: str) -> dict[str, int]:
 
 
 def _detect_text_mime(text: str, filename: str) -> str:
+    # Explicit source files are UTF-8 text, not CSV merely because code contains commas.
+    if Path(filename).suffix.lower() in {".ino", ".cpp", ".cc", ".c", ".h", ".hpp", ".ini"}:
+        return "text/plain"
     stripped = text.lstrip("\ufeff\r\n\t ")
     try:
         json.loads(stripped)

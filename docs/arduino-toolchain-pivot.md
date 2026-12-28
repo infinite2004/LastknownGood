@@ -1,0 +1,38 @@
+# LastKnownGood — external toolchain verification layer
+
+The workbench is not a second IDE. Arduino IDE / Arduino CLI and later PlatformIO own source editing, dependency resolution, compilation, and operator-initiated upload. LastKnownGood owns evidence, diagnoses, test proposals, observed results, and immutable known-good checkpoints.
+
+## Boundaries and handoffs
+
+1. Link a specific source folder and board identity once. A saved board profile is a recorded claim, not proof of detected hardware.
+2. Run an explicit compile in the external tool. The v1 adapter executes only an operator-selected trusted Arduino CLI and sketch, with a fixed compile-only command, bounded compile process group and structured result. It copies the selected sketch bytes into an isolated source snapshot, compiles that snapshot, and checks both the original and snapshot again. Trusted build hooks are not sandboxed, and an escaped descendant is not prevented. It stores a local receipt with source-tree fingerprint, tool/core identifiers, FQBN, exit status and a conservative failure category. Raw logs are private and temporary; paths and raw logs are not in the receipt. The source fingerprint is not a dependency or binary attestation, nor proof of every transient file read; the reported no-upload field means the wrapper did not invoke upload, not that arbitrary build hooks are incapable of accessing hardware. Imported external receipts are untrusted claims.
+3. Attach the receipt via Evidence (JSON), or source directly as local .ino/.cpp/.h/.ini text. Eligibility is opt-in and cloud transmission still needs frozen-context review. Toolchain presents reported build outcomes, not actual hardware verification.
+4. Upload only in the existing tool after operator review; disconnect LastKnownGood serial first. Reconnect to the explicitly selected physical device with the correct baud. Photo from Ray-Ban/iPhone enters Capture Inbox, reviewed and attached; SDK streaming remains a separate gate.
+5. Classify host/toolchain, compiler, transport, and hardware symptoms separately. Record a safe next test and actual physical observation. A passing compile is not a passed flash, nor is a serial ACK proof of visible output.
+6. Save a known-good checkpoint only after the operator confirms the expected device behavior. Preserve comparison, evidence, recoverability and report provenance.
+
+## Interface changes
+
+Workspace instrument tabs: Serial monitor, Evidence, Toolchain. Toolchain is a compact handoff checklist, linked source/Git state, and scoped reported build receipts. Select a receipt to inspect original local evidence. No automated flash/camera/provider actions. Evidence accepts source text directly; no renaming required.
+
+## Next phases
+
+- Phase 1: explicit local receipt collection and display, validate failure and success, source changes, malformed/cross-project evidence. Initial interface uses existing evidence importer; not automatic inbox ingestion yet.
+- Phase 2: opt-in project-bound structured import inbox, content-digest deduplication and no automatic command execution, receipt/source comparison and provenance in frozen diagnosis. Add board discovery from external CLI as independent evidence, not identity authority.
+- Phase 3: PlatformIO adapter with equivalent receipts and editor handoff; user-owned serial lease, upload receipt only from actual external upload following permission; no hidden retries.
+- Phase 4: Ray-Ban physical capture, separate live provider approval and end-to-end real hardware test; benchmark across known injected failures and compare accuracy, time-to-safe-next-test, reproducibility. Preserve all existing user data, security and release gates.
+
+## Explicit CLI example
+
+```sh
+python3 scripts/arduino-build-receipt.py --arduino-cli /path/to/arduino-cli --sketch /path/to/TrustedSketch --fqbn arduino:avr:uno --output /path/to/new-build-receipt.json
+```
+
+Use trusted installed tools and trusted source only. Arduino platform compilation can invoke build hooks. The wrapper itself never invokes upload, changes IDE preferences or transmits evidence; trusted build hooks are not sandboxed; it requires explicit user invocation. The receipt is not signed. A future native app integration must not execute arbitrary project scripts automatically.
+
+## Phase 1 acceptance (local development, not a production release)
+- Official Arduino IDE Apple Silicon and native Arduino CLI installed. Actual UNO compile failed because the official AVR compiler executable is Intel-only on the host. The collector identified the failure from the real CLI JSON, not from a pre-written fixture. No upload was invoked.
+- Collector fixtures cover reported success, architecture failure, generic failure, malformed JSON, mutated snapshot, deterministic fingerprint/symlink rejection, and timed-out compiler process-group cleanup. Raw compiler errors are not copied into v1 receipts.
+- Isolated production web build and local mock backend: two synthetic receipts (success and architecture failure) plus a direct .ino source were attached with AI eligibility off. The Toolchain tab rendered both, opened exact persisted local evidence, and displayed no evidence in a second project. Serial monitoring of a simulated port was connected, deliberately disconnected, reselected and connected again; two distinct sessions survived backend restart, disconnected, with no write failures reported. The distinct new session displayed only its own data. No physical serial device was opened by this test.
+- Compact desktop layout verified at 1280 by 800: both receipt panels fit in the instrument viewport with no horizontal document or dock overflow.
+- Actual successful UNO compile/upload, OLED hardware acceptance, automatic project-bound receipt ingestion, live cloud diagnosis quality and signing/release remain unverified; do not claim them as complete.

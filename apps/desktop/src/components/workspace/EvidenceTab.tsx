@@ -12,8 +12,8 @@ import { useUiStore } from "../../stores/ui";
 const EVIDENCE_TYPES = [
   { value: "wiring_photo", label: "Wiring photo" },
   { value: "component_photo", label: "Component photo" },
-  { value: "serial_log", label: "Serial or compiler log" },
-  { value: "firmware_diff", label: "Firmware diff" },
+  { value: "serial_log", label: "Serial / build receipt or log" },
+  { value: "firmware_diff", label: "Firmware source or diff" },
   { value: "screenshot", label: "Screenshot" },
   { value: "notes", label: "Notes or document" },
 ] as const;

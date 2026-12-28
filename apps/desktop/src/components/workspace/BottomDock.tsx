@@ -8,7 +8,7 @@ import { FirmwareTab } from "./FirmwareTab";
 const TABS = [
   { id: "serial", label: "Serial monitor" },
   { id: "evidence", label: "Evidence" },
-  { id: "firmware", label: "Firmware" },
+  { id: "firmware", label: "Toolchain" },
 ] as const;
 
 export function BottomDock({ state }: { state: ProjectState }) {
@@ -53,7 +53,7 @@ export function BottomDock({ state }: { state: ProjectState }) {
       <div className="dock-body" role="tabpanel" id={`${groupId}-panel`} aria-labelledby={`${groupId}-${tab}`} tabIndex={0}>
         {tab === "serial" && <SerialMonitor key={state.project.id} state={state} />}
         {tab === "evidence" && <EvidenceTab projectId={state.project.id} provenance={state.diagnosis_provenance?.diagnosis_id === state.latest_diagnosis?.id ? state.diagnosis_provenance : null} />}
-        {tab === "firmware" && <FirmwareTab state={state} />}
+        {tab === "firmware" && <FirmwareTab key={state.project.id} state={state} />}
       </div>
     </section>
   );

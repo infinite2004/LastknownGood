@@ -59,6 +59,9 @@ def test_pending_0001_database_is_backed_up_and_migrated_to_extraction_schema(tm
     ("name", "content", "detected"),
     [
         ("notes.txt", b"Boot OK\nBUSY = HIGH\n", "text/plain"),
+        ("main.cpp", b"void setup() { f(1,2); }\nvoid loop() { f(3,4); }\n", "text/plain"),
+        ("Sketch.ino", b"void setup() {}\nvoid loop() {}\n", "text/plain"),
+        ("platformio.ini", b"[env:uno]\nboard = uno\n", "text/plain"),
         ("state.json", b'{"busy": true, "pin": 25}', "application/json"),
         ("readings.csv", b"time,value\n0,high\n1,high\n", "text/csv"),
         ("notes.md", b"# Observation\n\nBUSY remains high.\n", "text/markdown"),

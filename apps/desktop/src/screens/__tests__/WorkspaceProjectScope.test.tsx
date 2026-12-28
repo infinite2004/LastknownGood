@@ -50,7 +50,7 @@ function makeState(project: Project): ProjectState {
   };
 }
 
-function installBackend() {
+function installBackend(buildEvidence: unknown[] = []) {
   const project1 = makeProject(1, "Alpha Bench", "working");
   const project2 = makeProject(2, "Beta Bench", "broken");
   const states: Record<string, ProjectState> = {
@@ -83,6 +83,7 @@ function installBackend() {
       if (path === "/settings/evidence-limits") return json({ max_bytes: 10485760, extensions: [".txt", ".png"] });
       if (path in states) return json(states[path]);
       if (path === "/devices/serial-ports") return json([]);
+      if (path === "/projects/1/evidence") return json(buildEvidence);
       if (path.endsWith("/serial/status")) return json(serialStatus);
       if (path.endsWith("/serial/sessions") || path.endsWith("/timeline") || path.endsWith("/evidence") || path.endsWith("/jobs")) {
         return json([]);
@@ -176,7 +177,7 @@ describe("local UI project scope", () => {
     const tablist = screen.getByRole("tablist", { name: "Workspace instruments" });
     const serial = within(tablist).getByRole("tab", { name: "Serial monitor" });
     const evidence = within(tablist).getByRole("tab", { name: "Evidence" });
-    const firmware = within(tablist).getByRole("tab", { name: "Firmware" });
+    const firmware = within(tablist).getByRole("tab", { name: "Toolchain" });
     expect(serial).toHaveAttribute("tabindex", "0");
     expect(evidence).toHaveAttribute("tabindex", "-1");
     serial.focus();
@@ -187,7 +188,7 @@ describe("local UI project scope", () => {
     expect(panel.id).toBe(evidence.getAttribute("aria-controls"));
     await user.keyboard("{End}");
     expect(firmware).toHaveFocus();
-    expect(screen.getByRole("tabpanel", { name: "Firmware" })).toBeInTheDocument();
+    expect(screen.getByRole("tabpanel", { name: "Toolchain" })).toBeInTheDocument();
     await user.keyboard("{ArrowRight}");
     expect(serial).toHaveFocus();
     await user.keyboard("{ArrowLeft}");
@@ -200,6 +201,39 @@ describe("local UI project scope", () => {
     await waitFor(() => expect(screen.getByRole("region", { name: "Project state" })).toHaveTextContent("Beta Bench"));
     expect(screen.getByRole("tab", { name: "Serial monitor" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("tabpanel", { name: "Serial monitor" })).toBeInTheDocument();
+  });
+
+  it("shows only complete project-scoped build receipts and opens local evidence", async () => {
+    const receipt = {
+      format: "lkg-external-build-receipt-v1", recorded_at: "2026-12-28T07:24:43+00:00",
+      tool: "arduino-cli", tool_version: "1.6.0", board_fqbn: "arduino:avr:uno",
+      platform_version: "1.8.8", sketch: "Example.ino", source_sha256: "a".repeat(64), source_scope: "sketch-tree",
+      exit_code: 1, success: false, error_class: "host_toolchain_architecture", error: "Host architecture",
+      upload_performed: false, physical_test_performed: false,
+    };
+    const item = { id: 10, project_id: 1, title: "Arduino build", type: "serial_log", created_at: "2026-12-28T07:24:43Z",
+      source: "local_upload", file_path: "receipt.json", mime_type: "application/json", extraction_status: "complete",
+      extracted_text: JSON.stringify(receipt), extraction_metadata: {}, include_in_ai_context: false };
+    installBackend([item, { ...item, id: 11, project_id: 2 }, { ...item, id: 12, extraction_status: "pending" }, {
+      ...item, id: 13, extracted_text: JSON.stringify({...receipt, upload_performed: true}),
+    }]);
+    const user = userEvent.setup();
+    renderApp("/projects/1");
+    await screen.findByRole("region", { name: "Project state" });
+    await user.click(screen.getByRole("tab", { name: "Toolchain" }));
+    const card = await screen.findByRole("article", {name: "Build receipt 10"});
+    expect(card).toHaveTextContent("Host compiler architecture");
+    expect(card).toHaveTextContent("physical test not performed");
+    expect(screen.queryByRole("article", {name: "Build receipt 11"})).not.toBeInTheDocument();
+    expect(screen.queryByRole("article", {name: "Build receipt 12"})).not.toBeInTheDocument();
+    expect(screen.queryByRole("article", {name: "Build receipt 13"})).not.toBeInTheDocument();
+    await user.click(within(card).getByRole("button", {name: "Inspect local receipt #10"}));
+    expect(useUiStore.getState().selectedEvidenceId).toBe(10);
+    expect(screen.getByRole("tab", {name: "Evidence"})).toHaveAttribute("aria-selected", "true");
+    await user.click(screen.getByRole("button", {name: "Switch to project 2"}));
+    await waitFor(() => expect(screen.getByRole("region", {name: "Project state"})).toHaveTextContent("Beta Bench"));
+    await user.click(screen.getByRole("tab", {name: "Toolchain"}));
+    expect(await screen.findByText("No validated-format build receipts attached yet.")).toBeInTheDocument();
   });
 
   it("keeps left-nav links on existing routes and preserves project identity and status", async () => {
