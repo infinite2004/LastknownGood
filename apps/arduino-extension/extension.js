@@ -26,11 +26,11 @@ async function activate(context) {
     getChildren: () => {
       const current = capture(api);
       const result = rows(current).map(([name,value]) => ({name,value}));
-      result.push({name:"Diagnose copied Arduino output",value:"Copy Output in Arduino, then click", command:"lastknowngood.diagnoseOutput"});
+      result.push({name:"Diagnose copied Arduino output",value:"Copy Output, then double-click", command:"lastknowngood.diagnoseOutput"});
       if (diagnostic && sameContext(diagnostic,current)) {
         result.push({name:"Copied output",value:descriptions[diagnostic.error_class][0] + " (copied log only)"});
         result.push({name:"Next check",value:descriptions[diagnostic.error_class][1]});
-        result.push({name:"Save to LastKnownGood",value:"Review log and queue for matching project",command:"lastknowngood.saveDiagnostic"});
+        result.push({name:"Save to LastKnownGood",value:"Double-click to review and queue",command:"lastknowngood.saveDiagnostic"});
       }
       return result;
     },

@@ -2,7 +2,7 @@
 
 import hashlib
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -82,3 +82,47 @@ def test_inconsistent_classifier_rejected(client: Any, project: Any, tmp_path: P
     endpoint = _link(client, project, sketch)
     _stage(tmp_path, sketch, error_class="port_transport")
     assert client.post(endpoint).status_code == 409
+
+
+def test_history_lists_metadata_only_and_imports_exact_selection(client: Any, project: Any, tmp_path: Path) -> None:
+    sketch = tmp_path / "Foo"
+    endpoint = _link(client, project, sketch).removesuffix("/import-latest")
+    assert client.get(endpoint).json() == []
+    old = _stage(tmp_path, sketch, captured_at=(datetime.now(UTC) - timedelta(minutes=2)).isoformat())
+    old_digest = old.stem.rsplit("-", 1)[1]
+    newer = _stage(tmp_path, sketch, output="fatal error: Wire.h: No such file or directory", error_class="source_or_library")
+    new_digest = newer.stem.rsplit("-", 1)[1]
+    other = _stage(tmp_path, tmp_path / "Other")
+    other_digest = other.stem.rsplit("-", 1)[1]
+    records = client.get(endpoint).json()
+    assert [item["digest"] for item in records] == [new_digest, old_digest]
+    assert all(item["status"] == "pending" and "output" not in item and "sketch_path" not in item for item in records)
+    assert client.post(f"{endpoint}/{other_digest}/import").status_code == 404
+    assert client.post(f"{endpoint}/not-a-digest/import").status_code == 422
+    selected = client.post(f"{endpoint}/{old_digest}/import")
+    assert selected.status_code == 200, selected.text
+    evidence = selected.json()
+    assert evidence["checksum"] == old_digest and not evidence["include_in_ai_context"]
+    assert client.post(f"{endpoint}/{old_digest}/import").json()["id"] == evidence["id"]
+    rows = client.get(endpoint).json()
+    assert [item["status"] for item in rows] == ["pending", "attached"]
+    assert rows[1]["evidence_id"] == evidence["id"]
+    assert client.delete(f"/api/v1/evidence/{evidence['id']}").status_code == 204
+    assert client.get(endpoint).json()[1]["status"] == "removed"
+    assert client.post(f"{endpoint}/{old_digest}/import").status_code == 409
+    assert client.post(f"{endpoint}/{new_digest}/import").json()["checksum"] == new_digest
+
+
+def test_selected_inbox_does_not_follow_tampered_receipt_or_relinked_project(client: Any, project: Any, tmp_path: Path) -> None:
+    sketch = tmp_path / "Foo"
+    endpoint = _link(client, project, sketch).removesuffix("/import-latest")
+    receipt = _stage(tmp_path, sketch)
+    digest = client.get(endpoint).json()[0]["digest"]
+    receipt.write_bytes(b"tampered")
+    assert client.post(f"{endpoint}/{digest}/import").status_code == 409
+    receipt.unlink()
+    _stage(tmp_path, sketch)
+    assert client.get(endpoint).status_code == 200
+    _link(client, project, tmp_path / "Bar")
+    assert client.get(endpoint).json() == []
+    assert client.post(f"{endpoint}/{digest}/import").status_code == 404

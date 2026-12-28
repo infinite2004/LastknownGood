@@ -2,7 +2,7 @@
   "name": "lastknowngood-arduino",
   "displayName": "LastKnownGood Bench",
   "description": "Local, read-only Arduino IDE bench context and evidence handoff.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "publisher": "lastknowngood",
   "engines": {
     "vscode": "^1.78.0"

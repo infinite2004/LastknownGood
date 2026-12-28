@@ -76,18 +76,18 @@ def _digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def latest_receipt(root: Path, sketch_path: str) -> tuple[ArduinoDiagnostic, bytes, str]:
+def list_receipts(root: Path, sketch_path: str) -> list[tuple[ArduinoDiagnostic, bytes, str]]:
     """Read a bounded private directory by FD; refuse links and invalid receipts."""
     if not all(hasattr(os, key) for key in ("getuid", "O_DIRECTORY", "O_NOFOLLOW", "O_NONBLOCK")):
         raise ApplicationError(status_code=409, detail="Private Arduino inbox handoff is not supported on this platform.")
     prefix = _digest(sketch_path.encode("utf-8"))
     pattern = re.compile(prefix + r"-([0-9a-f]{64})\.json")
     directory = root / "arduino-inbox"
-    candidate: tuple[ArduinoDiagnostic, bytes, str] | None = None
+    candidates: list[tuple[ArduinoDiagnostic, bytes, str]] = []
     try:
         directory_fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-    except FileNotFoundError as error:
-        raise ApplicationError(status_code=404, detail="No reviewed Arduino output has been saved to the inbox.") from error
+    except FileNotFoundError:
+        return []
     except OSError as error:
         raise ApplicationError(status_code=409, detail="Private Arduino inbox is unavailable.") from error
     try:
@@ -128,10 +128,23 @@ def latest_receipt(root: Path, sketch_path: str) -> tuple[ArduinoDiagnostic, byt
                     raise ApplicationError(
                         status_code=409, detail="An Arduino inbox receipt is invalid; no output was imported."
                     ) from error
-                if candidate is None or (record.captured_at, match[1]) > (candidate[0].captured_at, candidate[2]):
-                    candidate = (record, raw, match[1])
+                candidates.append((record, raw, match[1]))
     finally:
         os.close(directory_fd)
-    if candidate is None:
+    return sorted(candidates, key=lambda candidate: (candidate[0].captured_at, candidate[2]), reverse=True)
+
+
+def latest_receipt(root: Path, sketch_path: str) -> tuple[ArduinoDiagnostic, bytes, str]:
+    receipts = list_receipts(root, sketch_path)
+    if not receipts:
         raise ApplicationError(status_code=404, detail="No saved Arduino output matches this project's linked sketch.")
-    return candidate
+    return receipts[0]
+
+
+def selected_receipt(root: Path, sketch_path: str, digest: str) -> tuple[ArduinoDiagnostic, bytes, str]:
+    if not re.fullmatch(r"[0-9a-f]{64}", digest):
+        raise ApplicationError(status_code=422, detail="Invalid Arduino receipt ID.")
+    for receipt in list_receipts(root, sketch_path):
+        if receipt[2] == digest:
+            return receipt
+    raise ApplicationError(status_code=404, detail="The selected Arduino receipt is not in this linked sketch's inbox.")

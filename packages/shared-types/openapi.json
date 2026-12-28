@@ -1,6 +1,62 @@
 {
   "components": {
     "schemas": {
+      "ArduinoInboxEntryOut": {
+        "properties": {
+          "board_fqbn": {
+            "title": "Board Fqbn",
+            "type": "string"
+          },
+          "captured_at": {
+            "format": "date-time",
+            "title": "Captured At",
+            "type": "string"
+          },
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "error_class": {
+            "enum": [
+              "host_architecture",
+              "source_or_library",
+              "port_transport",
+              "unknown"
+            ],
+            "title": "Error Class",
+            "type": "string"
+          },
+          "evidence_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Id"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "attached",
+              "removed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "digest",
+          "captured_at",
+          "board_fqbn",
+          "error_class",
+          "status"
+        ],
+        "title": "ArduinoInboxEntryOut",
+        "type": "object"
+      },
       "BoardProfileOut": {
         "properties": {
           "architecture": {
@@ -6394,6 +6450,53 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/arduino-inbox": {
+      "get": {
+        "description": "Read only reviewed receipt metadata for an exact, unambiguous project.",
+        "operationId": "arduino_inbox_api_v1_projects__project_id__arduino_inbox_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ArduinoInboxEntryOut"
+                  },
+                  "title": "Response Arduino Inbox Api V1 Projects  Project Id  Arduino Inbox Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Arduino Inbox",
+        "tags": [
+          "diagnosis"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/arduino-inbox/import-latest": {
       "post": {
         "description": "Explicit local copy from the private inbox, never from arbitrary paths.",
@@ -6432,6 +6535,58 @@
           }
         },
         "summary": "Import Arduino Error",
+        "tags": [
+          "diagnosis"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/arduino-inbox/{digest}/import": {
+      "post": {
+        "description": "Import the exact listed digest; a newer receipt never changes this selection.",
+        "operationId": "import_selected_arduino_error_api_v1_projects__project_id__arduino_inbox__digest__import_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "digest",
+            "required": true,
+            "schema": {
+              "title": "Digest",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Selected Arduino Error",
         "tags": [
           "diagnosis"
         ]

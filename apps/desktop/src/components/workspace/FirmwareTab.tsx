@@ -1,6 +1,7 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { ProjectState } from "@shared/api";
-import { useEvidence, useImportArduinoError } from "../../api/hooks";
+import { useEvidence, useArduinoInbox, useImportArduinoError } from "../../api/hooks";
 import { useUiStore } from "../../stores/ui";
 import { parseBuildReceipt } from "./buildReceipt";
 import { parseArduinoContext, parseArduinoDiagnostic, matchesArduinoSketch } from "./arduinoContext";
@@ -21,6 +22,8 @@ export function FirmwareTab({ state }: { state: ProjectState }) {
   const firmwarePath = state.project.firmware_path;
   const evidence = useEvidence(projectId);
   const importArduino = useImportArduinoError(projectId);
+  const [showInbox, setShowInbox] = useState(false);
+  const inbox = useArduinoInbox(projectId,firmwarePath,showInbox);
   const setTab = useUiStore(s => s.setBottomTab);
   const selectEvidence = useUiStore(s => s.selectEvidence);
   const receipts = (evidence.data ?? []).flatMap(item => {
@@ -51,13 +54,33 @@ export function FirmwareTab({ state }: { state: ProjectState }) {
     </div>
     <section aria-label="Arduino copied output">
       <div className="row-between"><h3>Arduino diagnostics</h3>
-        <button disabled={!firmwarePath || importArduino.isPending} onClick={()=>importArduino.mutate()}>
+        <button disabled={!firmwarePath || importArduino.isPending} onClick={()=>importArduino.mutate(undefined)}>
           {importArduino.isPending?"Importing…":"Import latest Arduino error"}
         </button>
       </div>
-      <p className="small dim">In Arduino, copy error messages, click Diagnose copied Arduino output, then review and save. Import here to attach the latest reviewed output for this exact linked sketch. No automatic AI sharing.</p>
+      <p className="small dim">In Arduino, copy error messages, double-click Diagnose copied Arduino output (or use the command palette), then review and save. Import the latest reviewed output or select an older receipt for this exact linked sketch. No automatic AI sharing.</p>
       {importArduino.isError && <p role="alert" className="small callout error">{importArduino.error.message}</p>}
       {importArduino.isSuccess && importArduino.data.project_id===projectId && <p role="status" className="small">Evidence #{importArduino.data.id} saved locally. No duplicate added on reimport.</p>}
+      <div className="row section-gap">
+        <button aria-expanded={showInbox} disabled={!firmwarePath} onClick={()=>setShowInbox(v=>!v)}>{showInbox?"Hide Arduino inbox":"Review Arduino inbox"}</button>
+        {showInbox && <button disabled={inbox.isFetching} onClick={()=>{void inbox.refetch();}}>Refresh inbox</button>}
+      </div>
+      {showInbox && <section className="section-gap" aria-label="Reviewed Arduino inbox">
+        <p className="small dim">Only this linked sketch. A receipt describes copied output, not a verified latest build. Choose which reviewed record to attach.</p>
+        {inbox.isPending ? <p role="status" className="small">Loading reviewed receipts…</p> :
+          inbox.isError ? <p role="alert" className="small callout error">{inbox.error.message}</p> :
+          inbox.data.length===0 ? <p className="small dim">No reviewed receipts saved for this sketch.</p> :
+          inbox.data.map(receipt=><article className="evidence-card" key={receipt.digest} aria-label={`Inbox receipt ${receipt.digest.slice(0,8)}`}>
+            <div className="row-between"><strong>{labels[receipt.error_class]}</strong><span>{receipt.status==="pending"?"Ready to attach":receipt.status==="attached"?"Attached":"Removed from evidence"}</span></div>
+            <p className="small">{receipt.board_fqbn} · {formatTime(receipt.captured_at)}</p>
+            <p className="small dim">Receipt {receipt.digest.slice(0,12)}</p>
+            {receipt.status==="pending" ?
+              <button disabled={importArduino.isPending} onClick={()=>importArduino.mutate(receipt.digest)}>Attach reviewed receipt {receipt.digest.slice(0,8)}</button> :
+              receipt.status==="attached" && typeof receipt.evidence_id==="number" ?
+                <button onClick={()=>{if(typeof receipt.evidence_id==="number")selectEvidence(receipt.evidence_id);}}>Inspect attached evidence #{receipt.evidence_id}</button> :
+                <p className="small dim">Not restored automatically.</p>}
+          </article>)}
+      </section>}
       {diagnostics.map(({item,diagnostic})=><article className="evidence-card" key={item.id} aria-label={`Arduino diagnostic ${item.id}`}>
         <div className="row-between"><strong>{labels[diagnostic.error_class]}</strong><span>{matchesArduinoSketch(firmwarePath,diagnostic.sketch_path)?"Linked path matches":"Check linked sketch path"}</span></div>
         <p className="small">{diagnostic.board_fqbn} · {formatTime(diagnostic.captured_at)}</p>

@@ -8,7 +8,7 @@ import type {
   SerialSession, TimelineEvent,
 } from "@shared/api";
 import type {
-  DiagnosisOutboundCandidatePreview, DiagnosisOutboundCandidateRequest, FrozenDiagnosisSubmissionRequest,
+  ArduinoInboxEntryOut, DiagnosisOutboundCandidatePreview, DiagnosisOutboundCandidateRequest, FrozenDiagnosisSubmissionRequest,
 } from "@shared/generated/models";
 import { del, get, patch, post, postForm } from "./client";
 
@@ -187,12 +187,22 @@ export function useUploadEvidence(projectId: number) {
     onSettled: invalidate,
   });
 }
+export function useArduinoInbox(projectId: number, linkedPath: string|null, enabled: boolean) {
+  return useQuery({
+    queryKey: ["projects",projectId,"arduino-inbox",linkedPath],
+    queryFn: () => get<ArduinoInboxEntryOut[]>(`/projects/${projectId}/arduino-inbox`),
+    enabled: enabled && !!linkedPath,
+    retry: false,
+  });
+}
 export function useImportArduinoError(projectId: number) {
   const invalidate = useInvalidator(projectId);
   return useMutation({
     retry: false,
     mutationKey: ["arduino-inbox", projectId],
-    mutationFn: () => post<Evidence>(`/projects/${projectId}/arduino-inbox/import-latest`),
+    mutationFn: (digest?: string) => post<Evidence>(digest
+      ? `/projects/${projectId}/arduino-inbox/${encodeURIComponent(digest)}/import`
+      : `/projects/${projectId}/arduino-inbox/import-latest`),
     onSettled: invalidate,
   });
 }

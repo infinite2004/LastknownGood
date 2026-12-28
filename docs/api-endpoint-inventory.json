@@ -2878,7 +2878,68 @@
       "deprecated": false,
       "direct_test_call_sites": [],
       "errors": [
-        "409",
+        "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
+      ],
+      "filesystem_network": "Bounded evidence files/context; approved cloud generation or explicit health only; jobs use independent sessions.",
+      "frontend_callers": [
+        "apps/desktop/src/api/hooks.ts"
+      ],
+      "handler": "app.api.routes.diagnosis.arduino_inbox",
+      "method": "GET",
+      "missing_tests": "No exact literal call-site match. May be covered indirectly; add targeted regression for changed behavior.",
+      "observed_handler_checks": [],
+      "openapi_included": true,
+      "ownership": "Project/evidence/diagnosis/job lookups; context and result association checks enforce project ownership.",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "project_id",
+          "required": true,
+          "schema": {
+            "title": "Project Id",
+            "type": "integer"
+          }
+        }
+      ],
+      "path": "/api/v1/projects/{project_id}/arduino-inbox",
+      "recommended_action": "Desktop uses diagnosis-jobs; keep synchronous/regenerate compatibility. Cloud retry requires new review; offline fallback is explicit.",
+      "request_schema": {},
+      "response_schema": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/ArduinoInboxEntryOut"
+                },
+                "title": "Response Arduino Inbox Api V1 Projects  Project Id  Arduino Inbox Get",
+                "type": "array"
+              }
+            }
+          },
+          "description": "Successful Response"
+        },
+        "422": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HTTPValidationError"
+              }
+            }
+          },
+          "description": "Validation Error"
+        }
+      },
+      "side_effects": "Read/prepare response; see handler/service effects below.",
+      "source": "apps/backend/app/api/routes/diagnosis.py",
+      "transaction": "Commit/rollback + artifact callbacks before response (function-scoped get_db)."
+    },
+    {
+      "authentication": "LaunchAuthMiddleware: per-launch Bearer + allowed Origin",
+      "coverage_limit": "Static literal route references only; not measured branch coverage or a claim every behavior is tested.",
+      "deprecated": false,
+      "direct_test_call_sites": [],
+      "errors": [
         "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
       ],
       "filesystem_network": "Bounded evidence files/context; approved cloud generation or explicit health only; jobs use independent sessions.",
@@ -2903,6 +2964,73 @@
         }
       ],
       "path": "/api/v1/projects/{project_id}/arduino-inbox/import-latest",
+      "recommended_action": "Desktop uses diagnosis-jobs; keep synchronous/regenerate compatibility. Cloud retry requires new review; offline fallback is explicit.",
+      "request_schema": {},
+      "response_schema": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvidenceOut"
+              }
+            }
+          },
+          "description": "Successful Response"
+        },
+        "422": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HTTPValidationError"
+              }
+            }
+          },
+          "description": "Validation Error"
+        }
+      },
+      "side_effects": "Shared diagnosis orchestration; exact cloud consent, revision/image/fingerprint checks, single-flight and durable request receipts; tombstones retain historical IDs.",
+      "source": "apps/backend/app/api/routes/diagnosis.py",
+      "transaction": "Commit/rollback + artifact callbacks before response (function-scoped get_db)."
+    },
+    {
+      "authentication": "LaunchAuthMiddleware: per-launch Bearer + allowed Origin",
+      "coverage_limit": "Static literal route references only; not measured branch coverage or a claim every behavior is tested.",
+      "deprecated": false,
+      "direct_test_call_sites": [],
+      "errors": [
+        "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
+      ],
+      "filesystem_network": "Bounded evidence files/context; approved cloud generation or explicit health only; jobs use independent sessions.",
+      "frontend_callers": [
+        "apps/desktop/src/api/hooks.ts"
+      ],
+      "handler": "app.api.routes.diagnosis.import_selected_arduino_error",
+      "method": "POST",
+      "missing_tests": "No exact literal call-site match. May be covered indirectly; add targeted regression for changed behavior.",
+      "observed_handler_checks": [],
+      "openapi_included": true,
+      "ownership": "Project/evidence/diagnosis/job lookups; context and result association checks enforce project ownership.",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "project_id",
+          "required": true,
+          "schema": {
+            "title": "Project Id",
+            "type": "integer"
+          }
+        },
+        {
+          "in": "path",
+          "name": "digest",
+          "required": true,
+          "schema": {
+            "title": "Digest",
+            "type": "string"
+          }
+        }
+      ],
+      "path": "/api/v1/projects/{project_id}/arduino-inbox/{digest}/import",
       "recommended_action": "Desktop uses diagnosis-jobs; keep synchronous/regenerate compatibility. Cloud retry requires new review; offline fallback is explicit.",
       "request_schema": {},
       "response_schema": {

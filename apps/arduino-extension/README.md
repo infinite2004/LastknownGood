@@ -18,14 +18,14 @@ No AI consent, credentials or application database is transferred.
 ## Copied error handoff (macOS)
 
 Use Arduino normally. On a failed Verify, use Arduino's Copy Error Messages,
-then click **Diagnose copied Arduino output** in the Bench sidebar. A bounded
+then double-click **Diagnose copied Arduino output** in the Bench sidebar. A bounded
 local heuristic classifies the copied log; it never treats a historical IDE
-compile summary as success for this attempt. Click **Save to LastKnownGood**,
+compile summary as success for this attempt. Double-click **Save to LastKnownGood**,
 review all copied text and the current sketch/board in the confirmation dialog,
 and confirm. Sensitive text must be removed before saving. This stages a private
 digest-named JSON receipt (no credentials or direct database access). In the
 matching LastKnownGood project, select **Toolchain → Import latest Arduino
-error**. The desktop rejects ambiguous sketch links, invalid files, and links
+error** or open **Review Arduino inbox** to select an earlier reviewed receipt. The desktop rejects ambiguous sketch links, invalid files, and links
 outside the fixed inbox; identical imports return the original record and AI
 eligibility is off. No upload, serial claim, cloud send, or automatic hardware
 diagnosis. Up to 64 staged files are retained; do not delete until backed up or
@@ -37,7 +37,7 @@ physical device. No automatic capture of the IDE's last Verify is asserted.
 ## Local build and installation
 
 From this directory, `node --test test/*.test.js` then
-`python3 package-vsix.py /absolute/path/to/lastknowngood-arduino-0.2.0.vsix`.
+`python3 package-vsix.py /absolute/path/to/lastknowngood-arduino-0.2.1.vsix`.
 Arduino's documented user plugin folder is `~/.arduinoIDE/plugins` on macOS.
 Save open sketches and quit Arduino IDE before installing the VSIX there;
 relaunch and select a sketch. To uninstall, quit IDE and remove only this VSIX.

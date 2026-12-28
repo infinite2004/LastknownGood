@@ -7,10 +7,12 @@ import io
 import json
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Literal
 
 import anyio
 from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from starlette.datastructures import Headers
 
@@ -39,7 +41,7 @@ from app.schemas.contracts import (
     ObservationOut,
 )
 from app.services import projects as project_service
-from app.services.arduino_inbox import latest_receipt, normalize_sketch
+from app.services.arduino_inbox import latest_receipt, list_receipts, normalize_sketch, selected_receipt
 from app.services.diagnosis.service import preview_diagnosis, run_diagnosis, serialize_diagnosis
 from app.services.downloads import prepare_download
 from app.services.evidence_extraction import ALLOWED_EXTENSIONS, EvidenceExtractionError, store_and_extract_upload
@@ -203,21 +205,66 @@ async def upload_evidence(
 _arduino_import_lock = asyncio.Lock()
 
 
-@diagnosis_router.post("/projects/{project_id}/arduino-inbox/import-latest", response_model=EvidenceOut)
-async def import_arduino_error(project_id: int, db: Session = Depends(get_db, scope="function")) -> Evidence:
-    """Explicit local copy from the private inbox, never from arbitrary paths."""
+class ArduinoInboxEntryOut(BaseModel):
+    digest: str
+    captured_at: datetime
+    board_fqbn: str
+    error_class: Literal["host_architecture", "source_or_library", "port_transport", "unknown"]
+    status: Literal["pending", "attached", "removed"]
+    evidence_id: int | None = None
+
+
+def _linked_arduino_sketch(db: Session, project_id: int) -> str:
+    project = project_service.get_project_or_404(db, project_id)
+    sketch = normalize_sketch(project.firmware_path)
+    if sketch is None:
+        raise HTTPException(status_code=409, detail="Link the exact Arduino sketch folder first.")
+    matches = [
+        row.id for row in db.query(Project).filter(Project.archived_at.is_(None)).all() if normalize_sketch(row.firmware_path) == sketch
+    ]
+    if matches != [project_id]:
+        raise HTTPException(status_code=409, detail="More than one project links this sketch. Resolve the ambiguity first.")
+    return sketch
+
+
+@diagnosis_router.get("/projects/{project_id}/arduino-inbox", response_model=list[ArduinoInboxEntryOut])
+def arduino_inbox(project_id: int, db: Session = Depends(get_db, scope="function")) -> list[ArduinoInboxEntryOut]:
+    """Read only reviewed receipt metadata for an exact, unambiguous project."""
+    sketch = _linked_arduino_sketch(db, project_id)
+    receipts = list_receipts(get_settings().data_dir, sketch)
+    digests = [receipt[2] for receipt in receipts]
+    attached = {
+        row.checksum: row
+        for row in db.query(Evidence)
+        .filter(Evidence.project_id == project_id, Evidence.checksum.in_(digests))
+        .order_by(Evidence.id.desc())
+        .all()
+    }
+    out = []
+    for record, _, digest in receipts:
+        evidence = attached.get(digest)
+        out.append(
+            ArduinoInboxEntryOut(
+                digest=digest,
+                captured_at=record.captured_at,
+                board_fqbn=record.board_fqbn,
+                error_class=record.error_class,
+                status="pending" if evidence is None else "removed" if evidence.deleted_at is not None else "attached",
+                evidence_id=evidence.id if evidence is not None else None,
+            )
+        )
+    return out
+
+
+async def _import_arduino_error(project_id: int, db: Session, digest: str | None = None) -> Evidence:
     async with _arduino_import_lock:
-        project = project_service.get_project_or_404(db, project_id)
-        sketch = normalize_sketch(project.firmware_path)
-        if sketch is None:
-            raise HTTPException(status_code=409, detail="Link the exact Arduino sketch folder first.")
-        matches = [
-            row.id for row in db.query(Project).filter(Project.archived_at.is_(None)).all() if normalize_sketch(row.firmware_path) == sketch
-        ]
-        if matches != [project_id]:
-            raise HTTPException(status_code=409, detail="More than one project links this sketch. Resolve the ambiguity first.")
-        _, raw, checksum = latest_receipt(get_settings().data_dir, sketch)
-        duplicate = db.query(Evidence).filter_by(project_id=project_id, checksum=checksum).first()
+        sketch = _linked_arduino_sketch(db, project_id)
+        _, raw, checksum = (
+            selected_receipt(get_settings().data_dir, sketch, digest)
+            if digest is not None
+            else latest_receipt(get_settings().data_dir, sketch)
+        )
+        duplicate = db.query(Evidence).filter_by(project_id=project_id, checksum=checksum).order_by(Evidence.id).first()
         if duplicate is not None:
             if duplicate.deleted_at is not None:
                 raise HTTPException(
@@ -229,7 +276,7 @@ async def import_arduino_error(project_id: int, db: Session = Depends(get_db, sc
             filename=f"arduino-error-{checksum[:16]}.json",
             headers=Headers({"content-type": "application/json"}),
         )
-        result = await upload_evidence(
+        return await upload_evidence(
             project_id,
             type="error_message",
             title="Arduino copied output",
@@ -238,7 +285,18 @@ async def import_arduino_error(project_id: int, db: Session = Depends(get_db, sc
             file=upload,
             db=db,
         )
-        return result
+
+
+@diagnosis_router.post("/projects/{project_id}/arduino-inbox/import-latest", response_model=EvidenceOut)
+async def import_arduino_error(project_id: int, db: Session = Depends(get_db, scope="function")) -> Evidence:
+    """Explicit local copy from the private inbox, never from arbitrary paths."""
+    return await _import_arduino_error(project_id, db)
+
+
+@diagnosis_router.post("/projects/{project_id}/arduino-inbox/{digest}/import", response_model=EvidenceOut)
+async def import_selected_arduino_error(project_id: int, digest: str, db: Session = Depends(get_db, scope="function")) -> Evidence:
+    """Import the exact listed digest; a newer receipt never changes this selection."""
+    return await _import_arduino_error(project_id, db, digest)
 
 
 @diagnosis_router.get("/evidence/{evidence_id}/content")

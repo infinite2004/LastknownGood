@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, useNavigate } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ArduinoInboxEntryOut } from "@shared/generated/models";
 import type { Project, ProjectState } from "@shared/api";
 import App from "../../App";
 import { useUiStore } from "../../stores/ui";
@@ -51,7 +52,7 @@ function makeState(project: Project): ProjectState {
   };
 }
 
-function installBackend(buildEvidence: unknown[] = [], linked = false) {
+function installBackend(buildEvidence: unknown[] = [], linked = false, inbox: ArduinoInboxEntryOut[] = []) {
   const project1 = makeProject(1, "Alpha Bench", "working");
   if (linked) project1.firmware_path = "/tmp/Foo";
   const project2 = makeProject(2, "Beta Bench", "broken");
@@ -85,6 +86,14 @@ function installBackend(buildEvidence: unknown[] = [], linked = false) {
       if (path === "/settings/evidence-limits") return json({ max_bytes: 10485760, extensions: [".txt", ".png"] });
       if (path in states) return json(states[path]);
       if (path === "/devices/serial-ports") return json([]);
+      if (path === "/projects/1/arduino-inbox" && init?.method !== "POST") return json(inbox);
+      if (path.startsWith("/projects/1/arduino-inbox/") && path.endsWith("/import") && init?.method==="POST") {
+        const digest=path.split("/")[4];
+        const item=inbox.find(row=>row.digest===digest);
+        expect(item?.status).toBe("pending");
+        if (item) {item.status="attached"; item.evidence_id=43;}
+        return json({id:43,project_id:1,include_in_ai_context:false});
+      }
       if (path === "/projects/1/arduino-inbox/import-latest" && init?.method === "POST") {
         expect(linked).toBe(true);
         return json({id: 43, project_id: 1, include_in_ai_context: false});
@@ -276,6 +285,35 @@ describe("local UI project scope", () => {
     await user.click(screen.getByRole("tab",{name:"Toolchain"}));
     expect(screen.getByRole("button",{name:"Import latest Arduino error"})).toBeDisabled();
     expect(screen.queryByRole("article",{name:"Arduino diagnostic 43"})).not.toBeInTheDocument();
+  });
+
+  it("opens history explicitly and attaches an older selected digest, not the newest receipt", async () => {
+    const older = "a".repeat(64), newer="b".repeat(64), removed="c".repeat(64);
+    installBackend([],true,[
+      {digest:newer,captured_at:"2026-12-28T12:10:00Z",board_fqbn:"arduino:avr:uno",error_class:"source_or_library",status:"pending"},
+      {digest:older,captured_at:"2026-12-28T12:00:00Z",board_fqbn:"arduino:avr:uno",error_class:"host_architecture",status:"pending"},
+      {digest:removed,captured_at:"2026-12-28T11:59:00Z",board_fqbn:"arduino:avr:uno",error_class:"unknown",status:"removed",evidence_id:41}
+    ]);
+    const user=userEvent.setup();
+    renderApp("/projects/1");
+    await screen.findByRole("region",{name:"Project state"});
+    await user.click(screen.getByRole("tab",{name:"Toolchain"}));
+    const calls=()=>vi.mocked(fetch).mock.calls.map(([input])=>typeof input==="string"?input:input instanceof URL?input.href:input.url);
+    expect(calls().some(url=>url.endsWith("/arduino-inbox"))).toBe(false);
+    await user.click(screen.getByRole("button",{name:"Review Arduino inbox"}));
+    const olderRow=await screen.findByRole("article",{name:"Inbox receipt aaaaaaaa"});
+    expect(olderRow).toHaveTextContent("Host compiler architecture");
+    expect(screen.getByRole("article",{name:"Inbox receipt cccccccc"})).toHaveTextContent("Not restored automatically");
+    await user.click(within(olderRow).getByRole("button",{name:"Attach reviewed receipt aaaaaaaa"}));
+    await waitFor(()=>expect(screen.getByRole("article",{name:"Inbox receipt aaaaaaaa"})).toHaveTextContent("Attached"));
+    expect(calls().some(url=>url.endsWith(`/${older}/import`))).toBe(true);
+    expect(calls().some(url=>url.endsWith(`/${newer}/import`))).toBe(false);
+    expect(screen.getByRole("article",{name:"Inbox receipt bbbbbbbb"})).toHaveTextContent("Ready to attach");
+    await user.click(screen.getByRole("button",{name:"Switch to project 2"}));
+    await waitFor(()=>expect(screen.getByRole("region",{name:"Project state"})).toHaveTextContent("Beta Bench"));
+    await user.click(screen.getByRole("tab",{name:"Toolchain"}));
+    expect(screen.getByRole("button",{name:"Review Arduino inbox"})).toBeDisabled();
+    expect(screen.queryByRole("article",{name:"Inbox receipt aaaaaaaa"})).not.toBeInTheDocument();
   });
 
   it("presents a compact project-scoped companion and saves only explicitly pasted output locally", async () => {
