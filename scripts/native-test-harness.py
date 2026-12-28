@@ -14,12 +14,15 @@ import json
 import os
 import secrets
 import signal
+import sqlite3
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 import urllib.error
 import urllib.request
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
@@ -81,6 +84,163 @@ def lock_free(path: Path) -> bool:
             return False
 
 
+LEGACY_REVISION = "4a1403d550ff952221dc51fc2782e155f148dcdf"
+LEGACY_FIXTURE = """
+import sys
+from pathlib import Path
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+sys.path.insert(0, sys.argv[1])
+from app.core.config import Settings
+from app.core.paths import ensure_data_dirs
+from app.db.migrations import prepare_database
+from app.db.models.entities import Project, Observation, DiagnosisRequestReceipt
+root = Path(sys.argv[2])
+url = f"sqlite:///{root / 'database/last-known-good.db'}"
+settings = Settings(_env_file=None, data_dir=root, database_url=url,
+                    seed_demo_project=False, ai_provider="mock", enable_fake_serial=True)
+assert settings.data_dir == root and settings.resolved_database_url == url
+ensure_data_dirs(settings)
+result = prepare_database(settings)
+assert result.current_revision == "0009"
+engine = create_engine(settings.resolved_database_url)
+with Session(engine) as db:
+    project = Project(name="Synthetic 0009 upgrade project")
+    db.add(project)
+    db.flush()
+    db.add(Observation(project_id=project.id, type="note",
+                       content="Synthetic legacy observation"))
+    db.add(DiagnosisRequestReceipt(request_key="a"*64, project_id=project.id,
+                                  context_digest="b"*64))
+    db.commit()
+engine.dispose()
+"""
+
+
+def legacy_rows(
+    database: Path, revision: str, *, immutable: bool = False
+) -> tuple[Any, ...]:
+    # Read-only SQLite queries; exact legacy fields remain unchanged.
+    uri = database.as_uri() + "?mode=ro" + ("&immutable=1" if immutable else "")
+    with closing(sqlite3.connect(uri, uri=True)) as db:
+        assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+        assert db.execute("SELECT version_num FROM alembic_version").fetchall() == [
+            (revision,)
+        ]
+        assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+        columns = {
+            row[1]
+            for row in db.execute("PRAGMA table_info(diagnosis_request_receipts)")
+        }
+        additions = {"reserved_job_id", "dispatch_claimed_at"}
+        if revision == "0009":
+            assert not columns & additions
+        else:
+            assert additions <= columns
+            assert db.execute(
+                "SELECT reserved_job_id, dispatch_claimed_at FROM diagnosis_request_receipts"
+            ).fetchall() == [(None, None)]
+        # Compare every column of the populated project and observation,
+        # plus every pre-0010 receipt field, not just selected metadata.
+        assert columns - additions == {
+            "request_key",
+            "project_id",
+            "context_digest",
+            "diagnosis_id",
+            "created_at",
+        }
+        return (
+            db.execute("SELECT * FROM projects ORDER BY id").fetchall(),
+            db.execute("SELECT * FROM observations ORDER BY id").fetchall(),
+            db.execute(
+                "SELECT request_key, project_id, context_digest, diagnosis_id, created_at "
+                "FROM diagnosis_request_receipts"
+            ).fetchall(),
+        )
+
+
+def generate_legacy_fixture(root: Path) -> tuple[Any, ...]:
+    # Use actual historical ORM and migration files, not today's metadata
+    # falsely stamped 0009. Only source files from the pinned Git revision.
+    repository = Path(__file__).resolve().parents[1]
+    with tempfile.TemporaryDirectory(prefix="lkg-legacy-source-") as directory:
+        source = Path(directory).resolve()
+        archive = subprocess.run(
+            [
+                "git",
+                "--no-replace-objects",
+                "archive",
+                LEGACY_REVISION,
+                "apps/backend/app",
+                "apps/backend/alembic.ini",
+            ],
+            cwd=repository,
+            check=True,
+            capture_output=True,
+        )
+        import io
+
+        with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as package:
+            package.extractall(source, filter="data")
+        listing = subprocess.run(
+            [
+                "git",
+                "--no-replace-objects",
+                "ls-tree",
+                "-r",
+                "-z",
+                LEGACY_REVISION,
+                "--",
+                "apps/backend/app",
+                "apps/backend/alembic.ini",
+            ],
+            cwd=repository,
+            check=True,
+            capture_output=True,
+        ).stdout
+        expected_paths = set()
+        for entry in listing.split(b"\0"):
+            if not entry:
+                continue
+            header, relative_bytes = entry.split(b"\t", 1)
+            mode, kind, object_id = header.decode("ascii").split()
+            relative = relative_bytes.decode("utf-8")
+            assert mode in {"100644", "100755"} and kind == "blob"
+            file = source / relative
+            assert (
+                file.resolve() == file
+                and file.is_file()
+                and file.is_relative_to(source)
+            )
+            data = file.read_bytes()
+            blob = f"blob {len(data)}\0".encode() + data
+            assert hashlib.sha1(blob, usedforsecurity=False).hexdigest() == object_id
+            expected_paths.add(file)
+        assert expected_paths == {file for file in source.rglob("*") if file.is_file()}
+        backend = source / "apps/backend"
+        assert (
+            backend / "app/migrations/versions/0009_persistent_assistant.py"
+        ).is_file()
+        assert not (
+            backend / "app/migrations/versions/0010_frozen_dispatch_receipt.py"
+        ).exists()
+        subprocess.run(
+            [sys.executable, "-I", "-c", LEGACY_FIXTURE, str(backend), str(root)],
+            cwd=backend,
+            env={
+                "PATH": os.defpath,
+                "HOME": str(source),
+                "TMPDIR": str(source),
+                "LKG_DATA_DIR": str(root),
+            },
+            check=True,
+            timeout=60,
+        )
+    rows = legacy_rows(root / "database/last-known-good.db", "0009")
+    assert all(len(group) == 1 for group in rows)
+    return rows
+
+
 def run_case(
     executable: Path, mode: str, default: Path, review_seconds: int = 0
 ) -> dict[str, Any]:
@@ -115,6 +275,12 @@ def run_case(
         LKG_CAPTURE_INBOX_ENABLED="false",
     )
     baseline = tree_fingerprint(default)
+    old_rows = None
+    if mode == "migration":
+        try:
+            old_rows = generate_legacy_fixture(root)
+        finally:
+            assert tree_fingerprint(default) == baseline
     result: dict[str, Any] = {
         "mode": mode,
         "data_root": str(root),
@@ -220,6 +386,93 @@ def run_case(
 
     try:
         verify_identity()
+        if mode == "migration":
+            assert old_rows is not None
+            data = root / "database/last-known-good.db"
+            assert legacy_rows(data, "0010") == old_rows
+            projects = api("/projects")
+            assert len(projects) == 1
+            assert projects[0]["name"] == "Synthetic 0009 upgrade project"
+            assert projects[0]["id"] == old_rows[0][0][0]
+            backup_parent = root / "backups/pre-migration"
+
+            def verify_migration_backup() -> str:
+                archives = list(backup_parent.iterdir())
+                assert len(archives) == 1
+                archive = archives[0]
+                assert archive.is_dir() and not archive.is_symlink()
+                manifest_file = archive / "manifest.json"
+                assert not manifest_file.is_symlink()
+                manifest = json.loads(manifest_file.read_text())
+                assert manifest["kind"] == "pre-migration"
+                assert manifest["source_revision"] == "0009"
+                assert manifest["target_revision"] == "0010"
+                assert manifest["recovery_file"] == "database.sqlite3"
+                names = set(manifest["files"])
+                assert {"database.sqlite3", "source.sqlite3"} <= names
+                assert names <= {
+                    "database.sqlite3",
+                    "source.sqlite3",
+                    "source-wal",
+                    "source-shm",
+                }
+                assert {file.name for file in archive.iterdir()} == names | {
+                    "manifest.json"
+                }
+                for name, checksum in manifest["files"].items():
+                    file = archive / name
+                    assert file.is_file() and not file.is_symlink()
+                    assert hashlib.sha256(file.read_bytes()).hexdigest() == checksum
+                assert (
+                    legacy_rows(archive / "database.sqlite3", "0009", immutable=True)
+                    == old_rows
+                )
+                return tree_fingerprint(archive)
+
+            backup_fingerprint = verify_migration_backup()
+            control = root / ".native-test-control.json"
+
+            def quit_migration_instance() -> None:
+                staging = root / ".native-test-control.staging"
+                try:
+                    with open(
+                        staging,
+                        "x",
+                        opener=lambda path, flags: os.open(path, flags, 0o600),
+                    ) as handle:
+                        handle.write(json.dumps({"action": "ui_quit", "token": token}))
+                    staging.replace(control)
+                    process.wait(timeout=30)
+                    assert process.returncode == 0 and lock_free(
+                        root / "settings/application.lock"
+                    )
+                finally:
+                    staging.unlink(missing_ok=True)
+                    control.unlink(missing_ok=True)
+
+            quit_migration_instance()
+            process = subprocess.Popen(
+                [str(executable)],
+                env=environment,
+                stdout=log,
+                stderr=log,
+                start_new_session=True,
+            )
+            verify_identity()
+            assert legacy_rows(data, "0010") == old_rows
+            assert verify_migration_backup() == backup_fingerprint
+            assert api("/projects")[0]["id"] == projects[0]["id"]
+            quit_migration_instance()
+            result.update(
+                legacy_source_commit=LEGACY_REVISION,
+                legacy_schema_upgraded=True,
+                legacy_rows_and_null_claim_fields_preserved=True,
+                pre_migration_backup_verified=True,
+                migration_restart_preserved=True,
+                normal_ui_command_quit=True,
+                workflow_passed=True,
+            )
+            return result
         assert api("/projects") == [], (
             "New disposable root must not contain prior projects"
         )
@@ -897,7 +1150,9 @@ def run_case(
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--app", required=True, type=Path)
-    parser.add_argument("--mode", choices=("normal", "forced", "both"), default="both")
+    parser.add_argument(
+        "--mode", choices=("normal", "forced", "both", "migration"), default="both"
+    )
     parser.add_argument(
         "--review-seconds", type=int, choices=range(301), default=0, metavar="0..300"
     )
