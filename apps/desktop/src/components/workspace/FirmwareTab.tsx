@@ -3,6 +3,7 @@ import type { ProjectState } from "@shared/api";
 import { useEvidence } from "../../api/hooks";
 import { useUiStore } from "../../stores/ui";
 import { parseBuildReceipt } from "./buildReceipt";
+import { parseArduinoContext, matchesArduinoSketch } from "./arduinoContext";
 import { formatTime } from "../format";
 
 const FAILURE_LABEL = {
@@ -27,6 +28,11 @@ export function FirmwareTab({ state }: { state: ProjectState }) {
     return receipt ? [{ item, receipt }] : [];
   }).sort((a,b) => b.item.id - a.item.id);
 
+  const ideContexts = (evidence.data ?? []).flatMap(item => {
+    if (item.project_id !== projectId || item.deleted_at || item.extraction_status !== "complete" || item.mime_type !== "application/json") return [];
+    const context = parseArduinoContext(item.extracted_text);
+    return context ? [{item, context}] : [];
+  }).sort((a,b)=>b.item.id-a.item.id);
   return <div className="toolchain-view">
     <div className="row-between toolchain-header">
       <div><h3>External toolchain</h3><p className="small dim">Arduino / PlatformIO own build and upload. LastKnownGood verifies evidence.</p></div>
@@ -35,6 +41,17 @@ export function FirmwareTab({ state }: { state: ProjectState }) {
         <Link to={`/projects/${projectId}/settings`}>{firmwarePath ? "Change linked source" : "Link source folder"}</Link>
       </div>
     </div>
+    <section aria-label="Arduino IDE context">
+      <h3>Arduino IDE context</h3>
+      {ideContexts.length===0 ? <p className="small dim">Save Bench Context from the Arduino extension, then attach the local JSON in Evidence.</p> :
+        ideContexts.map(({item,context})=><article className="evidence-card" key={item.id}>
+          <div className="row-between"><strong>{context.sketch}</strong><span className="kv-inline">{matchesArduinoSketch(firmwarePath,context.sketch_path)?"Linked path matches":"Check linked sketch path"}</span></div>
+          <p className="small">{context.board_fqbn ?? "No selected board"} · {context.selected_port ?? "No selected port"}</p>
+          <p className="small dim">{formatTime(context.captured_at)} · saved IDE context, not a live session or verified build</p>
+          <p className="small">{context.compilation_summary?"IDE-reported compilation summary available; freshness unknown.":"No compilation summary was reported."}</p>
+          <button onClick={()=>selectEvidence(item.id)}>Inspect IDE context #{item.id}</button>
+        </article>)}
+    </section>
     <p className="small dim">Reported build receipts · no flash or physical acceptance inferred. Match the displayed sketch and board yourself.</p>
     {evidence.isPending ? <p role="status">Loading build evidence…</p> : evidence.isError ? <p role="alert">Build evidence unavailable. Return to Evidence to refresh.</p> : receipts.length === 0 ? <p className="small">No validated-format build receipts attached yet.</p> : <div className="toolchain-receipts">{receipts.map(({item, receipt}) => <article key={item.id} className="evidence-card toolchain-receipt" aria-label={`Build receipt ${item.id}`}>
       <div className="row-between"><strong>{receipt.success ? "Reported build succeeded" : "Reported build failed"}</strong><span className="kv-inline">Exit {receipt.exit_code}</span></div>

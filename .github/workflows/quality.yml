@@ -37,6 +37,8 @@ jobs:
       - run: .venv/bin/python scripts/check-workflows.py
       - run: npm ci --prefix apps/desktop
       - run: ./scripts/test.sh
+      - name: Arduino IDE extension tests
+        run: node --test apps/arduino-extension/test/*.test.js
       - name: OpenAPI contract drift
         run: .venv/bin/python scripts/generate-openapi.py --check
       - name: Version consistency
