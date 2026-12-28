@@ -183,14 +183,8 @@ def _read_verified_file(directory_fd: int, name: str, expected: str) -> bytes:
     return raw
 
 
-def archive_attached_receipt(root: Path, sketch: str, digest: str, project_id: int, evidence_path: str) -> None:
-    """Move only a verified duplicate to a private recovery archive.
-
-    The attached evidence remains intact. If interrupted, the staged copy is
-    either in the inbox or private archive, never silently deleted. The archive
-    is bounded and is not searched or automatically restored.
-    """
-    _, selected_raw, _ = selected_receipt(root, sketch, digest)
+def read_project_receipt(root: Path, project_id: int, evidence_path: str, digest: str) -> bytes:
+    """Read a small checksum-verified artifact in the project's exact evidence folder."""
     try:
         relative = Path(evidence_path).absolute().relative_to(root.resolve())
         if relative.parts[:3] != ("projects", str(project_id), "evidence") or len(relative.parts) != 4:
@@ -201,10 +195,26 @@ def archive_attached_receipt(root: Path, sketch: str, digest: str, project_id: i
                 child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
                 os.close(parent)
                 parent = child
-            if _read_verified_file(parent, relative.name, digest) != selected_raw:
-                raise ValueError("Evidence does not match staged receipt")
+            return _read_verified_file(parent, relative.name, digest)
         finally:
             os.close(parent)
+    except (OSError, ValueError) as error:
+        raise ApplicationError(
+            status_code=409, detail="The attached receipt is missing, unsafe, or does not match its checksum."
+        ) from error
+
+
+def archive_attached_receipt(root: Path, sketch: str, digest: str, project_id: int, evidence_path: str) -> None:
+    """Move only a verified duplicate to a private recovery archive.
+
+    The attached evidence remains intact. If interrupted, the staged copy is
+    either in the inbox or private archive, never silently deleted. The archive
+    is bounded and is not searched or automatically restored.
+    """
+    _, selected_raw, _ = selected_receipt(root, sketch, digest)
+    try:
+        if read_project_receipt(root, project_id, evidence_path, digest) != selected_raw:
+            raise ValueError("Evidence does not match staged receipt")
         source_fd = _open_private_directory(root / "arduino-inbox")
         try:
             archive = root / "arduino-inbox-archive"

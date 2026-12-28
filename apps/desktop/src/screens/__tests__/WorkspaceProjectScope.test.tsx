@@ -86,6 +86,19 @@ function installBackend(buildEvidence: unknown[] = [], linked = false, inbox: Ar
       if (path === "/settings/evidence-limits") return json({ max_bytes: 10485760, extensions: [".txt", ".png"] });
       if (path in states) return json(states[path]);
       if (path === "/devices/serial-ports") return json([]);
+      if(path==="/projects/1/arduino-benchmark/compare"&&init?.method==="POST"){
+        expect(JSON.parse(typeof init.body==="string"?init.body:"")).toEqual({baseline_evidence_id:51,candidate_evidence_id:52});
+        return json({project_id:1,sketch_path:"/tmp/Foo",baseline_evidence_id:51,candidate_evidence_id:52,
+          baseline_board:"arduino:avr:uno",candidate_board:"arduino:avr:uno",baseline_outcome:"reported_success",candidate_outcome:"reported_failure",
+          candidate_error_class:"build_failed",toolchain_relation:"same_reported",source_relation:"changed",manifest_available:true,
+          comparison_sha256:"c".repeat(64),baseline_receipt_sha256:"d".repeat(64),candidate_receipt_sha256:"e".repeat(64),saved_source_sha256:"b".repeat(64),
+          added_files:[],removed_files:[],changed_files:["Config.h"],candidate_saved_bytes:"match",
+          next_safe_test:"Review changed files and compiler error. Do not change wiring.",limitations:["No hardware test performed."]});
+      }
+      if(path==="/projects/1/arduino-benchmark/save"&&init?.method==="POST"){
+        expect(JSON.parse(typeof init.body==="string"?init.body:"")).toEqual({baseline_evidence_id:51,candidate_evidence_id:52,comparison_sha256:"c".repeat(64)});
+        return json({id:54,project_id:1,include_in_ai_context:false});
+      }
       if (path === "/projects/1/arduino-source/check" && init?.method==="POST") {
         expect(linked).toBe(true);
         return json({project_id:1,sketch_path:"/tmp/Foo",captured_at:"2026-12-28T13:00:00Z",source_sha256:"a".repeat(64),
@@ -362,6 +375,39 @@ describe("local UI project scope", () => {
     await user.click(screen.getByRole("tab",{name:"Toolchain"}));
     expect(screen.getByRole("button",{name:"Check saved sketch"})).toBeDisabled();
     expect(screen.queryByText("Saved bytes match reported fingerprint")).not.toBeInTheDocument();
+  });
+
+  it("requires a distinct reported successful baseline and scoped candidate before running a local benchmark", async()=>{
+    const receipt={format:"lkg-external-build-receipt-v1",recorded_at:"2026-12-28T12:00:00Z",tool:"arduino-cli",tool_version:"1.6.0",
+      board_fqbn:"arduino:avr:uno",platform_version:"1.8.8",sketch:"Foo.ino",source_sha256:"a".repeat(64),source_scope:"sketch-tree",
+      exit_code:0,success:true,error_class:"none",error:"",upload_performed:false,physical_test_performed:false};
+    const item={id:51,project_id:1,title:"Baseline",type:"error_message",created_at:"2026-12-28T12:00:00Z",source:"user",file_path:"receipt.json",
+      mime_type:"application/json",extraction_status:"complete",extraction_metadata:{},extracted_text:JSON.stringify(receipt),include_in_ai_context:false};
+    const failed={...receipt,exit_code:1,success:false,error_class:"build_failed",error:"Build failed",source_sha256:"b".repeat(64)};
+    installBackend([item,{...item,id:52,extracted_text:JSON.stringify(failed)},{...item,id:53,project_id:2}],true);
+    const user=userEvent.setup();
+    renderApp("/projects/1");
+    await screen.findByRole("region",{name:"Project state"});
+    await user.click(screen.getByRole("tab",{name:"Toolchain"}));
+    const panel=await screen.findByRole("region",{name:"Arduino compile benchmark"});
+    const compare=within(panel).getByRole("button",{name:"Compare compile receipts"});
+    expect(compare).toBeDisabled();
+    await user.selectOptions(within(panel).getByLabelText("Compile-success baseline"),"51");
+    expect(compare).toBeDisabled();
+    expect(within(panel).queryByRole("option",{name:/#53/})).not.toBeInTheDocument();
+    await user.selectOptions(within(panel).getByLabelText("Candidate build"),"52");
+    await user.click(compare);
+    const result=await screen.findByRole("article",{name:"Compile benchmark result"});
+    expect(result).toHaveTextContent("Config.h");
+    expect(result).toHaveTextContent("Do not change wiring");
+    expect(result).toHaveTextContent("Candidate reported build failure");
+    await user.click(within(result).getByRole("button",{name:"Save benchmark to project"}));
+    expect(await screen.findByText(/Benchmark evidence #54 saved locally/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button",{name:"Switch to project 2"}));
+    await waitFor(()=>expect(screen.getByRole("region",{name:"Project state"})).toHaveTextContent("Beta Bench"));
+    await user.click(screen.getByRole("tab",{name:"Toolchain"}));
+    expect(screen.queryByRole("article",{name:"Compile benchmark result"})).not.toBeInTheDocument();
   });
 
   it("presents a compact project-scoped companion and saves only explicitly pasted output locally", async () => {

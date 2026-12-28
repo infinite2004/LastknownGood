@@ -62,3 +62,30 @@ linked folder twice and reports the capture time. Compare the result to each
 attached receipt. "Saved bytes match" is never "fresh Verify passed";
 "Saved bytes differ" makes a historical source result stale. The last saved
 Arduino board remains historical metadata, not detection of a connected board.
+
+## Compile benchmark
+
+Attach a reported successful compile receipt and a distinct candidate receipt
+for the exact linked Arduino sketch. Toolchain → Compile benchmark requires
+explicit selections. The backend reads both project-owned artifacts with
+no-follow path opens, verifies their stored checksums and strict schemas, and
+verifies the full v2 manifests against their reported aggregate fingerprints.
+It compares recorded FQBN, CLI and core versions; mismatched or unknown
+environments are not treated as controlled comparisons. Exact file changes are
+shown only when both manifests are complete. The candidate's saved-source match
+is checked against disk at comparison time; the user can review a safe next
+test without running an upload, serial connection or AI request.
+
+**Save benchmark to project** recomputes the comparison and checks its digest
+before storing a local JSON evidence receipt, excluded from AI context by
+default. A changed source/receipt requires a new comparison. Repeated saves of
+identical context return the existing evidence; removed evidence is not
+restored. A successful compile is not a physical known-good checkpoint.
+
+Acceptance: isolated official Espressif Arduino core 4.0.0 with Arduino CLI 1.6.0,
+XIAO ESP32-C3 target. A harmless serial/delay baseline compiled successfully;
+changing only Config.h to an intentionally invalid initializer produced a
+real compile failure on the same reported versions. The two v2 receipts
+identify Config.h as the sole changed file. No MCU flashed, no device power
+or physical test claimed. The Intel-only UNO compiler failure remains a
+separate host-toolchain diagnostic rather than evidence of a wiring fault.

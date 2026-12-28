@@ -2,7 +2,7 @@
   "name": "lastknowngood-arduino",
   "displayName": "LastKnownGood Bench",
   "description": "Local, read-only Arduino IDE bench context and evidence handoff.",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "publisher": "lastknowngood",
   "engines": {
     "vscode": "^1.78.0"
@@ -33,6 +33,10 @@
       {
         "command": "lastknowngood.saveDiagnostic",
         "title": "LastKnownGood: Save Reviewed Arduino Error"
+      },
+      {
+        "command": "lastknowngood.reviewOutput",
+        "title": "LastKnownGood: Review and Save Copied Arduino Error"
       }
     ],
     "viewsContainers": {

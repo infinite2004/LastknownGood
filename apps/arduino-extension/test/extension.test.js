@@ -51,6 +51,13 @@ test("extension reads IDE changes; command saves only after explicit file select
     await commands.get("lastknowngood.diagnoseOutput")();
     await commands.get("lastknowngood.saveDiagnostic")();assert.equal(handoffs.length,1);
     assert.equal(handoffs[0].board_fqbn,"arduino:avr:uno");
+    answer=undefined;
+    await commands.get("lastknowngood.reviewOutput")();assert.equal(handoffs.length,1);
+    answer="Save to inbox";
+    await commands.get("lastknowngood.reviewOutput")();assert.equal(handoffs.length,2);
+    await commands.get("lastknowngood.diagnoseOutput")();
+    listeners.get("compileSummary")();
+    await commands.get("lastknowngood.saveDiagnostic")();assert.equal(handoffs.length,2);
     api.sketchPath=undefined;await commands.get("lastknowngood.exportContext")();assert.equal(writes.length,1);
   }finally{Module._load=load;}
 });

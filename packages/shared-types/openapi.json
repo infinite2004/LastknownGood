@@ -1,6 +1,184 @@
 {
   "components": {
     "schemas": {
+      "ArduinoBenchmarkOut": {
+        "properties": {
+          "added_files": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Added Files",
+            "type": "array"
+          },
+          "baseline_board": {
+            "title": "Baseline Board",
+            "type": "string"
+          },
+          "baseline_evidence_id": {
+            "title": "Baseline Evidence Id",
+            "type": "integer"
+          },
+          "baseline_outcome": {
+            "const": "reported_success",
+            "title": "Baseline Outcome",
+            "type": "string"
+          },
+          "baseline_receipt_sha256": {
+            "title": "Baseline Receipt Sha256",
+            "type": "string"
+          },
+          "candidate_board": {
+            "title": "Candidate Board",
+            "type": "string"
+          },
+          "candidate_error_class": {
+            "title": "Candidate Error Class",
+            "type": "string"
+          },
+          "candidate_evidence_id": {
+            "title": "Candidate Evidence Id",
+            "type": "integer"
+          },
+          "candidate_outcome": {
+            "enum": [
+              "reported_success",
+              "reported_failure"
+            ],
+            "title": "Candidate Outcome",
+            "type": "string"
+          },
+          "candidate_receipt_sha256": {
+            "title": "Candidate Receipt Sha256",
+            "type": "string"
+          },
+          "candidate_saved_bytes": {
+            "enum": [
+              "match",
+              "changed",
+              "unavailable"
+            ],
+            "title": "Candidate Saved Bytes",
+            "type": "string"
+          },
+          "changed_files": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Files",
+            "type": "array"
+          },
+          "comparison_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Comparison Sha256",
+            "type": "string"
+          },
+          "limitations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Limitations",
+            "type": "array"
+          },
+          "manifest_available": {
+            "title": "Manifest Available",
+            "type": "boolean"
+          },
+          "next_safe_test": {
+            "title": "Next Safe Test",
+            "type": "string"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "integer"
+          },
+          "removed_files": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Removed Files",
+            "type": "array"
+          },
+          "saved_source_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saved Source Sha256"
+          },
+          "sketch_path": {
+            "title": "Sketch Path",
+            "type": "string"
+          },
+          "source_relation": {
+            "enum": [
+              "same",
+              "changed",
+              "not_comparable"
+            ],
+            "title": "Source Relation",
+            "type": "string"
+          },
+          "toolchain_relation": {
+            "enum": [
+              "same_reported",
+              "different",
+              "unverified"
+            ],
+            "title": "Toolchain Relation",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "sketch_path",
+          "baseline_evidence_id",
+          "candidate_evidence_id",
+          "baseline_board",
+          "candidate_board",
+          "baseline_outcome",
+          "candidate_outcome",
+          "candidate_error_class",
+          "toolchain_relation",
+          "source_relation",
+          "manifest_available",
+          "added_files",
+          "removed_files",
+          "changed_files",
+          "candidate_saved_bytes",
+          "saved_source_sha256",
+          "baseline_receipt_sha256",
+          "candidate_receipt_sha256",
+          "comparison_sha256",
+          "next_safe_test",
+          "limitations"
+        ],
+        "title": "ArduinoBenchmarkOut",
+        "type": "object"
+      },
+      "ArduinoBenchmarkRequest": {
+        "properties": {
+          "baseline_evidence_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Baseline Evidence Id",
+            "type": "integer"
+          },
+          "candidate_evidence_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Candidate Evidence Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "baseline_evidence_id",
+          "candidate_evidence_id"
+        ],
+        "title": "ArduinoBenchmarkRequest",
+        "type": "object"
+      },
       "ArduinoInboxEntryOut": {
         "properties": {
           "board_fqbn": {
@@ -4107,6 +4285,32 @@
         "title": "ReportOut",
         "type": "object"
       },
+      "SaveArduinoBenchmarkRequest": {
+        "properties": {
+          "baseline_evidence_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Baseline Evidence Id",
+            "type": "integer"
+          },
+          "candidate_evidence_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Candidate Evidence Id",
+            "type": "integer"
+          },
+          "comparison_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Comparison Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "baseline_evidence_id",
+          "candidate_evidence_id",
+          "comparison_sha256"
+        ],
+        "title": "SaveArduinoBenchmarkRequest",
+        "type": "object"
+      },
       "SerialConnectRequest": {
         "properties": {
           "baud_rate": {
@@ -6519,6 +6723,111 @@
         "summary": "Update Project",
         "tags": [
           "projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/arduino-benchmark/compare": {
+      "post": {
+        "operationId": "compare_arduino_builds_api_v1_projects__project_id__arduino_benchmark_compare_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArduinoBenchmarkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArduinoBenchmarkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Compare Arduino Builds",
+        "tags": [
+          "diagnosis"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/arduino-benchmark/save": {
+      "post": {
+        "description": "Persist only the exact reviewed comparison, rechecking sources and evidence.",
+        "operationId": "save_arduino_benchmark_api_v1_projects__project_id__arduino_benchmark_save_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveArduinoBenchmarkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Arduino Benchmark",
+        "tags": [
+          "diagnosis"
         ]
       }
     },

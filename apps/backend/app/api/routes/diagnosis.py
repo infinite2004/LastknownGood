@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import io
 import json
 from datetime import UTC, datetime
@@ -12,7 +13,7 @@ from typing import Literal
 import anyio
 from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.orm import Session
 from starlette.datastructures import Headers
 
@@ -42,7 +43,15 @@ from app.schemas.contracts import (
     ObservationOut,
 )
 from app.services import projects as project_service
-from app.services.arduino_inbox import archive_attached_receipt, latest_receipt, list_receipts, normalize_sketch, selected_receipt
+from app.services.arduino_benchmark import ArduinoBenchmarkOut, ArduinoBuildReceipt, compare_builds
+from app.services.arduino_inbox import (
+    archive_attached_receipt,
+    latest_receipt,
+    list_receipts,
+    normalize_sketch,
+    read_project_receipt,
+    selected_receipt,
+)
 from app.services.diagnosis.service import preview_diagnosis, run_diagnosis, serialize_diagnosis
 from app.services.downloads import prepare_download
 from app.services.evidence_extraction import ALLOWED_EXTENSIONS, EvidenceExtractionError, store_and_extract_upload
@@ -339,6 +348,86 @@ def check_arduino_source(project_id: int, db: Session = Depends(get_db, scope="f
     return ArduinoSourceCheckOut(
         project_id=project_id, sketch_path=sketch, captured_at=datetime.now(UTC), source_sha256=aggregate_fingerprint(files), files=files
     )
+
+
+class ArduinoBenchmarkRequest(BaseModel):
+    baseline_evidence_id: int = Field(gt=0)
+    candidate_evidence_id: int = Field(gt=0)
+
+
+def _benchmark_result(project_id: int, payload: ArduinoBenchmarkRequest, db: Session) -> ArduinoBenchmarkOut:
+    sketch = _linked_arduino_sketch(db, project_id)
+    records = []
+    checksums = []
+    for evidence_id in (payload.baseline_evidence_id, payload.candidate_evidence_id):
+        evidence = db.get(Evidence, evidence_id)
+        if evidence is None or evidence.project_id != project_id or evidence.deleted_at is not None:
+            raise HTTPException(status_code=404, detail="Select existing build evidence from this project only.")
+        if (
+            not evidence.file_path
+            or not evidence.checksum
+            or evidence.mime_type != "application/json"
+            or evidence.extraction_status != "complete"
+        ):
+            raise HTTPException(status_code=409, detail="Select a complete attached JSON build receipt.")
+        try:
+            raw = read_project_receipt(get_settings().data_dir, project_id, evidence.file_path, evidence.checksum)
+            records.append(ArduinoBuildReceipt.model_validate_json(raw))
+            checksums.append(evidence.checksum)
+        except ValidationError as error:
+            raise HTTPException(status_code=422, detail="Build receipt is malformed or manifest does not match its fingerprint.") from error
+    try:
+        return compare_builds(
+            project_id,
+            Path(sketch),
+            payload.baseline_evidence_id,
+            payload.candidate_evidence_id,
+            records[0],
+            records[1],
+            checksums[0],
+            checksums[1],
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+
+
+@diagnosis_router.post("/projects/{project_id}/arduino-benchmark/compare", response_model=ArduinoBenchmarkOut)
+def compare_arduino_builds(
+    project_id: int, payload: ArduinoBenchmarkRequest, db: Session = Depends(get_db, scope="function")
+) -> ArduinoBenchmarkOut:
+    return _benchmark_result(project_id, payload, db)
+
+
+class SaveArduinoBenchmarkRequest(ArduinoBenchmarkRequest):
+    comparison_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
+@diagnosis_router.post("/projects/{project_id}/arduino-benchmark/save", response_model=EvidenceOut)
+async def save_arduino_benchmark(
+    project_id: int, payload: SaveArduinoBenchmarkRequest, db: Session = Depends(get_db, scope="function")
+) -> Evidence:
+    """Persist only the exact reviewed comparison, rechecking sources and evidence."""
+    async with _arduino_import_lock:
+        result = _benchmark_result(project_id, payload, db)
+        if result.comparison_sha256 != payload.comparison_sha256:
+            raise HTTPException(status_code=409, detail="Benchmark context changed. Compare the receipts again before saving.")
+        raw = json.dumps(
+            {"format": "lkg-arduino-benchmark-v1", "result": result.model_dump()}, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        ).encode()
+        if len(raw.decode("utf-8")) > get_settings().max_evidence_extracted_characters:
+            raise HTTPException(status_code=413, detail="Benchmark receipt exceeds the complete evidence limit.")
+        digest = hashlib.sha256(raw).hexdigest()
+        duplicate = db.query(Evidence).filter_by(project_id=project_id, checksum=digest).order_by(Evidence.id).first()
+        if duplicate is not None:
+            if duplicate.deleted_at is not None:
+                raise HTTPException(status_code=409, detail="This benchmark was removed; it will not be restored automatically.")
+            return duplicate
+        upload = UploadFile(
+            file=io.BytesIO(raw), filename=f"arduino-benchmark-{digest[:16]}.json", headers=Headers({"content-type": "application/json"})
+        )
+        return await upload_evidence(
+            project_id, type="notes", title="Arduino compile benchmark", background=False, include_in_ai_context=False, file=upload, db=db
+        )
 
 
 @diagnosis_router.get("/evidence/{evidence_id}/content")

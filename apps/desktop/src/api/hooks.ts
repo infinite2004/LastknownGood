@@ -8,7 +8,7 @@ import type {
   SerialSession, TimelineEvent,
 } from "@shared/api";
 import type {
-  ArduinoInboxEntryOut, ArduinoSourceCheckOut, DiagnosisOutboundCandidatePreview, DiagnosisOutboundCandidateRequest, FrozenDiagnosisSubmissionRequest,
+  ArduinoInboxEntryOut, ArduinoSourceCheckOut, ArduinoBenchmarkOut, DiagnosisOutboundCandidatePreview, DiagnosisOutboundCandidateRequest, FrozenDiagnosisSubmissionRequest,
 } from "@shared/generated/models";
 import { del, get, patch, post, postForm } from "./client";
 
@@ -220,6 +220,22 @@ export function useCheckArduinoSource(projectId:number) {
     retry:false,
     mutationKey:["arduino-source-check",projectId],
     mutationFn:()=>post<ArduinoSourceCheckOut>(`/projects/${projectId}/arduino-source/check`),
+  });
+}
+export function useCompareArduinoBuilds(projectId:number) {
+  return useMutation({
+    retry:false,
+    mutationKey:["arduino-build-benchmark",projectId],
+    mutationFn:(body:{baseline_evidence_id:number,candidate_evidence_id:number})=>post<ArduinoBenchmarkOut>(`/projects/${projectId}/arduino-benchmark/compare`,body),
+  });
+}
+export function useSaveArduinoBenchmark(projectId:number) {
+  const invalidate=useInvalidator(projectId);
+  return useMutation({
+    retry:false,
+    mutationKey:["arduino-benchmark-save",projectId],
+    mutationFn:(body:{baseline_evidence_id:number,candidate_evidence_id:number,comparison_sha256:string})=>post<Evidence>(`/projects/${projectId}/arduino-benchmark/save`,body),
+    onSettled:invalidate,
   });
 }
 export function useToggleEvidenceAi(projectId: number) {

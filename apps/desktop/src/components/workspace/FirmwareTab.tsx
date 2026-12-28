@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import type { ProjectState } from "@shared/api";
 import { useEvidence, useArduinoInbox, useImportArduinoError, useArchiveArduinoError, useCheckArduinoSource } from "../../api/hooks";
 import { useUiStore } from "../../stores/ui";
+import { ArduinoBenchmarkPanel } from "./ArduinoBenchmarkPanel";
 import { parseBuildReceipt } from "./buildReceipt";
 import { parseArduinoContext, parseArduinoDiagnostic, matchesArduinoSketch } from "./arduinoContext";
 import { formatTime } from "../format";
@@ -66,7 +67,7 @@ export function FirmwareTab({ state }: { state: ProjectState }) {
           {importArduino.isPending?"Importing…":"Import latest Arduino error"}
         </button>
       </div>
-      <p className="small dim">In Arduino, copy error messages, double-click Diagnose copied Arduino output (or use the command palette), then review and save. Import the latest reviewed output or select an older receipt for this exact linked sketch. No automatic AI sharing.</p>
+      <p className="small dim">In Arduino, copy error messages, double-click Review & save copied error (or use Diagnose copied Arduino output), then confirm the reviewed local save. Import the latest reviewed output or select an older receipt for this exact linked sketch. No automatic AI sharing.</p>
       {importArduino.isError && <p role="alert" className="small callout error">{importArduino.error.message}</p>}
       {importArduino.isSuccess && importArduino.data.project_id===projectId && <p role="status" className="small">Evidence #{importArduino.data.id} saved locally. No duplicate added on reimport.</p>}
       <div className="row section-gap">
@@ -146,6 +147,8 @@ export function FirmwareTab({ state }: { state: ProjectState }) {
       <details><summary>Source fingerprint (reported)</summary><p className="small mono">SHA-256 ({receipt.source_scope ?? "legacy scope unknown"}): {receipt.source_sha256}</p><p className="small dim">Not an attestation of dependencies, current source or hardware.</p></details>
       <button className="small" onClick={() => selectEvidence(item.id)}>Inspect local receipt #{item.id}</button>
     </article>)}</div>}
+    <ArduinoBenchmarkPanel projectId={projectId} firmwarePath={firmwarePath} receipts={receipts}
+      savedReceipts={(evidence.data??[]).filter(item=>item.project_id===projectId&&!item.deleted_at&&item.title==="Arduino compile benchmark"&&item.mime_type==="application/json"&&item.extraction_status==="complete")} />
     <details className="toolchain-details"><summary>How the Arduino handoff works</summary>
       <ol className="small">
         <li>Link the sketch source folder and select its board.</li>

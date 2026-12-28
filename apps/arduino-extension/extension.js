@@ -7,6 +7,7 @@ async function activate(context) {
   let panel;
   let disposed = false;
   let diagnostic;
+  let contextGeneration=0;
   const emitter = new vscode.EventEmitter();
   context.subscriptions.push(emitter);
   const status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 10);
@@ -26,6 +27,7 @@ async function activate(context) {
     getChildren: () => {
       const current = capture(api);
       const result = rows(current).map(([name,value]) => ({name,value}));
+      result.push({name:"Review & save copied error",value:"Copy Output, then double-click",command:"lastknowngood.reviewOutput"});
       result.push({name:"Diagnose copied Arduino output",value:"Copy Output, then double-click", command:"lastknowngood.diagnoseOutput"});
       if (diagnostic && sameContext(diagnostic,current)) {
         result.push({name:"Copied output",value:descriptions[diagnostic.error_class][0] + " (copied log only)"});
@@ -73,35 +75,42 @@ async function activate(context) {
       await vscode.window.showErrorMessage("LastKnownGood could not save the local context file.");
     }
   }));
-  context.subscriptions.push(vscode.commands.registerCommand("lastknowngood.diagnoseOutput", async () => {
+  const captureCopiedOutput = async (announce) => {
     diagnostic = undefined;
     refresh();
     try {
-      const before = capture(api);
+      const before = capture(api), generation = contextGeneration;
       // This is the only clipboard read, and only after the operator invokes it.
       const receipt = makeReceipt(before, await vscode.env.clipboard.readText());
-      if (!sameContext(receipt,capture(api))) throw Error("Arduino context changed. Copy the output again.");
+      if (generation !== contextGeneration || !sameContext(receipt,capture(api))) throw Error("Arduino context changed. Copy the output again.");
       diagnostic = receipt;
       refresh();
-      await vscode.window.showInformationMessage(descriptions[receipt.error_class][0] + ". " + descriptions[receipt.error_class][1]);
-    } catch (error) { await vscode.window.showWarningMessage(error.message || "Cannot capture output."); }
-  }));
-  context.subscriptions.push(vscode.commands.registerCommand("lastknowngood.saveDiagnostic", async () => {
-    const receipt = diagnostic;
+      if (announce) await vscode.window.showInformationMessage(descriptions[receipt.error_class][0] + ". " + descriptions[receipt.error_class][1]);
+      return receipt;
+    } catch (error) { await vscode.window.showWarningMessage(error.message || "Cannot capture output."); return undefined; }
+  };
+  const reviewAndSave = async () => {
+    const receipt = diagnostic, generation = contextGeneration;
     if (!receipt || !sameContext(receipt,capture(api))) {
       await vscode.window.showWarningMessage("Copy and diagnose output for the current Arduino sketch first.");
       return;
     }
     const approved = await vscode.window.showWarningMessage("Save copied Arduino output locally?", {
-      modal:true, detail:"Sketch: " + receipt.sketch_path + "\nBoard: " + receipt.board_fqbn + "\nReview the copied output below; remove sensitive data before saving. No AI transmission.\n\n" + receipt.output
+      modal:true, detail:"Classification: " + descriptions[receipt.error_class][0] + " (copied log only).\n" + descriptions[receipt.error_class][1] +
+        "\nSketch: " + receipt.sketch_path + "\nBoard: " + receipt.board_fqbn + "\nReview the copied output below; remove sensitive data before saving. No AI transmission.\n\n" + receipt.output
     }, "Save to inbox");
-    if (approved !== "Save to inbox" || diagnostic !== receipt || !sameContext(receipt,capture(api))) return;
+    if (approved !== "Save to inbox" || generation !== contextGeneration || diagnostic !== receipt || !sameContext(receipt,capture(api))) return;
     try {
       saveReceipt(receipt);
       diagnostic = undefined;
       refresh();
       await vscode.window.showInformationMessage("Saved privately. In LastKnownGood, open the matching project > Toolchain > Import latest Arduino error.");
     } catch { await vscode.window.showErrorMessage("Could not save the private Arduino inbox receipt. Confirm the desktop is installed and the inbox is available."); }
+  };
+  context.subscriptions.push(vscode.commands.registerCommand("lastknowngood.diagnoseOutput", () => captureCopiedOutput(true)));
+  context.subscriptions.push(vscode.commands.registerCommand("lastknowngood.saveDiagnostic", reviewAndSave));
+  context.subscriptions.push(vscode.commands.registerCommand("lastknowngood.reviewOutput", async () => {
+    if (await captureCopiedOutput(false)) await reviewAndSave();
   }));
   context.subscriptions.push({dispose(){disposed=true;panel?.dispose();}});
   try {
@@ -110,7 +119,7 @@ async function activate(context) {
     if (typeof api?.onDidChange !== "function") api = undefined;
     else {
       for (const property of ["sketchPath","fqbn","port","compileSummary"]) {
-        try { context.subscriptions.push(api.onDidChange(property)(() => { if (property !== "compileSummary") diagnostic = undefined; refresh(); })); }
+        try { context.subscriptions.push(api.onDidChange(property)(() => { contextGeneration++; diagnostic = undefined; refresh(); })); }
         catch { /* Alpha API may omit a property; the panel remains usable. */ }
       }
     }
