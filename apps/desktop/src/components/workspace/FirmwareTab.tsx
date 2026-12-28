@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { ProjectState } from "@shared/api";
-import { useEvidence, useArduinoInbox, useImportArduinoError, useArchiveArduinoError } from "../../api/hooks";
+import { useEvidence, useArduinoInbox, useImportArduinoError, useArchiveArduinoError, useCheckArduinoSource } from "../../api/hooks";
 import { useUiStore } from "../../stores/ui";
 import { parseBuildReceipt } from "./buildReceipt";
 import { parseArduinoContext, parseArduinoDiagnostic, matchesArduinoSketch } from "./arduinoContext";
@@ -24,6 +24,7 @@ export function FirmwareTab({ state }: { state: ProjectState }) {
   const importArduino = useImportArduinoError(projectId);
   const [showInbox, setShowInbox] = useState(false);
   const archiveArduino = useArchiveArduinoError(projectId);
+  const sourceScan=useCheckArduinoSource(projectId);
   const [archiveReview,setArchiveReview] = useState<string|null>(null);
   const inbox = useArduinoInbox(projectId,firmwarePath,showInbox);
   const setTab = useUiStore(s => s.setBottomTab);
@@ -44,6 +45,11 @@ export function FirmwareTab({ state }: { state: ProjectState }) {
     const diagnostic = parseArduinoDiagnostic(item.extracted_text);
     return diagnostic ? [{item,diagnostic}] : [];
   }).sort((a,b)=>b.item.id-a.item.id);
+  const checked=sourceScan.data?.project_id===projectId && matchesArduinoSketch(firmwarePath,sourceScan.data.sketch_path)?sourceScan.data:null;
+  const savedBoard = [
+    ...diagnostics.map(({diagnostic})=>({path:diagnostic.sketch_path,board:diagnostic.board_fqbn,at:diagnostic.captured_at})),
+    ...ideContexts.map(({context})=>({path:context.sketch_path,board:context.board_fqbn,at:context.captured_at})),
+  ].filter(record=>record.board&&matchesArduinoSketch(firmwarePath,record.path)).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at))[0];
   const labels = {host_architecture:"Host compiler architecture", source_or_library:"Source or library diagnostic",
     port_transport:"Serial or transport diagnostic", unknown:"Unclassified output"};
   return <div className="toolchain-view">
@@ -115,11 +121,26 @@ export function FirmwareTab({ state }: { state: ProjectState }) {
           <button onClick={()=>selectEvidence(item.id)}>Inspect IDE context #{item.id}</button>
         </article>)}
     </section>
+    <section aria-label="Arduino saved source check">
+      <div className="row-between"><h3>Saved sketch fingerprint</h3><button disabled={!firmwarePath||sourceScan.isPending} onClick={()=>sourceScan.mutate()}>{sourceScan.isPending?"Checking…":"Check saved sketch"}</button></div>
+      <p className="small dim">Read only the linked source-only sketch on disk, without building or uploading. Unsaved IDE edits, libraries and hardware are not verified.</p>
+      {savedBoard && <p className="small">Last saved Arduino board: {savedBoard.board} · {formatTime(savedBoard.at)} (historical context)</p>}
+      {sourceScan.isError && <p role="alert" className="small callout error">{sourceScan.error.message}</p>}
+      {checked && <article className="evidence-card"><p className="small"><strong>{checked.files.length} saved files checked</strong> · {formatTime(checked.captured_at)}</p>
+        <p className="small mono">SHA-256: {checked.source_sha256}</p>
+        <details><summary>Saved file fingerprints</summary>{checked.files.map(f=><p className="small mono" key={f.relative_path}>{f.relative_path} · {f.sha256.slice(0,12)}</p>)}</details>
+        <p className="small dim">{checked.scope} Check again after editing.</p>
+      </article>}
+    </section>
     <p className="small dim">Reported build receipts · no flash or physical acceptance inferred. Match the displayed sketch and board yourself.</p>
     {evidence.isPending ? <p role="status">Loading build evidence…</p> : evidence.isError ? <p role="alert">Build evidence unavailable. Return to Evidence to refresh.</p> : receipts.length === 0 ? <p className="small">No validated-format build receipts attached yet.</p> : <div className="toolchain-receipts">{receipts.map(({item, receipt}) => <article key={item.id} className="evidence-card toolchain-receipt" aria-label={`Build receipt ${item.id}`}>
       <div className="row-between"><strong>{receipt.success ? "Reported build succeeded" : "Reported build failed"}</strong><span className="kv-inline">Exit {receipt.exit_code}</span></div>
       <p className="small">{receipt.sketch} · {receipt.board_fqbn}</p>
       <p className="small"><strong>{FAILURE_LABEL[receipt.error_class]}</strong></p>
+      {checked && <p className="small"><strong>{receipt.source_scope!=="sketch-tree"||receipt.sketch!==checked.sketch_path.split("/").pop()+".ino"?
+        "Not comparable to this sketch-tree check":receipt.source_sha256===checked.source_sha256?"Saved bytes match reported fingerprint":"Saved bytes differ from reported fingerprint"}</strong> · not a fresh build result</p>}
+      {savedBoard && <p className="small dim">{receipt.board_fqbn===savedBoard.board?"Board matches last saved context":"Board differs from last saved Arduino context"}</p>}
+
       <p className="small dim">{formatTime(receipt.recorded_at)} · {receipt.tool} {receipt.tool_version} · core {receipt.platform_version ?? "unknown"}</p>
       <p className="small dim">Wrapper reports no upload invocation · physical test not performed · {item.include_in_ai_context ? "eligible for AI context review" : "excluded from AI context"}</p>
       <details><summary>Source fingerprint (reported)</summary><p className="small mono">SHA-256 ({receipt.source_scope ?? "legacy scope unknown"}): {receipt.source_sha256}</p><p className="small dim">Not an attestation of dependencies, current source or hardware.</p></details>

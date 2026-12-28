@@ -60,6 +60,9 @@ def test_reported_builds(collector: Any, tmp_path: Path, data: str, returncode: 
     receipt = json.loads(result.read_text())
     assert receipt["source_sha256"] == before
     assert receipt["source_scope"] == "sketch-tree"
+    assert receipt["format"] == "lkg-external-build-receipt-v2"
+    assert collector.aggregate_fingerprint(receipt["source_files"]) == before
+    assert [f["relative_path"] for f in receipt["source_files"]] == ["Sketch.ino", "pins.h"]
     assert receipt["error_class"] == expected
     assert receipt["exit_code"] == returncode
     assert receipt["success"] is (expected == "none")

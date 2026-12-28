@@ -27,6 +27,7 @@ from app.db.models.entities import (
     Project,
 )
 from app.db.session import get_db
+from app.domain.arduino_source import SourceFile, aggregate_fingerprint, capture_sketch
 from app.domain.redaction import is_within_directory
 from app.domain.workflow import WorkflowEvent, WorkflowState, can
 from app.schemas.contracts import (
@@ -308,6 +309,36 @@ async def archive_arduino_error(project_id: int, digest: str, db: Session = Depe
         if evidence is None or evidence.deleted_at is not None or not evidence.file_path or evidence.extraction_status != "complete":
             raise HTTPException(status_code=409, detail="Attach and verify this receipt before archiving its staged copy.")
         archive_attached_receipt(get_settings().data_dir, sketch, digest, project_id, evidence.file_path)
+
+
+class ArduinoSourceCheckOut(BaseModel):
+    project_id: int
+    sketch_path: str
+    captured_at: datetime
+    source_sha256: str
+    source_scope: Literal["sketch-tree"] = "sketch-tree"
+    files: list[SourceFile]
+    scope: Literal["Saved disk bytes at check time; not unsaved buffers, build dependencies, or hardware."] = (
+        "Saved disk bytes at check time; not unsaved buffers, build dependencies, or hardware."
+    )
+
+
+@diagnosis_router.post("/projects/{project_id}/arduino-source/check", response_model=ArduinoSourceCheckOut)
+def check_arduino_source(project_id: int, db: Session = Depends(get_db, scope="function")) -> ArduinoSourceCheckOut:
+    """Explicit, bounded local read of the exact linked sketch, not a compile."""
+    sketch = _linked_arduino_sketch(db, project_id)
+    try:
+        files = capture_sketch(Path(sketch))
+        if files != capture_sketch(Path(sketch)):
+            raise ValueError("Source changed during check. Save the sketch and retry.")
+    except (OSError, ValueError) as error:
+        raise HTTPException(
+            status_code=409,
+            detail="Could not fingerprint a stable source-only Arduino sketch. Save it and check links, unsupported files or size.",
+        ) from error
+    return ArduinoSourceCheckOut(
+        project_id=project_id, sketch_path=sketch, captured_at=datetime.now(UTC), source_sha256=aggregate_fingerprint(files), files=files
+    )
 
 
 @diagnosis_router.get("/evidence/{evidence_id}/content")

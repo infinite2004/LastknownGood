@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
-import hashlib
 import json
 import os
 import re
@@ -20,69 +19,17 @@ import sys
 import tempfile
 from pathlib import Path
 
-MAX_FILES = 128
-MAX_SOURCE_BYTES = 4 * 1024 * 1024
+# Load the repo-owned, standard-library-only source fingerprint implementation.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "apps/backend"))
+from app.domain.arduino_source import aggregate_fingerprint, capture_sketch  # noqa: E402
+
 MAX_RESULT_BYTES = 8 * 1024 * 1024
 COMPILE_TIMEOUT = 120
-SOURCE_SUFFIXES = {
-    ".ino",
-    ".c",
-    ".cc",
-    ".cpp",
-    ".h",
-    ".hpp",
-    ".S",
-    ".s",
-    ".json",
-    ".yaml",
-    ".yml",
-    ".txt",
-    ".ini",
-}
+MAX_MANIFEST_BYTES = 8500
 
 
 def fingerprint(root: Path, snapshot: Path | None = None) -> str:
-    """Hash paths+bytes, optionally writing those exact bytes into a private snapshot."""
-    files = []
-    total = 0
-    for current, dirs, names in os.walk(root, followlinks=False):
-        dirs.sort()
-        for child in dirs + names:
-            if (Path(current) / child).is_symlink():
-                raise ValueError(
-                    "Sketch tree contains a symlink; choose a direct source-only folder."
-                )
-        for name in sorted(names):
-            p = Path(current) / name
-            if p.suffix not in SOURCE_SUFFIXES:
-                # Treat unsupported content as a scope limitation, not invisible dependencies.
-                raise ValueError(
-                    "Sketch folder contains unsupported files; use a source-only Arduino sketch."
-                )
-            if not p.is_file():
-                raise ValueError("Sketch tree contains a non-regular file.")
-            size = p.stat().st_size
-            if len(files) >= MAX_FILES or total + size > MAX_SOURCE_BYTES:
-                raise ValueError("Sketch source exceeds receipt limits.")
-            data = p.read_bytes()
-            if len(data) != size:
-                raise ValueError("Source changed while hashing.")
-            total += size
-            if snapshot is not None:
-                target = snapshot / p.relative_to(root)
-                target.parent.mkdir(parents=True, exist_ok=True)
-                with target.open("xb") as out:
-                    out.write(data)
-            files.append(
-                (p.relative_to(root).as_posix(), hashlib.sha256(data).hexdigest())
-            )
-    if root.name + ".ino" not in {name for name, _ in files}:
-        raise ValueError(
-            "Select the Arduino sketch folder containing its matching .ino file."
-        )
-    return hashlib.sha256(
-        json.dumps(sorted(files), separators=(",", ":"), ensure_ascii=False).encode()
-    ).hexdigest()
+    return aggregate_fingerprint(capture_sketch(root, snapshot))
 
 
 def run_build(cli: Path, sketch: Path, fqbn: str, output: Path) -> int:
@@ -113,8 +60,20 @@ def run_build(cli: Path, sketch: Path, fqbn: str, output: Path) -> int:
         (Path(tmp) / "stdout").open("w+b") as stdout,
         (Path(tmp) / "stderr").open("w+b") as stderr,
     ):
-        snapshot = Path(tmp) / "source" / sketch.name
-        before = fingerprint(sketch, snapshot)
+        snapshot = Path(tmp).resolve() / "source" / sketch.name
+        source_files = capture_sketch(sketch, snapshot)
+        before = aggregate_fingerprint(source_files)
+        if (
+            len(
+                json.dumps(
+                    source_files, separators=(",", ":"), ensure_ascii=False
+                ).encode()
+            )
+            > MAX_MANIFEST_BYTES
+        ):
+            raise ValueError(
+                "Source manifest too large for a complete receipt. Choose a smaller sketch."
+            )
         try:
             proc = subprocess.Popen(
                 [
@@ -191,7 +150,7 @@ def run_build(cli: Path, sketch: Path, fqbn: str, output: Path) -> int:
             "Source changed while compiling; repeat the build.",
         )
     receipt = {
-        "format": "lkg-external-build-receipt-v1",
+        "format": "lkg-external-build-receipt-v2",
         "recorded_at": dt.datetime.now(dt.UTC).isoformat(),
         "tool": "arduino-cli",
         "tool_version": match.group(1),
@@ -200,6 +159,7 @@ def run_build(cli: Path, sketch: Path, fqbn: str, output: Path) -> int:
         "sketch": sketch.name + ".ino",
         "source_sha256": before,
         "source_scope": "sketch-tree",
+        "source_files": source_files,
         "exit_code": code,
         "success": success,
         "error_class": error_class,
@@ -208,7 +168,7 @@ def run_build(cli: Path, sketch: Path, fqbn: str, output: Path) -> int:
         "physical_test_performed": False,
     }
     with output.open("x", encoding="utf-8") as f:
-        json.dump(receipt, f, indent=2)
+        json.dump(receipt, f, separators=(",", ":"), ensure_ascii=False)
         f.write("\n")
     print(
         f"Local receipt written ({error_class}); wrapper did not invoke upload: {output}"

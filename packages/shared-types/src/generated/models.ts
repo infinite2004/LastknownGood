@@ -9,6 +9,16 @@ export interface ArduinoInboxEntryOut {
   evidence_id?: number | null;
 }
 
+export interface ArduinoSourceCheckOut {
+  project_id: number;
+  sketch_path: string;
+  captured_at: string;
+  source_sha256: string;
+  source_scope?: "sketch-tree";
+  files: Array<SourceFile>;
+  scope?: "Saved disk bytes at check time; not unsaved buffers, build dependencies, or hardware.";
+}
+
 export interface BoardProfileOut {
   id: number;
   key: string;
@@ -705,6 +715,12 @@ export interface SerialSessionOut {
   started_at: string;
   ended_at: string | null;
   status: string;
+}
+
+export interface SourceFile {
+  relative_path: string;
+  sha256: string;
+  bytes: number;
 }
 
 export interface TimelineEventOut {

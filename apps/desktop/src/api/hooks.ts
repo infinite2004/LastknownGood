@@ -8,7 +8,7 @@ import type {
   SerialSession, TimelineEvent,
 } from "@shared/api";
 import type {
-  ArduinoInboxEntryOut, DiagnosisOutboundCandidatePreview, DiagnosisOutboundCandidateRequest, FrozenDiagnosisSubmissionRequest,
+  ArduinoInboxEntryOut, ArduinoSourceCheckOut, DiagnosisOutboundCandidatePreview, DiagnosisOutboundCandidateRequest, FrozenDiagnosisSubmissionRequest,
 } from "@shared/generated/models";
 import { del, get, patch, post, postForm } from "./client";
 
@@ -213,6 +213,13 @@ export function useArchiveArduinoError(projectId:number) {
     mutationKey:["arduino-inbox-archive",projectId],
     mutationFn:(digest:string)=>post<void>(`/projects/${projectId}/arduino-inbox/${encodeURIComponent(digest)}/archive`),
     onSettled:invalidate,
+  });
+}
+export function useCheckArduinoSource(projectId:number) {
+  return useMutation({
+    retry:false,
+    mutationKey:["arduino-source-check",projectId],
+    mutationFn:()=>post<ArduinoSourceCheckOut>(`/projects/${projectId}/arduino-source/check`),
   });
 }
 export function useToggleEvidenceAi(projectId: number) {

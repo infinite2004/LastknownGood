@@ -57,6 +57,55 @@
         "title": "ArduinoInboxEntryOut",
         "type": "object"
       },
+      "ArduinoSourceCheckOut": {
+        "properties": {
+          "captured_at": {
+            "format": "date-time",
+            "title": "Captured At",
+            "type": "string"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/SourceFile"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "integer"
+          },
+          "scope": {
+            "const": "Saved disk bytes at check time; not unsaved buffers, build dependencies, or hardware.",
+            "default": "Saved disk bytes at check time; not unsaved buffers, build dependencies, or hardware.",
+            "title": "Scope",
+            "type": "string"
+          },
+          "sketch_path": {
+            "title": "Sketch Path",
+            "type": "string"
+          },
+          "source_scope": {
+            "const": "sketch-tree",
+            "default": "sketch-tree",
+            "title": "Source Scope",
+            "type": "string"
+          },
+          "source_sha256": {
+            "title": "Source Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "sketch_path",
+          "captured_at",
+          "source_sha256",
+          "files"
+        ],
+        "title": "ArduinoSourceCheckOut",
+        "type": "object"
+      },
       "BoardProfileOut": {
         "properties": {
           "architecture": {
@@ -4399,6 +4448,29 @@
         "title": "SerialSessionOut",
         "type": "object"
       },
+      "SourceFile": {
+        "properties": {
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "relative_path": {
+            "title": "Relative Path",
+            "type": "string"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "relative_path",
+          "sha256",
+          "bytes"
+        ],
+        "title": "SourceFile",
+        "type": "object"
+      },
       "TimelineEventOut": {
         "properties": {
           "created_at": {
@@ -6632,6 +6704,49 @@
           }
         },
         "summary": "Import Selected Arduino Error",
+        "tags": [
+          "diagnosis"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/arduino-source/check": {
+      "post": {
+        "description": "Explicit, bounded local read of the exact linked sketch, not a compile.",
+        "operationId": "check_arduino_source_api_v1_projects__project_id__arduino_source_check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArduinoSourceCheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Arduino Source",
         "tags": [
           "diagnosis"
         ]

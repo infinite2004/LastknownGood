@@ -86,6 +86,12 @@ function installBackend(buildEvidence: unknown[] = [], linked = false, inbox: Ar
       if (path === "/settings/evidence-limits") return json({ max_bytes: 10485760, extensions: [".txt", ".png"] });
       if (path in states) return json(states[path]);
       if (path === "/devices/serial-ports") return json([]);
+      if (path === "/projects/1/arduino-source/check" && init?.method==="POST") {
+        expect(linked).toBe(true);
+        return json({project_id:1,sketch_path:"/tmp/Foo",captured_at:"2026-12-28T13:00:00Z",source_sha256:"a".repeat(64),
+          source_scope:"sketch-tree",files:[{relative_path:"Foo.ino",sha256:"b".repeat(64),bytes:20}],
+          scope:"Saved disk bytes at check time; not unsaved buffers, build dependencies, or hardware."});
+      }
       if (path === "/projects/1/arduino-inbox" && init?.method !== "POST") return json(inbox);
       if (path.startsWith("/projects/1/arduino-inbox/") && path.endsWith("/archive") && init?.method==="POST") {
         const digest=path.split("/")[4];
@@ -331,6 +337,31 @@ describe("local UI project scope", () => {
     await user.click(screen.getByRole("tab",{name:"Toolchain"}));
     expect(screen.getByRole("button",{name:"Review Arduino inbox"})).toBeDisabled();
     expect(screen.queryByRole("article",{name:"Inbox receipt aaaaaaaa"})).not.toBeInTheDocument();
+  });
+
+  it("compares only an explicitly checked saved sketch, without confusing source match and build success", async()=>{
+    const rec={format:"lkg-external-build-receipt-v1",recorded_at:"2026-12-28T12:00:00Z",tool:"arduino-cli",tool_version:"1.6.0",
+      board_fqbn:"arduino:avr:uno",platform_version:"1.8.8",sketch:"Foo.ino",source_sha256:"a".repeat(64),source_scope:"sketch-tree",
+      exit_code:1,success:false,error_class:"host_toolchain_architecture",error:"Host architecture",upload_performed:false,physical_test_performed:false};
+    const item={id:11,project_id:1,title:"Build",type:"error_message",created_at:"2026-12-28T12:00:00Z",source:"user",file_path:"receipt.json",
+      mime_type:"application/json",extraction_status:"complete",extraction_metadata:{},extracted_text:JSON.stringify(rec),include_in_ai_context:false};
+    installBackend([item,{...item,id:12,extracted_text:JSON.stringify({...rec,source_sha256:"c".repeat(64)})},
+      {...item,id:13,extracted_text:JSON.stringify({...rec,sketch:"Other.ino"})}],true);
+    const user=userEvent.setup();
+    renderApp("/projects/1");
+    await screen.findByRole("region",{name:"Project state"});
+    await user.click(screen.getByRole("tab",{name:"Toolchain"}));
+    expect(screen.queryByText("Saved bytes match reported fingerprint")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button",{name:"Check saved sketch"}));
+    expect(await screen.findByText("Saved bytes match reported fingerprint")).toBeInTheDocument();
+    expect(screen.getByRole("article",{name:"Build receipt 11"})).toHaveTextContent("Reported build failed");
+    expect(screen.getByRole("article",{name:"Build receipt 12"})).toHaveTextContent("Saved bytes differ from reported fingerprint");
+    expect(screen.getByRole("article",{name:"Build receipt 13"})).toHaveTextContent("Not comparable to this sketch-tree check");
+    await user.click(screen.getByRole("button",{name:"Switch to project 2"}));
+    await waitFor(()=>expect(screen.getByRole("region",{name:"Project state"})).toHaveTextContent("Beta Bench"));
+    await user.click(screen.getByRole("tab",{name:"Toolchain"}));
+    expect(screen.getByRole("button",{name:"Check saved sketch"})).toBeDisabled();
+    expect(screen.queryByText("Saved bytes match reported fingerprint")).not.toBeInTheDocument();
   });
 
   it("presents a compact project-scoped companion and saves only explicitly pasted output locally", async () => {

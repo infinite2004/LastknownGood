@@ -45,3 +45,20 @@ Arduino's official CLI integration options (https://docs.arduino.cc/arduino-cli/
 Local verification: installed project-local official ARM64 Rust toolchain (no global PATH modifications), Rust check/Clippy/three native unit tests passed. 112 frontend tests and production build passed. Isolated 420×560 browser companion preview displayed linked project and latest reported receipt; an explicitly pasted synthetic output was persisted as local project evidence with AI eligibility false. Actual native human pin/unpin acceptance remains separate.
 
 Overlay persistence: an explicit native launch preference stores only the numeric linked project ID, not a token, source, serial stream or draft. On next native launch, the chosen project opens in the compact companion; no hardware connection or AI request is initiated. Output larger than 12,000 characters is refused without silently truncating a paste. Window transitions are serialized; a failed restore unpins first and exposes a full-workspace recovery path.
+
+## Saved source verification and v2 receipts
+
+The collector and the desktop share one bounded, source-only sketch fingerprint
+implementation: sorted relative paths and SHA-256 of saved bytes. It rejects
+links, unsupported content, unstable reads, excessive traversal or source size,
+and folders missing their matching .ino. The v2 receipt adds a complete bounded
+file manifest (path, size and hash), not source contents. Its aggregate remains
+compatible with historical v1 sketch-tree fingerprints. Receipts remain
+reported evidence; the wrapper does not attest libraries, build hooks,
+unsaved IDE buffers, or physical hardware.
+
+In Toolchain, explicitly select **Check saved sketch**. It hashes the exact
+linked folder twice and reports the capture time. Compare the result to each
+attached receipt. "Saved bytes match" is never "fresh Verify passed";
+"Saved bytes differ" makes a historical source result stale. The last saved
+Arduino board remains historical metadata, not detection of a connected board.

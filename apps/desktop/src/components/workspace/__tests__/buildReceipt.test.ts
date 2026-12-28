@@ -22,6 +22,12 @@ describe("untrusted external build receipts", () => {
     expect(parseBuildReceipt("not json")).toBeNull();
     expect(parseBuildReceipt(JSON.stringify({...fixture, error: "x".repeat(2001)}))).toBeNull();
   });
+  it("accepts bounded complete v2 file manifests and refuses duplicate or traversal paths",()=>{
+    const v2={...fixture,format:"lkg-external-build-receipt-v2",source_files:[{relative_path:"Example.ino",sha256:"a".repeat(64),bytes:30}]};
+    expect(parseBuildReceipt(JSON.stringify(v2))?.source_files).toHaveLength(1);
+    expect(parseBuildReceipt(JSON.stringify({...v2,source_files:[...v2.source_files,...v2.source_files]}))).toBeNull();
+    expect(parseBuildReceipt(JSON.stringify({...v2,source_files:[{relative_path:"../Example.ino",sha256:"a".repeat(64),bytes:30}]}))).toBeNull();
+  });
   it("accepts a reported successful compile without inferring upload", () => {
     expect(parseBuildReceipt(JSON.stringify({...fixture, success:true, exit_code:0, error_class:"none", error:""}))?.physical_test_performed).toBe(false);
   });
