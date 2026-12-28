@@ -2,13 +2,23 @@
   "native_commands": [
     {
       "boundary": "Tauri command IPC in the local application; not HTTP or wearable API.",
+      "command": "set_bench_overlay",
+      "effects": "Reversible, fixed main-window size/position/pin preset. No IDE access, filesystem, hardware or provider effects. Never expose to gateway.",
+      "frontend_callers": [
+        "apps/desktop/src/api/native.ts"
+      ],
+      "signature": "fn set_bench_overlay( window: WebviewWindow, state: State<'_, BenchOverlayState>, enabled: bool, ) -> Result<(), String>",
+      "source_line": 50
+    },
+    {
+      "boundary": "Tauri command IPC in the local application; not HTTP or wearable API.",
       "command": "quit_application",
       "effects": "Offline app/process/folder-picker/recovery operation; run_recovery_action owns import/reset/restore confirmation and instance-lock lifecycle. Never expose to gateway.",
       "frontend_callers": [
         "apps/desktop/src/components/TopNav.tsx"
       ],
       "signature": "fn quit_application(app: AppHandle)",
-      "source_line": 70
+      "source_line": 163
     },
     {
       "boundary": "Tauri command IPC in the local application; not HTTP or wearable API.",
@@ -16,7 +26,7 @@
       "effects": "Offline app/process/folder-picker/recovery operation; run_recovery_action owns import/reset/restore confirmation and instance-lock lifecycle. Never expose to gateway.",
       "frontend_callers": [],
       "signature": "fn retry_backend(app: AppHandle, state: State<'_, BackendProcess>) -> Result<String, String>",
-      "source_line": 335
+      "source_line": 428
     },
     {
       "boundary": "Tauri command IPC in the local application; not HTTP or wearable API.",
@@ -24,7 +34,7 @@
       "effects": "Offline app/process/folder-picker/recovery operation; run_recovery_action owns import/reset/restore confirmation and instance-lock lifecycle. Never expose to gateway.",
       "frontend_callers": [],
       "signature": "fn open_logs(state: State<'_, BackendProcess>) -> Result<String, String>",
-      "source_line": 349
+      "source_line": 442
     },
     {
       "boundary": "Tauri command IPC in the local application; not HTTP or wearable API.",
@@ -32,7 +42,7 @@
       "effects": "Offline app/process/folder-picker/recovery operation; run_recovery_action owns import/reset/restore confirmation and instance-lock lifecycle. Never expose to gateway.",
       "frontend_callers": [],
       "signature": "fn open_data_folder(state: State<'_, BackendProcess>) -> Result<String, String>",
-      "source_line": 361
+      "source_line": 454
     },
     {
       "boundary": "Tauri command IPC in the local application; not HTTP or wearable API.",
@@ -42,7 +52,7 @@
         "apps/desktop/src/api/native.ts"
       ],
       "signature": "fn select_directory(kind: String) -> Result<Option<String>, String>",
-      "source_line": 373
+      "source_line": 466
     },
     {
       "boundary": "Tauri command IPC in the local application; not HTTP or wearable API.",
@@ -52,7 +62,7 @@
         "apps/desktop/src/api/native.ts"
       ],
       "signature": "fn select_data_import() -> Result<Option<String>, String>",
-      "source_line": 400
+      "source_line": 493
     },
     {
       "boundary": "Tauri command IPC in the local application; not HTTP or wearable API.",
@@ -62,7 +72,7 @@
         "apps/desktop/src/api/native.ts"
       ],
       "signature": "async fn run_recovery_action( app: AppHandle, state: State<'_, BackendProcess>, action: String, confirmation: String, archive: Option<String>, ) -> Result<String, String>",
-      "source_line": 421
+      "source_line": 514
     }
   ],
   "operations": [
@@ -2642,6 +2652,7 @@
         "apps/desktop/src/api/hooks.ts",
         "apps/desktop/src/components/TopNav.tsx",
         "apps/desktop/src/components/workspace/FrozenDiagnosisApproval.tsx",
+        "apps/desktop/src/screens/BenchCompanion.tsx",
         "apps/desktop/src/screens/BoardContextSetup.tsx",
         "apps/desktop/src/screens/CaptureInbox.tsx",
         "apps/desktop/src/screens/Checkpoints.tsx",
@@ -2709,6 +2720,7 @@
         "apps/desktop/src/api/hooks.ts",
         "apps/desktop/src/components/TopNav.tsx",
         "apps/desktop/src/components/workspace/FrozenDiagnosisApproval.tsx",
+        "apps/desktop/src/screens/BenchCompanion.tsx",
         "apps/desktop/src/screens/BoardContextSetup.tsx",
         "apps/desktop/src/screens/CaptureInbox.tsx",
         "apps/desktop/src/screens/Checkpoints.tsx",
@@ -2791,6 +2803,7 @@
         "apps/desktop/src/api/hooks.ts",
         "apps/desktop/src/components/TopNav.tsx",
         "apps/desktop/src/components/workspace/FrozenDiagnosisApproval.tsx",
+        "apps/desktop/src/screens/BenchCompanion.tsx",
         "apps/desktop/src/screens/BoardContextSetup.tsx",
         "apps/desktop/src/screens/CaptureInbox.tsx",
         "apps/desktop/src/screens/Checkpoints.tsx",

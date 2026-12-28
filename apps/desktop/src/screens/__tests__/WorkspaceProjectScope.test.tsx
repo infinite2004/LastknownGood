@@ -74,7 +74,7 @@ function installBackend(buildEvidence: unknown[] = []) {
   vi.stubGlobal("WebSocket", FakeSocket);
   vi.stubGlobal(
     "fetch",
-    vi.fn((input: RequestInfo | URL) => {
+    vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const raw = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
       const path = new URL(raw, "http://localhost").pathname.replace("/api/v1", "");
       const json = (data: unknown) =>
@@ -83,6 +83,14 @@ function installBackend(buildEvidence: unknown[] = []) {
       if (path === "/settings/evidence-limits") return json({ max_bytes: 10485760, extensions: [".txt", ".png"] });
       if (path in states) return json(states[path]);
       if (path === "/devices/serial-ports") return json([]);
+      if (path === "/projects/1/evidence" && init?.method === "POST") {
+        expect(init.body).toBeInstanceOf(FormData);
+        const form = init.body as FormData;
+        expect(form.get("include_in_ai_context")).toBe("false");
+        expect(form.get("type")).toBe("serial_log");
+        expect(form.get("title")).toBe("Arduino output (operator pasted)");
+        return json({id: 42, project_id: 1});
+      }
       if (path === "/projects/1/evidence") return json(buildEvidence);
       if (path.endsWith("/serial/status")) return json(serialStatus);
       if (path.endsWith("/serial/sessions") || path.endsWith("/timeline") || path.endsWith("/evidence") || path.endsWith("/jobs")) {
@@ -236,6 +244,23 @@ describe("local UI project scope", () => {
     expect(await screen.findByText("No validated-format build receipts attached yet.")).toBeInTheDocument();
   });
 
+  it("presents a compact project-scoped companion and saves only explicitly pasted output locally", async () => {
+    installBackend();
+    const user = userEvent.setup();
+    renderApp("/projects/1");
+    await screen.findByRole("region", {name:"Project state"});
+    await user.click(screen.getByRole("link",{name:"Bench companion"}));
+    expect(await screen.findByRole("main",{name:"Bench companion"})).toHaveTextContent("Alpha Bench");
+    expect(screen.queryByRole("navigation",{name:"Primary"})).not.toBeInTheDocument();
+    expect(screen.getByRole("button",{name:"Save output locally"})).toBeDisabled();
+    await user.type(screen.getByLabelText("Paste Arduino output"),"bad CPU type in executable");
+    await user.click(screen.getByRole("button",{name:"Save output locally"}));
+    expect(await screen.findByText(/Evidence #42 saved locally/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Paste Arduino output")).toHaveValue("");
+    await user.click(screen.getByRole("button",{name:"Full workspace"}));
+    expect(await screen.findByRole("region",{name:"Project state"})).toHaveTextContent("Alpha Bench");
+  });
+
   it("keeps left-nav links on existing routes and preserves project identity and status", async () => {
     installBackend();
     renderApp("/projects/1");
@@ -253,6 +278,7 @@ describe("local UI project scope", () => {
     expect(hrefs).toEqual([
       "/",
       "/projects/1",
+      "/projects/1/bench",
       "/projects/1/checkpoints",
       "/projects/1/jobs",
       "/projects/1/assistant",
@@ -267,6 +293,7 @@ describe("local UI project scope", () => {
       /^\/$/,
       /^\/projects\/new$/,
       /^\/projects\/\d+$/,
+      /^\/projects\/\d+\/bench$/,
       /^\/projects\/\d+\/checkpoints$/,
       /^\/projects\/\d+\/jobs$/,
       /^\/projects\/\d+\/assistant$/,

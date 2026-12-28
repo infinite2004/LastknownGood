@@ -8,7 +8,10 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
-use tauri::{AppHandle, Manager, RunEvent, State, WebviewUrl, WebviewWindowBuilder};
+use tauri::{
+    AppHandle, LogicalSize, Manager, PhysicalPosition, PhysicalSize, RunEvent, State, WebviewUrl,
+    WebviewWindow, WebviewWindowBuilder,
+};
 use tauri_plugin_shell::process::{CommandChild, CommandEvent};
 use tauri_plugin_shell::ShellExt;
 
@@ -18,6 +21,96 @@ struct BackendRuntime {
 }
 
 struct BackendProcess(Mutex<BackendRuntime>);
+
+#[derive(Clone, Copy)]
+struct BenchGeometry {
+    size: PhysicalSize<u32>,
+    position: PhysicalPosition<i32>,
+    maximized: bool,
+}
+
+struct BenchOverlayState(Mutex<Option<BenchGeometry>>);
+
+fn restore_bench_window(window: &WebviewWindow, geometry: BenchGeometry) -> Result<(), String> {
+    // Unpin first, even if a later window-geometry operation fails.
+    window.set_always_on_top(false).map_err(|e| e.to_string())?;
+    window
+        .set_min_size(Some(LogicalSize::new(1080.0, 700.0)))
+        .map_err(|e| e.to_string())?;
+    window.set_size(geometry.size).map_err(|e| e.to_string())?;
+    window
+        .set_position(geometry.position)
+        .map_err(|e| e.to_string())?;
+    if geometry.maximized {
+        window.maximize().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn set_bench_overlay(
+    window: WebviewWindow,
+    state: State<'_, BenchOverlayState>,
+    enabled: bool,
+) -> Result<(), String> {
+    if window.label() != "main" {
+        return Err("Bench mode is available only in the main LastKnownGood window.".into());
+    }
+    let mut saved = state
+        .0
+        .lock()
+        .map_err(|_| "Bench window state is unavailable.".to_string())?;
+    if !enabled {
+        if let Some(geometry) = *saved {
+            restore_bench_window(&window, geometry)?;
+            *saved = None;
+        }
+        return Ok(());
+    }
+    if saved.is_some() {
+        return Ok(());
+    }
+    if window.is_fullscreen().map_err(|e| e.to_string())? {
+        return Err("Exit full screen before pinning Bench Companion.".into());
+    }
+    let geometry = BenchGeometry {
+        size: window.inner_size().map_err(|e| e.to_string())?,
+        position: window.outer_position().map_err(|e| e.to_string())?,
+        maximized: window.is_maximized().map_err(|e| e.to_string())?,
+    };
+    *saved = Some(geometry);
+    let result = (|| -> Result<(), String> {
+        if geometry.maximized {
+            window.unmaximize().map_err(|e| e.to_string())?;
+        }
+        window
+            .set_min_size(Some(LogicalSize::new(340.0, 320.0)))
+            .map_err(|e| e.to_string())?;
+        window
+            .set_size(LogicalSize::new(420.0, 560.0))
+            .map_err(|e| e.to_string())?;
+        if let Some(monitor) = window.current_monitor().map_err(|e| e.to_string())? {
+            let scale = monitor.scale_factor();
+            let position = monitor.position();
+            let width = (420.0 * scale).round() as i32;
+            let inset = (24.0 * scale).round() as i32;
+            let x = position.x + (monitor.size().width as i32 - width - inset).max(0);
+            let y = position.y + (52.0 * scale).round() as i32;
+            window
+                .set_position(PhysicalPosition::new(x, y))
+                .map_err(|e| e.to_string())?;
+        }
+        window.set_always_on_top(true).map_err(|e| e.to_string())?;
+        Ok(())
+    })();
+    if let Err(error) = result {
+        if restore_bench_window(&window, geometry).is_ok() {
+            *saved = None;
+        }
+        return Err(error);
+    }
+    Ok(())
+}
 
 fn resolve_data_dir(
     home: &Path,
@@ -527,6 +620,7 @@ fn main() {
             select_directory,
             select_data_import,
             run_recovery_action,
+            set_bench_overlay,
             quit_application
         ])
         .setup(|app| {
@@ -551,6 +645,7 @@ fn main() {
                 }
             }
             let test_root = data_dir.clone();
+            app.manage(BenchOverlayState(Mutex::new(None)));
             app.manage(BackendProcess(Mutex::new(BackendRuntime {
                 child: None,
                 data_dir,

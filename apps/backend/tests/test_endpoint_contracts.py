@@ -105,4 +105,5 @@ def test_generated_inventory_covers_schema_and_native_commands(client):
     documented = {(item["method"], item["path"]) for item in inventory["operations"]}
     assert actual <= documented
     assert ("WS", "/api/v1/ws/projects/{project_id}/serial") in documented
-    assert len(inventory["native_commands"]) == 7
+    assert len(inventory["native_commands"]) == 8
+    assert any(item["command"] == "set_bench_overlay" for item in inventory["native_commands"])

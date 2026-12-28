@@ -25,3 +25,14 @@ export async function importDataArchive(archive: string, confirmation: string): 
   if (!tauri) throw new Error("Full-data import is available in the packaged macOS application.");
   return tauri.core.invoke<string>("run_recovery_action", { action: "import", confirmation, archive });
 }
+
+/** Fixed same-window presentation mode; browser preview does not pin windows. */
+let benchWindowQueue = Promise.resolve();
+export async function setBenchOverlay(enabled: boolean): Promise<void> {
+  const tauri = window.__TAURI__;
+  if (!tauri) return;
+  // Route changes and the explicit Restore button must not race OS window changes.
+  const next = benchWindowQueue.catch(() => undefined).then(() => tauri.core.invoke<void>("set_bench_overlay", { enabled }));
+  benchWindowQueue = next;
+  await next;
+}

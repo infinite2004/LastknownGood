@@ -585,3 +585,14 @@ pre.diff-summary { background: var(--bg); border: 1px solid var(--line); border-
 .toolchain-receipt p { margin: 4px 0; }
 .toolchain-receipt button { margin-top: 6px; }
 .toolchain-details { margin-top: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: var(--radius); }
+
+/* Compact, same-window native bench companion; no duplicate IDE. */
+.bench-companion { height:100%; overflow:auto; padding:10px; width:100%; max-width:560px; margin:auto; display:flex; flex-direction:column; gap:7px; }
+.bench-header, .bench-status { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
+.bench-header .wordmark { padding:0; }
+.bench-card { border:1px solid var(--line); border-radius:var(--radius); background:var(--panel); padding:8px; min-width:0; overflow-wrap:anywhere; }
+.bench-card h2,.bench-card h3,.bench-card p { margin:3px 0; }
+.bench-card h2 { font-size:18px; }
+.bench-card textarea { width:100%; resize:vertical; }
+.bench-good { color:var(--accent); }
+.bench-attention { color:var(--amber); }

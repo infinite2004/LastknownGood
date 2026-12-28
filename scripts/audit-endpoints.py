@@ -305,7 +305,11 @@ def generate() -> tuple[dict, str]:
                 "source_line": native_source[: match.start()].count("\n") + 1,
                 "frontend_callers": callers,
                 "boundary": "Tauri command IPC in the local application; not HTTP or wearable API.",
-                "effects": "Offline app/process/folder-picker/recovery operation; run_recovery_action owns import/reset/restore confirmation and instance-lock lifecycle. Never expose to gateway.",
+                "effects": (
+                    "Reversible, fixed main-window size/position/pin preset. No IDE access, filesystem, hardware or provider effects. Never expose to gateway."
+                    if name == "set_bench_overlay"
+                    else "Offline app/process/folder-picker/recovery operation; run_recovery_action owns import/reset/restore confirmation and instance-lock lifecycle. Never expose to gateway."
+                ),
             }
         )
     inventory = {
