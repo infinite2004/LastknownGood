@@ -35,11 +35,14 @@ fn restore_bench_window(window: &WebviewWindow, geometry: BenchGeometry) -> Resu
     // Unpin first, even if a later window-geometry operation fails.
     window.set_always_on_top(false).map_err(|e| e.to_string())?;
     window
-        .set_min_size(Some(LogicalSize::new(1080.0, 700.0)))
+        .set_min_size(Some(LogicalSize::new(340.0, 320.0)))
+        .map_err(|e| e.to_string())?;
+    window
+        .set_position(geometry.position)
         .map_err(|e| e.to_string())?;
     window.set_size(geometry.size).map_err(|e| e.to_string())?;
     window
-        .set_position(geometry.position)
+        .set_min_size(Some(LogicalSize::new(1080.0, 700.0)))
         .map_err(|e| e.to_string())?;
     if geometry.maximized {
         window.maximize().map_err(|e| e.to_string())?;
@@ -67,8 +70,12 @@ fn set_bench_overlay(
         }
         return Ok(());
     }
-    if saved.is_some() {
-        return Ok(());
+    if let Some(geometry) = *saved {
+        if window.is_always_on_top().map_err(|e| e.to_string())? {
+            return Ok(());
+        }
+        restore_bench_window(&window, geometry)?;
+        *saved = None;
     }
     if window.is_fullscreen().map_err(|e| e.to_string())? {
         return Err("Exit full screen before pinning Bench Companion.".into());

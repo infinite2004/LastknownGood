@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, useNavigate } from "react-router-dom";
@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Project, ProjectState } from "@shared/api";
 import App from "../../App";
 import { useUiStore } from "../../stores/ui";
+import { readBenchPreference, writeBenchPreference } from "../../stores/benchPreference";
 
 class FakeSocket {
   onopen: (() => void) | null = null;
@@ -128,6 +129,7 @@ function renderApp(initialPath: string) {
 }
 
 afterEach(() => {
+  writeBenchPreference(null);
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   act(() => {
@@ -259,6 +261,30 @@ describe("local UI project scope", () => {
     expect(screen.getByLabelText("Paste Arduino output")).toHaveValue("");
     await user.click(screen.getByRole("button",{name:"Full workspace"}));
     expect(await screen.findByRole("region",{name:"Project state"})).toHaveTextContent("Alpha Bench");
+  });
+
+  it("reopens an explicitly remembered native project without connecting hardware", async () => {
+    installBackend();
+    const invoke = vi.fn(() => Promise.resolve());
+    vi.stubGlobal("__TAURI__", {core:{invoke}});
+    expect(writeBenchPreference(1)).toBe(true);
+    const user = userEvent.setup();
+    renderApp("/");
+    expect(await screen.findByRole("main",{name:"Bench companion"})).toHaveTextContent("Alpha Bench");
+    await waitFor(()=>expect(invoke).toHaveBeenCalledWith("set_bench_overlay",{enabled:true}));
+    expect(screen.getByLabelText("Reopen companion for this project on launch")).toBeChecked();
+    await user.click(screen.getByLabelText("Reopen companion for this project on launch"));
+    expect(readBenchPreference()).toBeNull();
+    const textarea=screen.getByLabelText("Paste Arduino output");
+    const long="a".repeat(12001);
+    fireEvent.change(textarea,{target:{value:long}});
+    expect(textarea).toHaveValue(long);
+    expect(screen.getByRole("button",{name:"Save output locally"})).toBeDisabled();
+    expect(screen.getByRole("alert")).toHaveTextContent("nothing has been truncated or saved");
+    await user.click(screen.getByRole("button",{name:"Full workspace"}));
+    expect(await screen.findByRole("region",{name:"Project state"})).toHaveTextContent("Alpha Bench");
+    const calls=vi.mocked(fetch).mock.calls;
+    expect(calls.some(([input,init])=>(typeof input === "string" ? input : input instanceof URL ? input.href : input.url).includes("/serial/connect")&&init?.method==="POST")).toBe(false);
   });
 
   it("keeps left-nav links on existing routes and preserves project identity and status", async () => {

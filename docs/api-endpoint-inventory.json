@@ -5,10 +5,11 @@
       "command": "set_bench_overlay",
       "effects": "Reversible, fixed main-window size/position/pin preset. No IDE access, filesystem, hardware or provider effects. Never expose to gateway.",
       "frontend_callers": [
-        "apps/desktop/src/api/native.ts"
+        "apps/desktop/src/api/native.ts",
+        "apps/desktop/src/screens/__tests__/WorkspaceProjectScope.test.tsx"
       ],
       "signature": "fn set_bench_overlay( window: WebviewWindow, state: State<'_, BenchOverlayState>, enabled: bool, ) -> Result<(), String>",
-      "source_line": 50
+      "source_line": 53
     },
     {
       "boundary": "Tauri command IPC in the local application; not HTTP or wearable API.",
@@ -18,7 +19,7 @@
         "apps/desktop/src/components/TopNav.tsx"
       ],
       "signature": "fn quit_application(app: AppHandle)",
-      "source_line": 163
+      "source_line": 170
     },
     {
       "boundary": "Tauri command IPC in the local application; not HTTP or wearable API.",
@@ -26,7 +27,7 @@
       "effects": "Offline app/process/folder-picker/recovery operation; run_recovery_action owns import/reset/restore confirmation and instance-lock lifecycle. Never expose to gateway.",
       "frontend_callers": [],
       "signature": "fn retry_backend(app: AppHandle, state: State<'_, BackendProcess>) -> Result<String, String>",
-      "source_line": 428
+      "source_line": 435
     },
     {
       "boundary": "Tauri command IPC in the local application; not HTTP or wearable API.",
@@ -34,7 +35,7 @@
       "effects": "Offline app/process/folder-picker/recovery operation; run_recovery_action owns import/reset/restore confirmation and instance-lock lifecycle. Never expose to gateway.",
       "frontend_callers": [],
       "signature": "fn open_logs(state: State<'_, BackendProcess>) -> Result<String, String>",
-      "source_line": 442
+      "source_line": 449
     },
     {
       "boundary": "Tauri command IPC in the local application; not HTTP or wearable API.",
@@ -42,7 +43,7 @@
       "effects": "Offline app/process/folder-picker/recovery operation; run_recovery_action owns import/reset/restore confirmation and instance-lock lifecycle. Never expose to gateway.",
       "frontend_callers": [],
       "signature": "fn open_data_folder(state: State<'_, BackendProcess>) -> Result<String, String>",
-      "source_line": 454
+      "source_line": 461
     },
     {
       "boundary": "Tauri command IPC in the local application; not HTTP or wearable API.",
@@ -52,7 +53,7 @@
         "apps/desktop/src/api/native.ts"
       ],
       "signature": "fn select_directory(kind: String) -> Result<Option<String>, String>",
-      "source_line": 466
+      "source_line": 473
     },
     {
       "boundary": "Tauri command IPC in the local application; not HTTP or wearable API.",
@@ -62,7 +63,7 @@
         "apps/desktop/src/api/native.ts"
       ],
       "signature": "fn select_data_import() -> Result<Option<String>, String>",
-      "source_line": 493
+      "source_line": 500
     },
     {
       "boundary": "Tauri command IPC in the local application; not HTTP or wearable API.",
@@ -72,7 +73,7 @@
         "apps/desktop/src/api/native.ts"
       ],
       "signature": "async fn run_recovery_action( app: AppHandle, state: State<'_, BackendProcess>, action: String, confirmation: String, archive: Option<String>, ) -> Result<String, String>",
-      "source_line": 514
+      "source_line": 521
     }
   ],
   "operations": [
