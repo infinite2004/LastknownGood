@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { ProjectState } from "@shared/api";
-import { useEvidence, useArduinoInbox, useImportArduinoError } from "../../api/hooks";
+import { useEvidence, useArduinoInbox, useImportArduinoError, useArchiveArduinoError } from "../../api/hooks";
 import { useUiStore } from "../../stores/ui";
 import { parseBuildReceipt } from "./buildReceipt";
 import { parseArduinoContext, parseArduinoDiagnostic, matchesArduinoSketch } from "./arduinoContext";
@@ -23,6 +23,8 @@ export function FirmwareTab({ state }: { state: ProjectState }) {
   const evidence = useEvidence(projectId);
   const importArduino = useImportArduinoError(projectId);
   const [showInbox, setShowInbox] = useState(false);
+  const archiveArduino = useArchiveArduinoError(projectId);
+  const [archiveReview,setArchiveReview] = useState<string|null>(null);
   const inbox = useArduinoInbox(projectId,firmwarePath,showInbox);
   const setTab = useUiStore(s => s.setBottomTab);
   const selectEvidence = useUiStore(s => s.selectEvidence);
@@ -67,6 +69,9 @@ export function FirmwareTab({ state }: { state: ProjectState }) {
       </div>
       {showInbox && <section className="section-gap" aria-label="Reviewed Arduino inbox">
         <p className="small dim">Only this linked sketch. A receipt describes copied output, not a verified latest build. Choose which reviewed record to attach.</p>
+        {archiveArduino.isError && <p role="alert" className="small callout error">{archiveArduino.error.message}</p>}
+        {archiveArduino.isSuccess && <p role="status" className="small">Staged copy archived privately; attached evidence remains in this project.</p>}
+
         {inbox.isPending ? <p role="status" className="small">Loading reviewed receipts…</p> :
           inbox.isError ? <p role="alert" className="small callout error">{inbox.error.message}</p> :
           inbox.data.length===0 ? <p className="small dim">No reviewed receipts saved for this sketch.</p> :
@@ -77,7 +82,17 @@ export function FirmwareTab({ state }: { state: ProjectState }) {
             {receipt.status==="pending" ?
               <button disabled={importArduino.isPending} onClick={()=>importArduino.mutate(receipt.digest)}>Attach reviewed receipt {receipt.digest.slice(0,8)}</button> :
               receipt.status==="attached" && typeof receipt.evidence_id==="number" ?
-                <button onClick={()=>{if(typeof receipt.evidence_id==="number")selectEvidence(receipt.evidence_id);}}>Inspect attached evidence #{receipt.evidence_id}</button> :
+                <div>
+                  <div className="row">
+                    <button onClick={()=>{if(typeof receipt.evidence_id==="number")selectEvidence(receipt.evidence_id);}}>Inspect attached evidence #{receipt.evidence_id}</button>
+                    <button disabled={archiveArduino.isPending} onClick={()=>setArchiveReview(receipt.digest)}>Archive staged copy</button>
+                  </div>
+                  {archiveReview===receipt.digest && <div className="section-gap">
+                    <p className="small">Free one inbox slot. The identical attached evidence is verified first; the staged duplicate moves to a private recovery archive. No evidence is deleted.</p>
+                    <div className="row"><button onClick={()=>setArchiveReview(null)}>Keep in inbox</button>
+                    <button disabled={archiveArduino.isPending} onClick={()=>archiveArduino.mutate(receipt.digest,{onSuccess:()=>setArchiveReview(null)})}>Confirm archive</button></div>
+                  </div>}
+                </div> :
                 <p className="small dim">Not restored automatically.</p>}
           </article>)}
       </section>}

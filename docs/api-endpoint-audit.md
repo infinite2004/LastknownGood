@@ -12,7 +12,7 @@ Deprecated restore-dry-run retains legacy extraction behavior; only generated-cl
 
 Diagnosis sync/regenerate/jobs share orchestration. The UI prefers jobs. Cloud request receipts consume request IDs before I/O; interrupted cloud work cannot auto-retry. Explicit evidence deletion retains tombstones/IDs/checksums; content is gone (410) and current context excludes it. Import source labels remain unverified claims.
 
-Inventory: **104 HTTP-method/WebSocket operations**, **8 native commands**. No duplicate mounted method/path pairs found.
+Inventory: **105 HTTP-method/WebSocket operations**, **8 native commands**. No duplicate mounted method/path pairs found.
 
 ## GET `/api/v1/boards`
 
@@ -458,7 +458,7 @@ Inventory: **104 HTTP-method/WebSocket operations**, **8 native commands**. No d
 - Filesystem/network: Bounded evidence files/context; approved cloud generation or explicit health only; jobs use independent sessions.
 - Expected errors: 404, 410, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/components/workspace/EvidenceTab.tsx`.
-- Existing direct test call sites: `apps/backend/tests/test_assistant_conversations.py`, `apps/backend/tests/test_assistant_frozen_submission.py`, `apps/backend/tests/test_capture_inbox.py`, `apps/backend/tests/test_downloads_and_provenance.py`, `apps/backend/tests/test_evidence_extraction_and_preview.py`.
+- Existing direct test call sites: `apps/backend/tests/test_arduino_inbox.py`, `apps/backend/tests/test_assistant_conversations.py`, `apps/backend/tests/test_assistant_frozen_submission.py`, `apps/backend/tests/test_capture_inbox.py`, `apps/backend/tests/test_downloads_and_provenance.py`, `apps/backend/tests/test_evidence_extraction_and_preview.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Desktop uses diagnosis-jobs; keep synchronous/regenerate compatibility. Cloud retry requires new review; offline fallback is explicit.
 
@@ -761,6 +761,22 @@ Inventory: **104 HTTP-method/WebSocket operations**, **8 native commands**. No d
 - Side effects: Shared diagnosis orchestration; exact cloud consent, revision/image/fingerprint checks, single-flight and durable request receipts; tombstones retain historical IDs.
 - Filesystem/network: Bounded evidence files/context; approved cloud generation or explicit health only; jobs use independent sessions.
 - Expected errors: 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
+- Frontend callers: `apps/desktop/src/api/hooks.ts`.
+- Existing direct test call sites: None matched statically.
+- Missing tests: No exact literal call-site match. May be covered indirectly; add targeted regression for changed behavior.
+- Action: Desktop uses diagnosis-jobs; keep synchronous/regenerate compatibility. Cloud retry requires new review; offline fallback is explicit.
+
+## POST `/api/v1/projects/{project_id}/arduino-inbox/{digest}/archive`
+
+- Handler: `app.api.routes.diagnosis.archive_arduino_error` (`apps/backend/app/api/routes/diagnosis.py`).
+- Request schema / limits: `{"body":{},"parameters":[{"in":"path","name":"project_id","required":true,"schema":{"title":"Project Id","type":"integer"}},{"in":"path","name":"digest","required":true,"schema":{"title":"Digest","type":"string"}}]}`.
+- Response schema: `{"204":{"description":"Successful Response"},"422":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}},"description":"Validation Error"}}`.
+- Authentication: LaunchAuthMiddleware: per-launch Bearer + allowed Origin.
+- Ownership: Project/evidence/diagnosis/job lookups; context and result association checks enforce project ownership. Observed handler checks: `delegated/global`.
+- Transaction: Commit/rollback + artifact callbacks before response (function-scoped get_db).
+- Side effects: Shared diagnosis orchestration; exact cloud consent, revision/image/fingerprint checks, single-flight and durable request receipts; tombstones retain historical IDs.
+- Filesystem/network: Bounded evidence files/context; approved cloud generation or explicit health only; jobs use independent sessions.
+- Expected errors: 204, 409, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/api/hooks.ts`.
 - Existing direct test call sites: None matched statically.
 - Missing tests: No exact literal call-site match. May be covered indirectly; add targeted regression for changed behavior.

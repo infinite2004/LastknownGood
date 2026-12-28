@@ -87,6 +87,13 @@ function installBackend(buildEvidence: unknown[] = [], linked = false, inbox: Ar
       if (path in states) return json(states[path]);
       if (path === "/devices/serial-ports") return json([]);
       if (path === "/projects/1/arduino-inbox" && init?.method !== "POST") return json(inbox);
+      if (path.startsWith("/projects/1/arduino-inbox/") && path.endsWith("/archive") && init?.method==="POST") {
+        const digest=path.split("/")[4];
+        const index=inbox.findIndex(row=>row.digest===digest && row.status==="attached");
+        expect(index).toBeGreaterThanOrEqual(0);
+        if(index>=0)inbox.splice(index,1);
+        return Promise.resolve(new Response(null,{status:204}));
+      }
       if (path.startsWith("/projects/1/arduino-inbox/") && path.endsWith("/import") && init?.method==="POST") {
         const digest=path.split("/")[4];
         const item=inbox.find(row=>row.digest===digest);
@@ -309,6 +316,16 @@ describe("local UI project scope", () => {
     expect(calls().some(url=>url.endsWith(`/${older}/import`))).toBe(true);
     expect(calls().some(url=>url.endsWith(`/${newer}/import`))).toBe(false);
     expect(screen.getByRole("article",{name:"Inbox receipt bbbbbbbb"})).toHaveTextContent("Ready to attach");
+    const attachedRow=screen.getByRole("article",{name:"Inbox receipt aaaaaaaa"});
+    await user.click(within(attachedRow).getByRole("button",{name:"Archive staged copy"}));
+    expect(calls().some(url=>url.endsWith(`/${older}/archive`))).toBe(false);
+    await user.click(within(attachedRow).getByRole("button",{name:"Keep in inbox"}));
+    expect(attachedRow).toHaveTextContent("Attached");
+    await user.click(within(attachedRow).getByRole("button",{name:"Archive staged copy"}));
+    await user.click(within(attachedRow).getByRole("button",{name:"Confirm archive"}));
+    await waitFor(()=>expect(screen.queryByRole("article",{name:"Inbox receipt aaaaaaaa"})).not.toBeInTheDocument());
+    expect(screen.getByRole("article",{name:"Inbox receipt bbbbbbbb"})).toHaveTextContent("Ready to attach");
+
     await user.click(screen.getByRole("button",{name:"Switch to project 2"}));
     await waitFor(()=>expect(screen.getByRole("region",{name:"Project state"})).toHaveTextContent("Beta Bench"));
     await user.click(screen.getByRole("tab",{name:"Toolchain"}));

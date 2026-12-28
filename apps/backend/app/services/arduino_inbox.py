@@ -10,7 +10,10 @@ import hashlib
 import os
 import re
 import stat
+import uuid
+from contextlib import suppress
 from datetime import UTC, datetime, timedelta
+from itertools import islice
 from pathlib import Path
 from typing import Literal
 
@@ -148,3 +151,86 @@ def selected_receipt(root: Path, sketch_path: str, digest: str) -> tuple[Arduino
         if receipt[2] == digest:
             return receipt
     raise ApplicationError(status_code=404, detail="The selected Arduino receipt is not in this linked sketch's inbox.")
+
+
+def _open_private_directory(path: Path) -> int:
+    descriptor = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    info = os.fstat(descriptor)
+    if info.st_uid != os.getuid() or info.st_mode & 0o077:
+        os.close(descriptor)
+        raise ValueError("Directory is not private")
+    return descriptor
+
+
+def _read_verified_file(directory_fd: int, name: str, expected: str) -> bytes:
+    descriptor = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory_fd)
+    with os.fdopen(descriptor, "rb") as source:
+        info = os.fstat(source.fileno())
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or info.st_uid != os.getuid()
+            or info.st_mode & 0o077
+            or info.st_nlink != 1
+            or info.st_size > _MAX_BYTES
+        ):
+            raise ValueError("Unsafe artifact")
+        raw = source.read(_MAX_BYTES + 1)
+        after = os.fstat(source.fileno())
+        if (info.st_size, info.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
+            raise ValueError("Artifact changed")
+    if len(raw) > _MAX_BYTES or _digest(raw) != expected:
+        raise ValueError("Artifact digest changed")
+    return raw
+
+
+def archive_attached_receipt(root: Path, sketch: str, digest: str, project_id: int, evidence_path: str) -> None:
+    """Move only a verified duplicate to a private recovery archive.
+
+    The attached evidence remains intact. If interrupted, the staged copy is
+    either in the inbox or private archive, never silently deleted. The archive
+    is bounded and is not searched or automatically restored.
+    """
+    _, selected_raw, _ = selected_receipt(root, sketch, digest)
+    try:
+        relative = Path(evidence_path).absolute().relative_to(root.resolve())
+        if relative.parts[:3] != ("projects", str(project_id), "evidence") or len(relative.parts) != 4:
+            raise ValueError("Evidence is not a project-owned artifact")
+        parent = _open_private_directory(root)
+        try:
+            for part in relative.parts[:-1]:
+                child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
+                os.close(parent)
+                parent = child
+            if _read_verified_file(parent, relative.name, digest) != selected_raw:
+                raise ValueError("Evidence does not match staged receipt")
+        finally:
+            os.close(parent)
+        source_fd = _open_private_directory(root / "arduino-inbox")
+        try:
+            archive = root / "arduino-inbox-archive"
+            with suppress(FileExistsError):
+                archive.mkdir(mode=0o700)
+            archive_fd = _open_private_directory(archive)
+            try:
+                with os.scandir(archive_fd) as entries:
+                    if sum(1 for _ in islice(entries, 256)) >= 256:
+                        raise ApplicationError(
+                            status_code=409, detail="Arduino recovery archive is full. Review it before archiving more copies."
+                        )
+                source_name = _digest(sketch.encode("utf-8")) + "-" + digest + ".json"
+                if _read_verified_file(source_fd, source_name, digest) != selected_raw:
+                    raise ValueError("Staged receipt changed")
+                # Unique destination across processes. Atomic same-filesystem move,
+                # never overwrite a known archive or unlink the unique evidence.
+                destination = digest + "-" + uuid.uuid4().hex + ".json"
+                os.rename(source_name, destination, src_dir_fd=source_fd, dst_dir_fd=archive_fd)
+                _read_verified_file(archive_fd, destination, digest)
+            finally:
+                os.close(archive_fd)
+        finally:
+            os.close(source_fd)
+    except (OSError, ValueError) as error:
+        raise ApplicationError(
+            status_code=409,
+            detail="The staged or attached copy could not be verified. No evidence was deleted; inspect the private inbox and archive.",
+        ) from error

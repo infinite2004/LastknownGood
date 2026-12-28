@@ -41,7 +41,7 @@ from app.schemas.contracts import (
     ObservationOut,
 )
 from app.services import projects as project_service
-from app.services.arduino_inbox import latest_receipt, list_receipts, normalize_sketch, selected_receipt
+from app.services.arduino_inbox import archive_attached_receipt, latest_receipt, list_receipts, normalize_sketch, selected_receipt
 from app.services.diagnosis.service import preview_diagnosis, run_diagnosis, serialize_diagnosis
 from app.services.downloads import prepare_download
 from app.services.evidence_extraction import ALLOWED_EXTENSIONS, EvidenceExtractionError, store_and_extract_upload
@@ -297,6 +297,17 @@ async def import_arduino_error(project_id: int, db: Session = Depends(get_db, sc
 async def import_selected_arduino_error(project_id: int, digest: str, db: Session = Depends(get_db, scope="function")) -> Evidence:
     """Import the exact listed digest; a newer receipt never changes this selection."""
     return await _import_arduino_error(project_id, db, digest)
+
+
+@diagnosis_router.post("/projects/{project_id}/arduino-inbox/{digest}/archive", status_code=204)
+async def archive_arduino_error(project_id: int, digest: str, db: Session = Depends(get_db, scope="function")) -> None:
+    """Free one inbox slot only after an identical attached artifact is verified."""
+    async with _arduino_import_lock:
+        sketch = _linked_arduino_sketch(db, project_id)
+        evidence = db.query(Evidence).filter_by(project_id=project_id, checksum=digest).order_by(Evidence.id).first()
+        if evidence is None or evidence.deleted_at is not None or not evidence.file_path or evidence.extraction_status != "complete":
+            raise HTTPException(status_code=409, detail="Attach and verify this receipt before archiving its staged copy.")
+        archive_attached_receipt(get_settings().data_dir, sketch, digest, project_id, evidence.file_path)
 
 
 @diagnosis_router.get("/evidence/{evidence_id}/content")

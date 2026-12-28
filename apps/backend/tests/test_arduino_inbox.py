@@ -126,3 +126,57 @@ def test_selected_inbox_does_not_follow_tampered_receipt_or_relinked_project(cli
     _link(client, project, tmp_path / "Bar")
     assert client.get(endpoint).json() == []
     assert client.post(f"{endpoint}/{digest}/import").status_code == 404
+
+
+def test_archive_preserves_exact_attached_evidence_and_frees_inbox_slot(client: Any, project: Any, tmp_path: Path) -> None:
+    sketch = tmp_path / "Foo"
+    base = _link(client, project, sketch).removesuffix("/import-latest")
+    target = _stage(tmp_path, sketch)
+    digest = client.get(base).json()[0]["digest"]
+    endpoint = f"{base}/{digest}/archive"
+    assert client.post(endpoint).status_code == 409
+    assert target.exists()
+    attached = client.post(f"{base}/{digest}/import").json()
+    payload = target.read_bytes()
+    assert client.post(endpoint).status_code == 204
+    assert not target.exists()
+    assert client.get(base).json() == []
+    copies = list((tmp_path / "arduino-inbox-archive").glob("*.json"))
+    assert len(copies) == 1 and copies[0].read_bytes() == payload
+    assert client.get(f"/api/v1/evidence/{attached['id']}/content").content == payload
+    assert client.post(f"{base}/{digest}/import").status_code == 404
+    assert len(client.get(f"/api/v1/projects/{project['id']}/evidence").json()) == 1
+
+
+def test_archive_refuses_damaged_attached_copy_and_symlink_destination(client: Any, project: Any, tmp_path: Path) -> None:
+    sketch = tmp_path / "Foo"
+    base = _link(client, project, sketch).removesuffix("/import-latest")
+    target = _stage(tmp_path, sketch)
+    digest = client.get(base).json()[0]["digest"]
+    attached = client.post(f"{base}/{digest}/import").json()
+    artifact = Path(attached["file_path"])
+    original = artifact.read_bytes()
+    artifact.write_bytes(b"tampered")
+    assert client.post(f"{base}/{digest}/archive").status_code == 409
+    assert target.exists()
+    artifact.write_bytes(original)
+    archive = tmp_path / "arduino-inbox-archive"
+    archive.symlink_to(tmp_path / "other")
+    assert client.post(f"{base}/{digest}/archive").status_code == 409
+    assert target.exists()
+    archive.unlink()
+    assert client.post(f"{base}/{digest}/archive").status_code == 204
+
+
+def test_archive_limit_keeps_pending_copy(client: Any, project: Any, tmp_path: Path) -> None:
+    sketch = tmp_path / "Foo"
+    base = _link(client, project, sketch).removesuffix("/import-latest")
+    target = _stage(tmp_path, sketch)
+    digest = client.get(base).json()[0]["digest"]
+    assert client.post(f"{base}/{digest}/import").status_code == 200
+    archive = tmp_path / "arduino-inbox-archive"
+    archive.mkdir(mode=0o700)
+    for index in range(256):
+        (archive / str(index)).touch()
+    assert client.post(f"{base}/{digest}/archive").status_code == 409
+    assert target.exists()

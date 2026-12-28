@@ -6540,6 +6540,51 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/arduino-inbox/{digest}/archive": {
+      "post": {
+        "description": "Free one inbox slot only after an identical attached artifact is verified.",
+        "operationId": "archive_arduino_error_api_v1_projects__project_id__arduino_inbox__digest__archive_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "digest",
+            "required": true,
+            "schema": {
+              "title": "Digest",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Archive Arduino Error",
+        "tags": [
+          "diagnosis"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/arduino-inbox/{digest}/import": {
       "post": {
         "description": "Import the exact listed digest; a newer receipt never changes this selection.",

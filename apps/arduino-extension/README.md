@@ -28,10 +28,7 @@ matching LastKnownGood project, select **Toolchain → Import latest Arduino
 error** or open **Review Arduino inbox** to select an earlier reviewed receipt. The desktop rejects ambiguous sketch links, invalid files, and links
 outside the fixed inbox; identical imports return the original record and AI
 eligibility is off. No upload, serial claim, cloud send, or automatic hardware
-diagnosis. Up to 64 staged files are retained; do not delete until backed up or
-attached. Moving old reviewed files outside the private inbox is currently
-manual. The regular desktop backup covers attached evidence; staged receipts
-are not included until imported. The board in the receipt is the selected Arduino board, not a detected
+diagnosis. Up to 64 staged files are retained. In Review Arduino inbox, archive an attached staged copy only after the app verifies the identical attached artifact. The copy moves into a private recovery archive (256-entry cap), not deleted; the attached evidence remains. No automatic cleanup or restore is performed. The regular desktop backup covers attached evidence; pending and archived staging copies are not included. The board in the receipt is the selected Arduino board, not a detected
 physical device. No automatic capture of the IDE's last Verify is asserted.
 
 ## Local build and installation
