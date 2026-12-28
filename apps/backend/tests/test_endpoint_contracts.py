@@ -105,5 +105,22 @@ def test_generated_inventory_covers_schema_and_native_commands(client):
     documented = {(item["method"], item["path"]) for item in inventory["operations"]}
     assert actual <= documented
     assert ("WS", "/api/v1/ws/projects/{project_id}/serial") in documented
-    assert len(inventory["native_commands"]) == 8
-    assert any(item["command"] == "set_bench_overlay" for item in inventory["native_commands"])
+    native = {item["command"]: item for item in inventory["native_commands"]}
+    assert set(native) == {
+        "local_benchmark_readback",
+        "set_bench_overlay",
+        "quit_application",
+        "retry_backend",
+        "open_logs",
+        "open_data_folder",
+        "select_directory",
+        "select_data_import",
+        "run_recovery_action",
+    }
+    readback = native["local_benchmark_readback"]
+    assert "not HTTP or wearable API" in readback["boundary"]
+    assert "No network, recording, file or hardware access" in readback["effects"]
+    assert set(readback["frontend_callers"]) == {
+        "apps/desktop/src/components/LocalReadback.tsx",
+        "apps/desktop/src/components/__tests__/LocalReadback.test.tsx",
+    }
