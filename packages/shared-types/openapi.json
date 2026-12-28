@@ -6394,6 +6394,49 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/arduino-inbox/import-latest": {
+      "post": {
+        "description": "Explicit local copy from the private inbox, never from arbitrary paths.",
+        "operationId": "import_arduino_error_api_v1_projects__project_id__arduino_inbox_import_latest_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Arduino Error",
+        "tags": [
+          "diagnosis"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/checkpoint-jobs": {
       "post": {
         "operationId": "create_checkpoint_job_api_v1_projects__project_id__checkpoint_jobs_post",

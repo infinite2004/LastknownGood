@@ -51,8 +51,9 @@ function makeState(project: Project): ProjectState {
   };
 }
 
-function installBackend(buildEvidence: unknown[] = []) {
+function installBackend(buildEvidence: unknown[] = [], linked = false) {
   const project1 = makeProject(1, "Alpha Bench", "working");
+  if (linked) project1.firmware_path = "/tmp/Foo";
   const project2 = makeProject(2, "Beta Bench", "broken");
   const states: Record<string, ProjectState> = {
     "/projects/1/state": makeState(project1),
@@ -84,6 +85,10 @@ function installBackend(buildEvidence: unknown[] = []) {
       if (path === "/settings/evidence-limits") return json({ max_bytes: 10485760, extensions: [".txt", ".png"] });
       if (path in states) return json(states[path]);
       if (path === "/devices/serial-ports") return json([]);
+      if (path === "/projects/1/arduino-inbox/import-latest" && init?.method === "POST") {
+        expect(linked).toBe(true);
+        return json({id: 43, project_id: 1, include_in_ai_context: false});
+      }
       if (path === "/projects/1/evidence" && init?.method === "POST") {
         expect(init.body).toBeInstanceOf(FormData);
         const form = init.body as FormData;
@@ -244,6 +249,33 @@ describe("local UI project scope", () => {
     await waitFor(() => expect(screen.getByRole("region", {name: "Project state"})).toHaveTextContent("Beta Bench"));
     await user.click(screen.getByRole("tab", {name: "Toolchain"}));
     expect(await screen.findByText("No validated-format build receipts attached yet.")).toBeInTheDocument();
+  });
+
+  it("imports a reviewed Arduino error only on explicit matching project action", async () => {
+    const receipt = {format:"lkg-arduino-diagnostic-v1",origin:"arduino-ide-extension",
+      captured_at:"2026-12-28T12:00:00Z",sketch_path:"/tmp/Foo",board_fqbn:"arduino:avr:uno", selected_port:null,
+      output:"bad CPU type in executable",error_class:"host_architecture",
+      scope:"Operator-reviewed copied output; not an attested latest Verify, upload or hardware test."};
+    const item = {id:43,project_id:1,title:"Arduino copied output",type:"error_message",created_at:"2026-12-28T12:00:00Z",
+      source:"user",file_path:"receipt.json",mime_type:"application/json",extraction_status:"complete",
+      extracted_text:JSON.stringify(receipt),extraction_metadata:{},include_in_ai_context:false};
+    installBackend([item,{...item,id:44,project_id:2}],true);
+    const user = userEvent.setup();
+    renderApp("/projects/1");
+    await screen.findByRole("region",{name:"Project state"});
+    await user.click(screen.getByRole("tab",{name:"Toolchain"}));
+    expect(await screen.findByRole("article",{name:"Arduino diagnostic 43"})).toHaveTextContent("Host compiler architecture");
+    expect(screen.queryByRole("article",{name:"Arduino diagnostic 44"})).not.toBeInTheDocument();
+    const requests=()=>vi.mocked(fetch).mock.calls.filter(([input])=>(typeof input === "string" ? input : input instanceof URL ? input.href : input.url).includes("arduino-inbox/import-latest"));
+    expect(requests()).toHaveLength(0);
+    await user.click(screen.getByRole("button",{name:"Import latest Arduino error"}));
+    expect(await screen.findByText(/Evidence #43 saved locally/)).toBeInTheDocument();
+    expect(requests()).toHaveLength(1);
+    await user.click(screen.getByRole("button",{name:"Switch to project 2"}));
+    await waitFor(()=>expect(screen.getByRole("region",{name:"Project state"})).toHaveTextContent("Beta Bench"));
+    await user.click(screen.getByRole("tab",{name:"Toolchain"}));
+    expect(screen.getByRole("button",{name:"Import latest Arduino error"})).toBeDisabled();
+    expect(screen.queryByRole("article",{name:"Arduino diagnostic 43"})).not.toBeInTheDocument();
   });
 
   it("presents a compact project-scoped companion and saves only explicitly pasted output locally", async () => {

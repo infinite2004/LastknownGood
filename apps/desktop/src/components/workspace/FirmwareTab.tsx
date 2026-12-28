@@ -1,9 +1,9 @@
 import { Link } from "react-router-dom";
 import type { ProjectState } from "@shared/api";
-import { useEvidence } from "../../api/hooks";
+import { useEvidence, useImportArduinoError } from "../../api/hooks";
 import { useUiStore } from "../../stores/ui";
 import { parseBuildReceipt } from "./buildReceipt";
-import { parseArduinoContext, matchesArduinoSketch } from "./arduinoContext";
+import { parseArduinoContext, parseArduinoDiagnostic, matchesArduinoSketch } from "./arduinoContext";
 import { formatTime } from "../format";
 
 const FAILURE_LABEL = {
@@ -20,6 +20,7 @@ export function FirmwareTab({ state }: { state: ProjectState }) {
   const git = state.git;
   const firmwarePath = state.project.firmware_path;
   const evidence = useEvidence(projectId);
+  const importArduino = useImportArduinoError(projectId);
   const setTab = useUiStore(s => s.setBottomTab);
   const selectEvidence = useUiStore(s => s.selectEvidence);
   const receipts = (evidence.data ?? []).flatMap(item => {
@@ -33,6 +34,13 @@ export function FirmwareTab({ state }: { state: ProjectState }) {
     const context = parseArduinoContext(item.extracted_text);
     return context ? [{item, context}] : [];
   }).sort((a,b)=>b.item.id-a.item.id);
+  const diagnostics = (evidence.data ?? []).flatMap(item => {
+    if (item.project_id !== projectId || item.deleted_at || item.extraction_status !== "complete" || item.mime_type !== "application/json") return [];
+    const diagnostic = parseArduinoDiagnostic(item.extracted_text);
+    return diagnostic ? [{item,diagnostic}] : [];
+  }).sort((a,b)=>b.item.id-a.item.id);
+  const labels = {host_architecture:"Host compiler architecture", source_or_library:"Source or library diagnostic",
+    port_transport:"Serial or transport diagnostic", unknown:"Unclassified output"};
   return <div className="toolchain-view">
     <div className="row-between toolchain-header">
       <div><h3>External toolchain</h3><p className="small dim">Arduino / PlatformIO own build and upload. LastKnownGood verifies evidence.</p></div>
@@ -41,6 +49,23 @@ export function FirmwareTab({ state }: { state: ProjectState }) {
         <Link to={`/projects/${projectId}/settings`}>{firmwarePath ? "Change linked source" : "Link source folder"}</Link>
       </div>
     </div>
+    <section aria-label="Arduino copied output">
+      <div className="row-between"><h3>Arduino diagnostics</h3>
+        <button disabled={!firmwarePath || importArduino.isPending} onClick={()=>importArduino.mutate()}>
+          {importArduino.isPending?"Importing…":"Import latest Arduino error"}
+        </button>
+      </div>
+      <p className="small dim">In Arduino, copy error messages, click Diagnose copied Arduino output, then review and save. Import here to attach the latest reviewed output for this exact linked sketch. No automatic AI sharing.</p>
+      {importArduino.isError && <p role="alert" className="small callout error">{importArduino.error.message}</p>}
+      {importArduino.isSuccess && importArduino.data.project_id===projectId && <p role="status" className="small">Evidence #{importArduino.data.id} saved locally. No duplicate added on reimport.</p>}
+      {diagnostics.map(({item,diagnostic})=><article className="evidence-card" key={item.id} aria-label={`Arduino diagnostic ${item.id}`}>
+        <div className="row-between"><strong>{labels[diagnostic.error_class]}</strong><span>{matchesArduinoSketch(firmwarePath,diagnostic.sketch_path)?"Linked path matches":"Check linked sketch path"}</span></div>
+        <p className="small">{diagnostic.board_fqbn} · {formatTime(diagnostic.captured_at)}</p>
+        <p className="small dim">Operator-reviewed copied output, not proof of the latest build or hardware state. {item.include_in_ai_context?"AI eligibility enabled":"Excluded from AI context."}</p>
+        <details><summary>Copied output</summary><pre className="diff-summary">{diagnostic.output}</pre></details>
+        <button onClick={()=>selectEvidence(item.id)}>Inspect local diagnostic #{item.id}</button>
+      </article>)}
+    </section>
     <section aria-label="Arduino IDE context">
       <h3>Arduino IDE context</h3>
       {ideContexts.length===0 ? <p className="small dim">Save Bench Context from the Arduino extension, then attach the local JSON in Evidence.</p> :

@@ -2,21 +2,68 @@
   "name": "lastknowngood-arduino",
   "displayName": "LastKnownGood Bench",
   "description": "Local, read-only Arduino IDE bench context and evidence handoff.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "lastknowngood",
-  "engines": {"vscode": "^1.78.0"},
-  "categories": ["Other"],
+  "engines": {
+    "vscode": "^1.78.0"
+  },
+  "categories": [
+    "Other"
+  ],
   "main": "./extension.js",
-  "activationEvents": ["onStartupFinished", "onCommand:lastknowngood.openBench", "onView:lkgBench"],
+  "activationEvents": [
+    "onStartupFinished",
+    "onCommand:lastknowngood.openBench",
+    "onView:lkgBench"
+  ],
   "contributes": {
     "commands": [
-      {"command":"lastknowngood.openBench","title":"LastKnownGood: Open Bench"},
-      {"command":"lastknowngood.exportContext","title":"LastKnownGood: Save Bench Context"}
+      {
+        "command": "lastknowngood.openBench",
+        "title": "LastKnownGood: Open Bench"
+      },
+      {
+        "command": "lastknowngood.exportContext",
+        "title": "LastKnownGood: Save Bench Context"
+      },
+      {
+        "command": "lastknowngood.diagnoseOutput",
+        "title": "LastKnownGood: Diagnose Copied Arduino Output"
+      },
+      {
+        "command": "lastknowngood.saveDiagnostic",
+        "title": "LastKnownGood: Save Reviewed Arduino Error"
+      }
     ],
-    "viewsContainers": {"activitybar":[{"id":"lkgBenchContainer","title":"LastKnownGood","icon":"bench.svg"}]},
-    "views": {"lkgBenchContainer":[{"id":"lkgBench","name":"Bench Context"}]},
-    "menus": {"view/title":[{"command":"lastknowngood.exportContext","when":"view == lkgBench","group":"navigation"}]}
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "lkgBenchContainer",
+          "title": "LastKnownGood",
+          "icon": "bench.svg"
+        }
+      ]
+    },
+    "views": {
+      "lkgBenchContainer": [
+        {
+          "id": "lkgBench",
+          "name": "Bench Context"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "lastknowngood.exportContext",
+          "when": "view == lkgBench",
+          "group": "navigation"
+        }
+      ]
+    }
   },
-  "scripts":{"test":"node --test test/*.test.js"},
-  "license":"MIT"
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "license": "MIT"
 }

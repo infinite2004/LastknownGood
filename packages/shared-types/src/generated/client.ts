@@ -66,6 +66,7 @@ export function createClient(options: ClientOptions) {
     get_project_api_v1_projects__project_id__get: (project_id: number) => request<Models.ProjectOut>("GET", `/api/v1/projects/${encodeURIComponent(String(project_id))}`),
     update_project_api_v1_projects__project_id__patch: (project_id: number, body: Models.ProjectUpdate) => request<Models.ProjectOut>("PATCH", `/api/v1/projects/${encodeURIComponent(String(project_id))}`, body),
     archive_project_api_v1_projects__project_id__delete: (project_id: number) => request<void>("DELETE", `/api/v1/projects/${encodeURIComponent(String(project_id))}`),
+    import_arduino_error_api_v1_projects__project_id__arduino_inbox_import_latest_post: (project_id: number) => request<Models.EvidenceOut>("POST", `/api/v1/projects/${encodeURIComponent(String(project_id))}/arduino-inbox/import-latest`),
     create_checkpoint_job_api_v1_projects__project_id__checkpoint_jobs_post: (project_id: number, body: Models.CheckpointCreate) => request<Models.JobOut>("POST", `/api/v1/projects/${encodeURIComponent(String(project_id))}/checkpoint-jobs`, body),
     list_checkpoints_api_v1_projects__project_id__checkpoints_get: (project_id: number) => request<Array<Models.CheckpointOut>>("GET", `/api/v1/projects/${encodeURIComponent(String(project_id))}/checkpoints`),
     create_checkpoint_api_v1_projects__project_id__checkpoints_post: (project_id: number, body: Models.CheckpointCreate) => request<Models.CheckpointOut>("POST", `/api/v1/projects/${encodeURIComponent(String(project_id))}/checkpoints`, body),

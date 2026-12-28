@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import io
 import json
 from datetime import UTC, datetime
 from pathlib import Path
@@ -10,6 +12,7 @@ import anyio
 from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
+from starlette.datastructures import Headers
 
 from app.core.artifacts import delete_after_commit, register_created_file
 from app.core.config import get_settings
@@ -19,6 +22,7 @@ from app.db.models.entities import (
     Evidence,
     Job,
     Observation,
+    Project,
 )
 from app.db.session import get_db
 from app.domain.redaction import is_within_directory
@@ -35,6 +39,7 @@ from app.schemas.contracts import (
     ObservationOut,
 )
 from app.services import projects as project_service
+from app.services.arduino_inbox import latest_receipt, normalize_sketch
 from app.services.diagnosis.service import preview_diagnosis, run_diagnosis, serialize_diagnosis
 from app.services.downloads import prepare_download
 from app.services.evidence_extraction import ALLOWED_EXTENSIONS, EvidenceExtractionError, store_and_extract_upload
@@ -193,6 +198,47 @@ async def upload_evidence(
             db.commit()
             raise HTTPException(status_code=error.status_code, detail=str(error)) from error
     return evidence
+
+
+_arduino_import_lock = asyncio.Lock()
+
+
+@diagnosis_router.post("/projects/{project_id}/arduino-inbox/import-latest", response_model=EvidenceOut)
+async def import_arduino_error(project_id: int, db: Session = Depends(get_db, scope="function")) -> Evidence:
+    """Explicit local copy from the private inbox, never from arbitrary paths."""
+    async with _arduino_import_lock:
+        project = project_service.get_project_or_404(db, project_id)
+        sketch = normalize_sketch(project.firmware_path)
+        if sketch is None:
+            raise HTTPException(status_code=409, detail="Link the exact Arduino sketch folder first.")
+        matches = [
+            row.id for row in db.query(Project).filter(Project.archived_at.is_(None)).all() if normalize_sketch(row.firmware_path) == sketch
+        ]
+        if matches != [project_id]:
+            raise HTTPException(status_code=409, detail="More than one project links this sketch. Resolve the ambiguity first.")
+        _, raw, checksum = latest_receipt(get_settings().data_dir, sketch)
+        duplicate = db.query(Evidence).filter_by(project_id=project_id, checksum=checksum).first()
+        if duplicate is not None:
+            if duplicate.deleted_at is not None:
+                raise HTTPException(
+                    status_code=409, detail="This receipt was removed from the project; it will not be restored automatically."
+                )
+            return duplicate
+        upload = UploadFile(
+            file=io.BytesIO(raw),
+            filename=f"arduino-error-{checksum[:16]}.json",
+            headers=Headers({"content-type": "application/json"}),
+        )
+        result = await upload_evidence(
+            project_id,
+            type="error_message",
+            title="Arduino copied output",
+            background=False,
+            include_in_ai_context=False,
+            file=upload,
+            db=db,
+        )
+        return result
 
 
 @diagnosis_router.get("/evidence/{evidence_id}/content")

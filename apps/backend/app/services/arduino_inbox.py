@@ -1,0 +1,137 @@
+"""Import only operator-staged Arduino receipts into the exact linked project.
+
+There is no HTTP listener for the extension, directory watcher, serial access,
+source read, or cloud transfer. The desktop user explicitly requests import.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+import stat
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Literal
+
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationError, field_validator
+
+from app.core.errors import ApplicationError
+
+_SCOPE = "Operator-reviewed copied output; not an attested latest Verify, upload or hardware test."
+_MAX_BYTES = 24_000
+
+
+class ArduinoDiagnostic(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    format: Literal["lkg-arduino-diagnostic-v1"]
+    origin: Literal["arduino-ide-extension"]
+    captured_at: AwareDatetime
+    sketch_path: str = Field(min_length=1, max_length=1024)
+    board_fqbn: str = Field(min_length=1, max_length=256)
+    selected_port: str | None = Field(max_length=256)
+    output: str = Field(min_length=1, max_length=3000)
+    error_class: Literal["host_architecture", "source_or_library", "port_transport", "unknown"]
+    scope: Literal["Operator-reviewed copied output; not an attested latest Verify, upload or hardware test."]
+
+    @field_validator("sketch_path", "board_fqbn", "selected_port")
+    @classmethod
+    def clean_metadata(cls, value: str | None) -> str | None:
+        if value is not None and (not value or any(ord(c) < 32 or ord(c) == 127 for c in value)):
+            raise ValueError("Invalid metadata")
+        return value
+
+    @field_validator("output")
+    @classmethod
+    def clean_output(cls, value: str) -> str:
+        if not value.strip() or any((ord(c) < 32 and c not in "\n\t") or ord(c) == 127 for c in value):
+            raise ValueError("Invalid copied output")
+        return value
+
+
+def classify_output(output: str) -> str:
+    patterns = {
+        "host_architecture": r"bad CPU type in executable|exec format error|cannot execute binary file",
+        "source_or_library": (
+            r"fatal error:.*no such file or directory|undefined reference to|"
+            r"error: (?:expected|was not declared|invalid conversion|no matching function|redefinition)"
+        ),
+        "port_transport": (
+            r"avrdude:.*(?:ser_open|can't open device)|could not open port|resource busy|"
+            r"serial port.*(?:busy|denied|not found)"
+        ),
+    }
+    matches = [name for name, pattern in patterns.items() if re.search(pattern, output, flags=re.IGNORECASE)]
+    return matches[0] if len(matches) == 1 else "unknown"
+
+
+def normalize_sketch(value: str | None) -> str | None:
+    if not value or not Path(value).is_absolute():
+        return None
+    return value.rstrip("/") or None
+
+
+def _digest(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def latest_receipt(root: Path, sketch_path: str) -> tuple[ArduinoDiagnostic, bytes, str]:
+    """Read a bounded private directory by FD; refuse links and invalid receipts."""
+    if not all(hasattr(os, key) for key in ("getuid", "O_DIRECTORY", "O_NOFOLLOW", "O_NONBLOCK")):
+        raise ApplicationError(status_code=409, detail="Private Arduino inbox handoff is not supported on this platform.")
+    prefix = _digest(sketch_path.encode("utf-8"))
+    pattern = re.compile(prefix + r"-([0-9a-f]{64})\.json")
+    directory = root / "arduino-inbox"
+    candidate: tuple[ArduinoDiagnostic, bytes, str] | None = None
+    try:
+        directory_fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    except FileNotFoundError as error:
+        raise ApplicationError(status_code=404, detail="No reviewed Arduino output has been saved to the inbox.") from error
+    except OSError as error:
+        raise ApplicationError(status_code=409, detail="Private Arduino inbox is unavailable.") from error
+    try:
+        info = os.fstat(directory_fd)
+        if info.st_uid != os.getuid() or info.st_mode & 0o077:
+            raise ApplicationError(status_code=409, detail="Arduino inbox must be private to the local user.")
+        with os.scandir(directory_fd) as entries:
+            for index, entry in enumerate(entries):
+                if index >= 64:
+                    raise ApplicationError(status_code=409, detail="Arduino inbox exceeds its 64-entry limit.")
+                match = pattern.fullmatch(entry.name)
+                if match is None:
+                    continue
+                try:
+                    fd = os.open(entry.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=directory_fd)
+                    with os.fdopen(fd, "rb") as source:
+                        entry_stat = os.fstat(source.fileno())
+                        if (
+                            not stat.S_ISREG(entry_stat.st_mode)
+                            or entry_stat.st_uid != os.getuid()
+                            or entry_stat.st_mode & 0o077
+                            or entry_stat.st_nlink != 1
+                            or entry_stat.st_size > _MAX_BYTES
+                        ):
+                            raise ValueError("Unsafe receipt")
+                        raw = source.read(_MAX_BYTES + 1)
+                    if len(raw) > _MAX_BYTES or _digest(raw) != match[1]:
+                        raise ValueError("Receipt digest changed")
+                    record = ArduinoDiagnostic.model_validate_json(raw)
+                    if (
+                        record.sketch_path != sketch_path
+                        or record.scope != _SCOPE
+                        or record.error_class != classify_output(record.output)
+                        or record.captured_at > datetime.now(UTC) + timedelta(minutes=5)
+                    ):
+                        raise ValueError("Sketch mismatch")
+                except (OSError, ValidationError, ValueError) as error:
+                    raise ApplicationError(
+                        status_code=409, detail="An Arduino inbox receipt is invalid; no output was imported."
+                    ) from error
+                if candidate is None or (record.captured_at, match[1]) > (candidate[0].captured_at, candidate[2]):
+                    candidate = (record, raw, match[1])
+    finally:
+        os.close(directory_fd)
+    if candidate is None:
+        raise ApplicationError(status_code=404, detail="No saved Arduino output matches this project's linked sketch.")
+    return candidate

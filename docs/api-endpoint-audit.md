@@ -12,7 +12,7 @@ Deprecated restore-dry-run retains legacy extraction behavior; only generated-cl
 
 Diagnosis sync/regenerate/jobs share orchestration. The UI prefers jobs. Cloud request receipts consume request IDs before I/O; interrupted cloud work cannot auto-retry. Explicit evidence deletion retains tombstones/IDs/checksums; content is gone (410) and current context excludes it. Import source labels remain unverified claims.
 
-Inventory: **101 HTTP-method/WebSocket operations**, **8 native commands**. No duplicate mounted method/path pairs found.
+Inventory: **102 HTTP-method/WebSocket operations**, **8 native commands**. No duplicate mounted method/path pairs found.
 
 ## GET `/api/v1/boards`
 
@@ -410,7 +410,7 @@ Inventory: **101 HTTP-method/WebSocket operations**, **8 native commands**. No d
 - Filesystem/network: Bounded evidence files/context; approved cloud generation or explicit health only; jobs use independent sessions.
 - Expected errors: 204, 404, 409, 410, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/api/hooks.ts`, `apps/desktop/src/components/workspace/EvidenceTab.tsx`.
-- Existing direct test call sites: `apps/backend/tests/test_assistant_conversations.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_frozen_submission.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`, `apps/backend/tests/test_downloads_and_provenance.py`, `apps/backend/tests/test_evidence_extraction_and_preview.py`, `apps/backend/tests/test_jobs.py`.
+- Existing direct test call sites: `apps/backend/tests/test_arduino_inbox.py`, `apps/backend/tests/test_assistant_conversations.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_frozen_submission.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`, `apps/backend/tests/test_downloads_and_provenance.py`, `apps/backend/tests/test_evidence_extraction_and_preview.py`, `apps/backend/tests/test_jobs.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Desktop uses diagnosis-jobs; keep synchronous/regenerate compatibility. Cloud retry requires new review; offline fallback is explicit.
 
@@ -682,7 +682,7 @@ Inventory: **101 HTTP-method/WebSocket operations**, **8 native commands**. No d
 - Filesystem/network: Owned project directories/watchers/checkpoints; local Git status/diff only, no remote push.
 - Expected errors: 201, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/api/hooks.ts`.
-- Existing direct test call sites: `apps/backend/tests/test_api_projects.py`, `apps/backend/tests/test_assistant_conversations.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`, `apps/backend/tests/test_capture_inbox.py`, `apps/backend/tests/test_checkpoints_and_reports.py`, `apps/backend/tests/test_diagnosis_and_experiments.py`, `apps/backend/tests/test_e2e_happy_path.py`, `apps/backend/tests/test_hypothesis_grounding.py`, `apps/backend/tests/test_project_revision_integrity.py`, `apps/backend/tests/test_typed_actions.py`.
+- Existing direct test call sites: `apps/backend/tests/test_api_projects.py`, `apps/backend/tests/test_arduino_inbox.py`, `apps/backend/tests/test_assistant_conversations.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`, `apps/backend/tests/test_capture_inbox.py`, `apps/backend/tests/test_checkpoints_and_reports.py`, `apps/backend/tests/test_diagnosis_and_experiments.py`, `apps/backend/tests/test_e2e_happy_path.py`, `apps/backend/tests/test_hypothesis_grounding.py`, `apps/backend/tests/test_project_revision_integrity.py`, `apps/backend/tests/test_typed_actions.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Preserve archival/revision boundaries; real firmware/device validation pending.
 
@@ -730,9 +730,25 @@ Inventory: **101 HTTP-method/WebSocket operations**, **8 native commands**. No d
 - Filesystem/network: Owned project directories/watchers/checkpoints; local Git status/diff only, no remote push.
 - Expected errors: 409, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/api/hooks.ts`, `apps/desktop/src/components/TopNav.tsx`, `apps/desktop/src/components/workspace/FrozenDiagnosisApproval.tsx`, `apps/desktop/src/screens/BenchCompanion.tsx`, `apps/desktop/src/screens/BoardContextSetup.tsx`, `apps/desktop/src/screens/CaptureInbox.tsx`, `apps/desktop/src/screens/Checkpoints.tsx`, `apps/desktop/src/screens/EngineeringAssistant.tsx`, `apps/desktop/src/screens/FrozenSnapshot.tsx`, `apps/desktop/src/screens/JobsRecovery.tsx`, `apps/desktop/src/screens/ProjectList.tsx`, `apps/desktop/src/screens/ProjectSettings.tsx`.
-- Existing direct test call sites: `apps/backend/tests/test_api_projects.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`, `apps/backend/tests/test_checkpoints_and_reports.py`, `apps/backend/tests/test_diagnostic_benchmark.py`, `apps/backend/tests/test_e2e_happy_path.py`, `apps/backend/tests/test_hypothesis_grounding.py`, `apps/backend/tests/test_jobs.py`, `apps/backend/tests/test_project_revision_integrity.py`, `apps/backend/tests/test_recovery_boundaries.py`, `apps/backend/tests/test_snapshot_producers.py`, `apps/backend/tests/test_typed_actions.py`.
+- Existing direct test call sites: `apps/backend/tests/test_api_projects.py`, `apps/backend/tests/test_arduino_inbox.py`, `apps/backend/tests/test_assistant_diagnosis_review.py`, `apps/backend/tests/test_assistant_outbound_candidate.py`, `apps/backend/tests/test_checkpoints_and_reports.py`, `apps/backend/tests/test_diagnostic_benchmark.py`, `apps/backend/tests/test_e2e_happy_path.py`, `apps/backend/tests/test_hypothesis_grounding.py`, `apps/backend/tests/test_jobs.py`, `apps/backend/tests/test_project_revision_integrity.py`, `apps/backend/tests/test_recovery_boundaries.py`, `apps/backend/tests/test_snapshot_producers.py`, `apps/backend/tests/test_typed_actions.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Preserve archival/revision boundaries; real firmware/device validation pending.
+
+## POST `/api/v1/projects/{project_id}/arduino-inbox/import-latest`
+
+- Handler: `app.api.routes.diagnosis.import_arduino_error` (`apps/backend/app/api/routes/diagnosis.py`).
+- Request schema / limits: `{"body":{},"parameters":[{"in":"path","name":"project_id","required":true,"schema":{"title":"Project Id","type":"integer"}}]}`.
+- Response schema: `{"200":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/EvidenceOut"}}},"description":"Successful Response"},"422":{"content":{"application/json":{"schema":{"$ref":"#/components/schemas/HTTPValidationError"}}},"description":"Validation Error"}}`.
+- Authentication: LaunchAuthMiddleware: per-launch Bearer + allowed Origin.
+- Ownership: Project/evidence/diagnosis/job lookups; context and result association checks enforce project ownership. Observed handler checks: `delegated/global`.
+- Transaction: Commit/rollback + artifact callbacks before response (function-scoped get_db).
+- Side effects: Shared diagnosis orchestration; exact cloud consent, revision/image/fingerprint checks, single-flight and durable request receipts; tombstones retain historical IDs.
+- Filesystem/network: Bounded evidence files/context; approved cloud generation or explicit health only; jobs use independent sessions.
+- Expected errors: 409, 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
+- Frontend callers: `apps/desktop/src/api/hooks.ts`.
+- Existing direct test call sites: None matched statically.
+- Missing tests: No exact literal call-site match. May be covered indirectly; add targeted regression for changed behavior.
+- Action: Desktop uses diagnosis-jobs; keep synchronous/regenerate compatibility. Cloud retry requires new review; offline fallback is explicit.
 
 ## POST `/api/v1/projects/{project_id}/checkpoint-jobs`
 
@@ -1050,7 +1066,7 @@ Inventory: **101 HTTP-method/WebSocket operations**, **8 native commands**. No d
 - Filesystem/network: Bounded evidence files/context; approved cloud generation or explicit health only; jobs use independent sessions.
 - Expected errors: 401/403 global auth/origin; 422 schema validation; service errors/500 sanitized.
 - Frontend callers: `apps/desktop/src/api/hooks.ts`.
-- Existing direct test call sites: `apps/backend/tests/test_capture_inbox.py`, `apps/backend/tests/test_downloads_and_provenance.py`, `apps/backend/tests/test_jobs.py`.
+- Existing direct test call sites: `apps/backend/tests/test_arduino_inbox.py`, `apps/backend/tests/test_capture_inbox.py`, `apps/backend/tests/test_downloads_and_provenance.py`, `apps/backend/tests/test_jobs.py`.
 - Missing tests: Review dynamic/native callers and failure branches; owner physical/provider/camera tests remain pending.
 - Action: Desktop uses diagnosis-jobs; keep synchronous/regenerate compatibility. Cloud retry requires new review; offline fallback is explicit.
 

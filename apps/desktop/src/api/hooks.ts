@@ -187,6 +187,15 @@ export function useUploadEvidence(projectId: number) {
     onSettled: invalidate,
   });
 }
+export function useImportArduinoError(projectId: number) {
+  const invalidate = useInvalidator(projectId);
+  return useMutation({
+    retry: false,
+    mutationKey: ["arduino-inbox", projectId],
+    mutationFn: () => post<Evidence>(`/projects/${projectId}/arduino-inbox/import-latest`),
+    onSettled: invalidate,
+  });
+}
 export function useToggleEvidenceAi(projectId: number) {
   const invalidate = useInvalidator(projectId);
   return useMutation({

@@ -33,7 +33,7 @@ vsix_manifest = f'''<?xml version="1.0" encoding="utf-8"?>
 with ZipFile(args.output, "x", ZIP_DEFLATED) as package:
     package.writestr("[Content_Types].xml", content_types)
     package.writestr("extension.vsixmanifest", vsix_manifest)
-    for filename in ("package.json", "extension.js", "context.js", "bench.svg", "README.md"):
+    for filename in ("package.json", "extension.js", "context.js", "diagnostic.js", "bench.svg", "README.md"):
         package.write(root / filename, f"extension/{filename}")
     package.write(root.parents[1] / "LICENSE", "extension/LICENSE.txt")
 print(args.output)
