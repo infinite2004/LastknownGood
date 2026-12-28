@@ -54,3 +54,22 @@ Sources: [PyInstaller macOS signing](https://pyinstaller.org/en/stable/feature-n
 ## December 26 dependency audit gate
 
 GitHub Security reported Pillow 13.0.0 affected by [CVE-2026-137940](https://github.com/python-pillow/Pillow/security/advisories/GHSA-rr9w-vmjp-9cg9). The upstream advisory lists 13.1.0 as patched, but the official PyPI registry still reports 13.0.0 as latest. The application's only Pillow decode path explicitly allows JPEG/PNG and never calls ImageMath; a regression test rejects TIFF bytes even when named JPEG. This is a reachability restriction, not a claim that the installed dependency is patched. Keep the dependency audit failing until a verified upstream release is available, upgrade the minimum, rerun the complete test/security/package checks, and do not distribute a release meanwhile.
+
+### Reliability recheck, December 28
+
+Official PyPI still lists Pillow 13.0.0 as the latest release; the fixed 13.1.0
+is unavailable. Keep CVE-2026-137940 as a release blocker, with no audit exception.
+The approved release workflow still performs all dependency and security checks
+before Developer ID certificate import. Historical migration/backup acceptance
+is now required in both smoke-package and signed-candidate workflows, not only
+manual testing. The smoke workflow fetches Git history because the migration
+harness verifies an actual historical source revision. These changes do not
+publish a release or create a tag.
+
+The Mac mini's installed Arduino AVR compiler is an x86_64 executable;
+`arch -x86_64 /usr/bin/true` returns `Bad CPU type in executable`, so Rosetta is
+not available on that host. The UI now explains that failure as host-toolchain
+compatibility, not a wiring fault. An owner-approved Rosetta install or verified
+supported native AVR toolchain is required before another actual UNO compile.
+No system install or license acceptance occurred. The native ESP32 toolchain and
+actual compile-only benchmark remain verified and do not require Rosetta.

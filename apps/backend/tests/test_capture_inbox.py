@@ -101,7 +101,9 @@ def test_explicit_associations_revision_invalidation_and_no_cloud(client, projec
     )
     assert evidence.status_code == 200, evidence.text
     assert evidence.json()["include_in_ai_context"] is False
-    assert evidence.json()["source"] == "wearable_import"
+    assert evidence.json()["source"] == "capture_import"
+    assert evidence.json()["extraction_metadata"]["capture_origin_claim"] == "manual_import"
+    assert evidence.json()["extraction_metadata"]["capture_origin_authenticated"] is False
     assert client.get(f"/api/v1/projects/{pid}").json()["revision"] == before + 1
     assert client.get(f"/api/v1/experiments/{eid}").json()["status"] == "cancelled"
     assert client.delete(f"/api/v1/capture-inbox/items/{item['id']}").status_code == 204

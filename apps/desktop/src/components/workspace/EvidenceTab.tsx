@@ -184,6 +184,8 @@ export function EvidenceTab({ projectId, provenance }: { projectId: number; prov
             {job && <p className="small dim">Extraction job #{job.id} · {job.status} · attempt {job.attempts}/{job.max_attempts}</p>}
             {job?.error_message && (job.status === "failed" || job.status === "cancelled") && <p className="small callout error">{job.error_message} <Link to={`/projects/${projectId}/jobs`}>Review recovery</Link></p>}
             <details><summary>Evidence details</summary>
+              {item.source === "capture_import" && <p className="small dim">Capture origin: {typeof item.extraction_metadata.capture_origin_claim === "string" ? item.extraction_metadata.capture_origin_claim.replaceAll("_", " ") : "unknown"} · unverified import claim</p>}
+              {item.source === "wearable_import" && <p className="small dim">Historical capture import · origin unverified</p>}
               <p className="small dim">{item.mime_type ?? "No file"}{item.extraction_metadata.truncated === true ? " · truncated to safe limits" : ""}</p>
               {item.checksum && <p className="small mono">SHA-256 {item.checksum}</p>}
               {item.extracted_text && ready && <details><summary>Read local extracted text (may contain private content)</summary><pre className="evidence-text">{item.extracted_text}</pre></details>}

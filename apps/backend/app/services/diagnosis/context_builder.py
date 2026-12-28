@@ -146,8 +146,17 @@ def build_context(
                         )
                         image_bytes += len(data)
                         image_attached = True
+        capture_origin: dict[str, object] = {}
+        if row.source in {"capture_import", "wearable_import"}:
+            claim = metadata.get("capture_origin_claim")
+            allowed = ("manual_import", "phone_transfer", "desktop_camera", "claimed_wearable", "unknown")
+            capture_origin = {
+                "capture_origin_claim": claim if isinstance(claim, str) and claim in allowed else "unknown",
+                "capture_origin_authenticated": False,
+            }
         evidence_summary.append(
             {
+                **capture_origin,
                 "id": row.id,
                 "type": row.type,
                 "title": title,

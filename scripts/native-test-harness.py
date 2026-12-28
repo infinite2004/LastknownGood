@@ -522,10 +522,20 @@ def run_case(
         with urllib.request.urlopen(photo_request, timeout=10) as response:
             capture = json.load(response)
         assert (capture["width"], capture["height"]) == (80, 120)
-        api(
+        attached = api(
             f"/capture-inbox/items/{capture['id']}/attach",
-            {"project_id": pid, "include_in_ai_context": True},
+            {"project_id": pid},
         )
+        assert attached["source"] == "capture_import"
+        assert attached["include_in_ai_context"] is False
+        metadata = attached["extraction_metadata"]
+        assert metadata["capture_origin_claim"] == "manual_import"
+        assert metadata["capture_origin_authenticated"] is False
+        assert metadata["capture_source_sha256"] == capture["source_sha256"]
+        assert metadata["capture_normalized_sha256"] == capture["normalized_sha256"]
+        assert api(f"/projects/{pid}/diagnosis-context-preview", {})["image_count"] == 0
+        api(f"/evidence/{attached['id']}", {"include_in_ai_context": True}, "PATCH")
+        result["synthetic_capture_provenance_and_default_privacy_passed"] = True
         preview = api(f"/projects/{pid}/diagnosis-context-preview", {})
         assert preview["image_count"] == 1 and preview["transmission_required"] is False
         result["synthetic_capture_review_and_context_passed"] = True

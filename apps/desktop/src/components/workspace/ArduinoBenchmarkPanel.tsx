@@ -1,3 +1,4 @@
+import { LocalReadback } from "../LocalReadback";
 import { useState } from "react";
 import type { Evidence } from "@shared/api";
 import { useCompareArduinoBuilds, useSaveArduinoBenchmark } from "../../api/hooks";
@@ -54,6 +55,7 @@ export function ArduinoBenchmarkPanel({projectId,firmwarePath,receipts,savedRece
       </dl>:<p className="small dim">Complete manifests unavailable; exact changed files cannot be established.</p>}
       <p className="small dim">{current[result.candidate_saved_bytes]}. Check again after edits.</p>
       <h4>Next safe test</h4><p>{result.next_safe_test}</p>
+      <LocalReadback key={result.comparison_sha256} text={`Reported compile comparison. ${versions[result.toolchain_relation]}. ${current[result.candidate_saved_bytes]}. ${result.next_safe_test} No hardware result has been verified.`} />
       <button disabled={save.isPending} onClick={()=>save.mutate({baseline_evidence_id:result.baseline_evidence_id,candidate_evidence_id:result.candidate_evidence_id,comparison_sha256:result.comparison_sha256})}>
         {save.isPending?"Saving…":"Save benchmark to project"}
       </button>

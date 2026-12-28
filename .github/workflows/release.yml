@@ -73,6 +73,8 @@ jobs:
         run: ./scripts/verify-signed-release.sh
       - name: Isolated native workflow and shutdown validation
         run: .venv/bin/python scripts/native-test-harness.py --app "$PWD/apps/desktop/src-tauri/target/release/bundle/macos/LastKnownGood.app" --mode both
+      - name: Historical migration and verified backup acceptance
+        run: .venv/bin/python scripts/native-test-harness.py --app "$PWD/apps/desktop/src-tauri/target/release/bundle/macos/LastKnownGood.app" --mode migration
       - name: Prepare stable release assets
         run: ./scripts/prepare-release-assets.sh --release
       - uses: actions/upload-artifact@v4

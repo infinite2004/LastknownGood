@@ -107,6 +107,7 @@ export function FirmwareTab({ state }: { state: ProjectState }) {
         <div className="row-between"><strong>{labels[diagnostic.error_class]}</strong><span>{matchesArduinoSketch(firmwarePath,diagnostic.sketch_path)?"Linked path matches":"Check linked sketch path"}</span></div>
         <p className="small">{diagnostic.board_fqbn} · {formatTime(diagnostic.captured_at)}</p>
         <p className="small dim">Operator-reviewed copied output, not proof of the latest build or hardware state. {item.include_in_ai_context?"AI eligibility enabled":"Excluded from AI context."}</p>
+        {diagnostic.error_class === "host_architecture" && <p className="small callout info">The compiler executable could not run on this host. On Apple silicon an Intel-only AVR compiler may require Apple Rosetta or a supported native toolchain. Verify the compiler architecture and host support before retrying Verify. This error does not establish a wiring or board fault.</p>}
         <details><summary>Copied output</summary><pre className="diff-summary">{diagnostic.output}</pre></details>
         <button onClick={()=>selectEvidence(item.id)}>Inspect local diagnostic #{item.id}</button>
       </article>)}

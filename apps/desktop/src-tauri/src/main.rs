@@ -31,6 +31,122 @@ struct BenchGeometry {
 
 struct BenchOverlayState(Mutex<Option<BenchGeometry>>);
 
+struct LocalSpeechJob {
+    id: String,
+    child: std::process::Child,
+    started: Instant,
+}
+
+impl Drop for LocalSpeechJob {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+struct LocalSpeechState(Mutex<Option<LocalSpeechJob>>);
+
+fn validate_readback(id: &str, text: Option<&str>) -> Result<(), String> {
+    if id.len() != 36 || !id.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-') {
+        return Err("Invalid playback identifier.".into());
+    }
+    if let Some(text) = text {
+        if text.trim().is_empty()
+            || text.len() > 1000
+            || text.chars().any(char::is_control)
+            || text.contains('[')
+            || text.contains(']')
+        {
+            return Err(
+                "Readback requires bounded plain text; use the visible result instead.".into(),
+            );
+        }
+    }
+    Ok(())
+}
+
+/// Fixed macOS local speech operation. No shell, paths, options, credentials,
+/// network, recording, or physical actions may be supplied by the caller.
+#[tauri::command]
+fn local_benchmark_readback(
+    window: WebviewWindow,
+    state: State<'_, LocalSpeechState>,
+    action: String,
+    id: String,
+    text: Option<String>,
+) -> Result<String, String> {
+    if window.label() != "main" || !cfg!(target_os = "macos") {
+        return Err("Local readback is available in the main macOS application only.".into());
+    }
+    validate_readback(&id, text.as_deref())?;
+    let mut active = state
+        .0
+        .lock()
+        .map_err(|_| "Local playback unavailable.".to_string())?;
+    if let Some(job) = active.as_mut() {
+        if job.started.elapsed() >= Duration::from_secs(90) {
+            let matches = job.id == id;
+            *active = None;
+            if matches && action == "status" {
+                return Err("Local playback timed out.".into());
+            }
+        } else if let Some(status) = job
+            .child
+            .try_wait()
+            .map_err(|_| "Playback status unavailable.".to_string())?
+        {
+            let matches = job.id == id;
+            *active = None;
+            if matches && action == "status" && !status.success() {
+                return Err("Local playback did not complete.".into());
+            }
+        }
+    }
+    match action.as_str() {
+        "status" if text.is_none() => Ok(if active.as_ref().is_some_and(|job| job.id == id) {
+            "playing"
+        } else {
+            "finished"
+        }
+        .into()),
+        "stop" if text.is_none() => {
+            if active.as_ref().is_some_and(|job| job.id == id) {
+                *active = None;
+            }
+            Ok("stopped".into())
+        }
+        "start" => {
+            let text = text.ok_or_else(|| "Missing readback text.".to_string())?;
+            if active.is_some() {
+                return Err("Another local readback is active.".into());
+            }
+            // Samantha is an installed macOS voice. Do not select network voices or download one.
+            use std::process::{Command, Stdio};
+            let child = Command::new("/usr/bin/say")
+                .args(["-v", "Samantha", "-r", "185", "-f", "-"])
+                .stdin(Stdio::piped())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .map_err(|_| "Local macOS voice unavailable.".to_string())?;
+            let mut job = LocalSpeechJob {
+                id,
+                child,
+                started: Instant::now(),
+            };
+            job.child
+                .stdin
+                .take()
+                .ok_or_else(|| "Local playback unavailable.".to_string())?
+                .write_all(text.as_bytes())
+                .map_err(|_| "Local playback did not start.".to_string())?;
+            *active = Some(job);
+            Ok("playing".into())
+        }
+        _ => Err("Unsupported local playback operation.".into()),
+    }
+}
+
 fn restore_bench_window(window: &WebviewWindow, geometry: BenchGeometry) -> Result<(), String> {
     // Unpin first, even if a later window-geometry operation fails.
     window.set_always_on_top(false).map_err(|e| e.to_string())?;
@@ -628,6 +744,7 @@ fn main() {
             select_data_import,
             run_recovery_action,
             set_bench_overlay,
+            local_benchmark_readback,
             quit_application
         ])
         .setup(|app| {
@@ -653,6 +770,7 @@ fn main() {
             }
             let test_root = data_dir.clone();
             app.manage(BenchOverlayState(Mutex::new(None)));
+            app.manage(LocalSpeechState(Mutex::new(None)));
             app.manage(BackendProcess(Mutex::new(BackendRuntime {
                 child: None,
                 data_dir,
@@ -674,6 +792,11 @@ fn main() {
         .expect("error while building the LastKnownGood application")
         .run(|app_handle, event| {
             if let RunEvent::Exit = event {
+                if let Some(speech) = app_handle.try_state::<LocalSpeechState>() {
+                    if let Ok(mut active) = speech.0.lock() {
+                        *active = None;
+                    }
+                }
                 stop_backend(&app_handle.state::<BackendProcess>());
             }
         });
@@ -719,6 +842,16 @@ mod tests {
             super::resolve_data_dir(home, None).unwrap(),
             home.join("Library/Application Support/LastKnownGood")
         );
+    }
+
+    #[test]
+    fn readback_text_is_bounded_and_plain() {
+        let id = "12345678-1234-1234-1234-123456789abc";
+        assert!(super::validate_readback(id, Some("Review saved source.")).is_ok());
+        assert!(super::validate_readback(id, Some("[[rate 999]]")).is_err());
+        assert!(super::validate_readback(id, Some("line\nline")).is_err());
+        assert!(super::validate_readback(id, Some(&"a".repeat(1001))).is_err());
+        assert!(super::validate_readback("invalid", None).is_err());
     }
 
     #[test]

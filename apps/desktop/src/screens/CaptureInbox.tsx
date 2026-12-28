@@ -99,6 +99,16 @@ export function CaptureInbox() {
   return <main className="page">
     <h1>Capture Inbox <span className="badge caution">Experimental</span></h1>
     <p>Import JPEG/PNG photos transferred from Ray-Ban Meta glasses through your phone or ordinary photo sharing. No glasses connection or wearable device is required.</p>
+    <details className="panel"><summary>Ray-Ban and iPhone transfer guide</summary>
+      <p className="small">Connection status: manual transfer only. The desktop does not connect directly to the glasses, request camera access, or stream frames.</p>
+      <ol className="small">
+        <li>Complete glasses pairing in Meta AI on your iPhone. Bluetooth audio alone does not establish camera access.</li>
+        <li>Capture a photograph of your own bench using the glasses and import it to the phone. If using the separate CameraAccess developer sample, register it, start a camera session, review the captured photo, then end the session.</li>
+        <li>Share the reviewed image as JPEG or PNG to this Mac (for example, AirDrop). Convert HEIC locally before importing.</li>
+        <li>Enable this inbox, choose the actual source claim, and import the file. Inspect the normalized image, explicitly choose a project, and attach it. AI sharing stays off unless you opt in.</li>
+      </ol>
+      <p className="small dim">If the sample reports Device not connected, check glasses registration and Developer Mode in Meta AI before retrying. Mock-device tests are simulated and must not be submitted as genuine wearable observations.</p>
+    </details>
     <p className="callout warning">Photographs do not prove continuity, voltage, current, safe wiring, or the firmware actually running. Review each photo before selecting a project. Offline Demo is simulated and does not inspect image pixels. Nothing is sent to a cloud provider during import.</p>
     {status.error && <p role="alert">{describeError(status.error)}</p>}{items.error && <p role="alert">{describeError(items.error)}</p>}
     {!status.data?.enabled ? <button disabled={saving || !status.data} onClick={() => void configure(true, null)}>Enable experimental Capture Inbox</button> : <>

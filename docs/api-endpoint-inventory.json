@@ -2,6 +2,17 @@
   "native_commands": [
     {
       "boundary": "Tauri command IPC in the local application; not HTTP or wearable API.",
+      "command": "local_benchmark_readback",
+      "effects": "Explicit bounded plain-text local speech using a fixed installed macOS voice; cancel on navigation/quit. No network, recording, file or hardware access. Never expose to gateway.",
+      "frontend_callers": [
+        "apps/desktop/src/components/LocalReadback.tsx",
+        "apps/desktop/src/components/__tests__/LocalReadback.test.tsx"
+      ],
+      "signature": "fn local_benchmark_readback( window: WebviewWindow, state: State<'_, LocalSpeechState>, action: String, id: String, text: Option<String>, ) -> Result<String, String>",
+      "source_line": 70
+    },
+    {
+      "boundary": "Tauri command IPC in the local application; not HTTP or wearable API.",
       "command": "set_bench_overlay",
       "effects": "Reversible, fixed main-window size/position/pin preset. No IDE access, filesystem, hardware or provider effects. Never expose to gateway.",
       "frontend_callers": [
@@ -9,7 +20,7 @@
         "apps/desktop/src/screens/__tests__/WorkspaceProjectScope.test.tsx"
       ],
       "signature": "fn set_bench_overlay( window: WebviewWindow, state: State<'_, BenchOverlayState>, enabled: bool, ) -> Result<(), String>",
-      "source_line": 53
+      "source_line": 169
     },
     {
       "boundary": "Tauri command IPC in the local application; not HTTP or wearable API.",
@@ -19,7 +30,7 @@
         "apps/desktop/src/components/TopNav.tsx"
       ],
       "signature": "fn quit_application(app: AppHandle)",
-      "source_line": 170
+      "source_line": 286
     },
     {
       "boundary": "Tauri command IPC in the local application; not HTTP or wearable API.",
@@ -27,7 +38,7 @@
       "effects": "Offline app/process/folder-picker/recovery operation; run_recovery_action owns import/reset/restore confirmation and instance-lock lifecycle. Never expose to gateway.",
       "frontend_callers": [],
       "signature": "fn retry_backend(app: AppHandle, state: State<'_, BackendProcess>) -> Result<String, String>",
-      "source_line": 435
+      "source_line": 551
     },
     {
       "boundary": "Tauri command IPC in the local application; not HTTP or wearable API.",
@@ -35,7 +46,7 @@
       "effects": "Offline app/process/folder-picker/recovery operation; run_recovery_action owns import/reset/restore confirmation and instance-lock lifecycle. Never expose to gateway.",
       "frontend_callers": [],
       "signature": "fn open_logs(state: State<'_, BackendProcess>) -> Result<String, String>",
-      "source_line": 449
+      "source_line": 565
     },
     {
       "boundary": "Tauri command IPC in the local application; not HTTP or wearable API.",
@@ -43,7 +54,7 @@
       "effects": "Offline app/process/folder-picker/recovery operation; run_recovery_action owns import/reset/restore confirmation and instance-lock lifecycle. Never expose to gateway.",
       "frontend_callers": [],
       "signature": "fn open_data_folder(state: State<'_, BackendProcess>) -> Result<String, String>",
-      "source_line": 461
+      "source_line": 577
     },
     {
       "boundary": "Tauri command IPC in the local application; not HTTP or wearable API.",
@@ -53,7 +64,7 @@
         "apps/desktop/src/api/native.ts"
       ],
       "signature": "fn select_directory(kind: String) -> Result<Option<String>, String>",
-      "source_line": 473
+      "source_line": 589
     },
     {
       "boundary": "Tauri command IPC in the local application; not HTTP or wearable API.",
@@ -63,7 +74,7 @@
         "apps/desktop/src/api/native.ts"
       ],
       "signature": "fn select_data_import() -> Result<Option<String>, String>",
-      "source_line": 500
+      "source_line": 616
     },
     {
       "boundary": "Tauri command IPC in the local application; not HTTP or wearable API.",
@@ -73,7 +84,7 @@
         "apps/desktop/src/api/native.ts"
       ],
       "signature": "async fn run_recovery_action( app: AppHandle, state: State<'_, BackendProcess>, action: String, confirmation: String, archive: Option<String>, ) -> Result<String, String>",
-      "source_line": 521
+      "source_line": 637
     }
   ],
   "operations": [
@@ -291,7 +302,8 @@
       "coverage_limit": "Static literal route references only; not measured branch coverage or a claim every behavior is tested.",
       "deprecated": false,
       "direct_test_call_sites": [
-        "apps/backend/tests/test_capture_inbox.py"
+        "apps/backend/tests/test_capture_inbox.py",
+        "apps/backend/tests/test_downloads_and_provenance.py"
       ],
       "errors": [
         "401/403 global auth/origin; 422 schema validation; service errors/500 sanitized"
@@ -1657,6 +1669,7 @@
         "apps/backend/tests/test_assistant_diagnosis_review.py",
         "apps/backend/tests/test_assistant_frozen_submission.py",
         "apps/backend/tests/test_assistant_outbound_candidate.py",
+        "apps/backend/tests/test_downloads_and_provenance.py",
         "apps/backend/tests/test_evidence_extraction_and_preview.py",
         "apps/backend/tests/test_hypothesis_grounding.py"
       ],
@@ -4702,6 +4715,7 @@
         "apps/backend/tests/test_assistant_diagnosis_review.py",
         "apps/backend/tests/test_assistant_outbound_candidate.py",
         "apps/backend/tests/test_diagnosis_request_receipts.py",
+        "apps/backend/tests/test_downloads_and_provenance.py",
         "apps/backend/tests/test_evidence_extraction_and_preview.py",
         "apps/backend/tests/test_hypothesis_grounding.py",
         "apps/backend/tests/test_project_revision_integrity.py",
@@ -5223,6 +5237,7 @@
         "apps/backend/tests/test_diagnosis_and_experiments.py",
         "apps/backend/tests/test_diagnosis_request_receipts.py",
         "apps/backend/tests/test_diagnostic_benchmark.py",
+        "apps/backend/tests/test_downloads_and_provenance.py",
         "apps/backend/tests/test_e2e_happy_path.py",
         "apps/backend/tests/test_evidence_extraction_and_preview.py",
         "apps/backend/tests/test_hypothesis_grounding.py",

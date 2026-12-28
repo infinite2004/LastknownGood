@@ -237,13 +237,17 @@ async def attach_capture(db: Session, item: CaptureItem, payload: CaptureAttachR
             file_path=str(stored.path),
             mime_type="image/jpeg",
             checksum=stored.checksum,
-            source="wearable_import",
+            source="capture_import",
             include_in_ai_context=payload.include_in_ai_context,
             extraction_status=stored.extraction_status,
             extraction_metadata_json=json.dumps(
                 {
                     **stored.metadata,
                     "capture_id": item.id,
+                    "capture_origin_claim": item.provenance,
+                    "capture_origin_authenticated": False,
+                    "capture_source_sha256": item.source_sha256,
+                    "capture_normalized_sha256": item.normalized_sha256,
                     "observation_id": payload.observation_id,
                     "experiment_id": payload.experiment_id,
                     "metadata_stripped": True,

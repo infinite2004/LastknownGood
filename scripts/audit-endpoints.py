@@ -308,6 +308,8 @@ def generate() -> tuple[dict, str]:
                 "effects": (
                     "Reversible, fixed main-window size/position/pin preset. No IDE access, filesystem, hardware or provider effects. Never expose to gateway."
                     if name == "set_bench_overlay"
+                    else "Explicit bounded plain-text local speech using a fixed installed macOS voice; cancel on navigation/quit. No network, recording, file or hardware access. Never expose to gateway."
+                    if name == "local_benchmark_readback"
                     else "Offline app/process/folder-picker/recovery operation; run_recovery_action owns import/reset/restore confirmation and instance-lock lifecycle. Never expose to gateway."
                 ),
             }

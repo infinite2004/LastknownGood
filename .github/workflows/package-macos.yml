@@ -15,6 +15,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Require Apple-silicon runner
         run: test "$(uname -m)" = arm64
       - uses: actions/setup-python@v5
@@ -41,6 +43,8 @@ jobs:
         run: ./scripts/smoke-sidecar.sh
       - name: Isolated native workflow and shutdown validation
         run: .venv/bin/python scripts/native-test-harness.py --app "$PWD/apps/desktop/src-tauri/target/release/bundle/macos/LastKnownGood.app" --mode both
+      - name: Historical migration and verified backup acceptance
+        run: .venv/bin/python scripts/native-test-harness.py --app "$PWD/apps/desktop/src-tauri/target/release/bundle/macos/LastKnownGood.app" --mode migration
       - uses: actions/upload-artifact@v4
         with:
           name: unsigned-macos-arm64-smoke

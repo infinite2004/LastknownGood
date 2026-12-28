@@ -26,11 +26,31 @@ def photo():
         ("desktop_camera", "desktop_camera"),
     ],
 )
-def test_capture_source_is_a_claim_never_authenticated(client, source, expected):
+def test_capture_source_is_a_claim_never_authenticated(client, project, source, expected):
     client.put("/api/v1/capture-inbox/settings", json={"enabled": True})
     response = client.post("/api/v1/capture-inbox/items", data={"source": source}, files={"file": ("photo.jpg", photo(), "image/jpeg")})
     assert response.status_code == 201, response.text
     assert response.json()["provenance"] == expected
+    item = response.json()
+    evidence = client.post(f"/api/v1/capture-inbox/items/{item['id']}/attach", json={"project_id": project["id"]})
+    assert evidence.status_code == 200, evidence.text
+    data = evidence.json()
+    assert data["source"] == "capture_import"
+    assert data["extraction_metadata"]["capture_origin_claim"] == expected
+    assert data["extraction_metadata"]["capture_origin_authenticated"] is False
+    assert data["extraction_metadata"]["capture_source_sha256"] == item["source_sha256"]
+    assert data["extraction_metadata"]["capture_normalized_sha256"] == item["normalized_sha256"]
+    assert not data["include_in_ai_context"]
+    pid = project["id"]
+    client.post(f"/api/v1/projects/{pid}/observations", json={"type": "symptom", "content": "Synthetic test"})
+    assert client.patch(f"/api/v1/evidence/{data['id']}", json={"include_in_ai_context": True}).status_code == 200
+    review = client.post(f"/api/v1/projects/{pid}/diagnosis-context-preview", json={})
+    assert review.status_code == 200, review.text
+    summary = next(row for row in review.json()["context"]["evidence_summary"] if row["id"] == data["id"])
+    assert summary["capture_origin_claim"] == expected
+    assert summary["capture_origin_authenticated"] is False
+    assert "capture_source_sha256" not in summary
+
     forged = client.post(
         "/api/v1/capture-inbox/items", data={"source": "authenticated_wearable"}, files={"file": ("photo.jpg", photo(), "image/jpeg")}
     )
