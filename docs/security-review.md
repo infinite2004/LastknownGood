@@ -73,3 +73,9 @@ compatibility, not a wiring fault. An owner-approved Rosetta install or verified
 supported native AVR toolchain is required before another actual UNO compile.
 No system install or license acceptance occurred. The native ESP32 toolchain and
 actual compile-only benchmark remain verified and do not require Rosetta.
+
+## January 2 dependency update
+
+The official [PyPI release](https://pypi.org/project/Pillow/13.1.0/) is now available and the [upstream advisory](https://github.com/python-pillow/Pillow/security/advisories/GHSA-rr9w-vmjp-9cg9) identifies 13.1.0 as patched. The backend now requires Pillow >=13.1.0,<14. The existing JPEG/PNG-only boundary and all independent security checks remain unchanged. Hosted Quality, Security and isolated packaging must pass on the upgraded source before recording the release gate as cleared. No audit exception, publication or activation is authorized by this change.
+
+Local validation with Pillow 13.1.0 on January 2: pip check and pip-audit passed (no known vulnerabilities; the unpublished local backend itself has no PyPI record). 432 backend, 49 domain, 123 frontend, and six Arduino-extension tests passed; formatting, lint, repository CI type checks, production frontend build, OpenAPI, versions, workflow and endpoint checks passed. Backend tests used the null keyring and no live provider keys. Rust and native-package checks are delegated to the existing hosted workflows; no active app restart.

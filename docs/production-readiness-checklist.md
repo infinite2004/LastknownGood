@@ -15,7 +15,7 @@ Reviewed December 27, 2026. Current evidence and missing Benchstate features are
 - [x] Coordinated full export, native staged import and fault-injected rollback.
 - [x] Latest full application suite: 406 backend, 107 frontend, 49 domain checks passed.
 - [x] Current-source hosted Quality and unsigned arm64 macOS packaging passed for eee1b40.
-- [ ] Hosted Security fully green: sole Pillow 13.0.0 CVE-2026-137940 remains a release blocker; no suppression.
+- [ ] Hosted Security fully green: Pillow 13.1.0 now required (upstream patch published January 2, 2027); local Python audit is clean, hosted checks pending. No suppression.
 - [x] Exact 671cca1 isolated packaged synthetic workflow, source identity, checkpoint restore/tamper refusal, scoped report download and restart persistence, normal/forced shutdown evidence.
 - [x] Packaged startup corruption fails closed, verified offline restore preserves damaged bytes, and fake serial history survives normal/forced shutdown.
 - [x] Exact packaged upgrade from historical schema 0009 to 0010 preserves seeded project, observation and receipt, verifies pre-migration backup across restart.
