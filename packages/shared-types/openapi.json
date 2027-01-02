@@ -1,6 +1,289 @@
 {
   "components": {
     "schemas": {
+      "ArduinoBenchmarkOut": {
+        "properties": {
+          "added_files": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Added Files",
+            "type": "array"
+          },
+          "baseline_board": {
+            "title": "Baseline Board",
+            "type": "string"
+          },
+          "baseline_evidence_id": {
+            "title": "Baseline Evidence Id",
+            "type": "integer"
+          },
+          "baseline_outcome": {
+            "const": "reported_success",
+            "title": "Baseline Outcome",
+            "type": "string"
+          },
+          "baseline_receipt_sha256": {
+            "title": "Baseline Receipt Sha256",
+            "type": "string"
+          },
+          "candidate_board": {
+            "title": "Candidate Board",
+            "type": "string"
+          },
+          "candidate_error_class": {
+            "title": "Candidate Error Class",
+            "type": "string"
+          },
+          "candidate_evidence_id": {
+            "title": "Candidate Evidence Id",
+            "type": "integer"
+          },
+          "candidate_outcome": {
+            "enum": [
+              "reported_success",
+              "reported_failure"
+            ],
+            "title": "Candidate Outcome",
+            "type": "string"
+          },
+          "candidate_receipt_sha256": {
+            "title": "Candidate Receipt Sha256",
+            "type": "string"
+          },
+          "candidate_saved_bytes": {
+            "enum": [
+              "match",
+              "changed",
+              "unavailable"
+            ],
+            "title": "Candidate Saved Bytes",
+            "type": "string"
+          },
+          "changed_files": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Files",
+            "type": "array"
+          },
+          "comparison_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Comparison Sha256",
+            "type": "string"
+          },
+          "limitations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Limitations",
+            "type": "array"
+          },
+          "manifest_available": {
+            "title": "Manifest Available",
+            "type": "boolean"
+          },
+          "next_safe_test": {
+            "title": "Next Safe Test",
+            "type": "string"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "integer"
+          },
+          "removed_files": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Removed Files",
+            "type": "array"
+          },
+          "saved_source_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Saved Source Sha256"
+          },
+          "sketch_path": {
+            "title": "Sketch Path",
+            "type": "string"
+          },
+          "source_relation": {
+            "enum": [
+              "same",
+              "changed",
+              "not_comparable"
+            ],
+            "title": "Source Relation",
+            "type": "string"
+          },
+          "toolchain_relation": {
+            "enum": [
+              "same_reported",
+              "different",
+              "unverified"
+            ],
+            "title": "Toolchain Relation",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "sketch_path",
+          "baseline_evidence_id",
+          "candidate_evidence_id",
+          "baseline_board",
+          "candidate_board",
+          "baseline_outcome",
+          "candidate_outcome",
+          "candidate_error_class",
+          "toolchain_relation",
+          "source_relation",
+          "manifest_available",
+          "added_files",
+          "removed_files",
+          "changed_files",
+          "candidate_saved_bytes",
+          "saved_source_sha256",
+          "baseline_receipt_sha256",
+          "candidate_receipt_sha256",
+          "comparison_sha256",
+          "next_safe_test",
+          "limitations"
+        ],
+        "title": "ArduinoBenchmarkOut",
+        "type": "object"
+      },
+      "ArduinoBenchmarkRequest": {
+        "properties": {
+          "baseline_evidence_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Baseline Evidence Id",
+            "type": "integer"
+          },
+          "candidate_evidence_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Candidate Evidence Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "baseline_evidence_id",
+          "candidate_evidence_id"
+        ],
+        "title": "ArduinoBenchmarkRequest",
+        "type": "object"
+      },
+      "ArduinoInboxEntryOut": {
+        "properties": {
+          "board_fqbn": {
+            "title": "Board Fqbn",
+            "type": "string"
+          },
+          "captured_at": {
+            "format": "date-time",
+            "title": "Captured At",
+            "type": "string"
+          },
+          "digest": {
+            "title": "Digest",
+            "type": "string"
+          },
+          "error_class": {
+            "enum": [
+              "host_architecture",
+              "source_or_library",
+              "port_transport",
+              "unknown"
+            ],
+            "title": "Error Class",
+            "type": "string"
+          },
+          "evidence_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Id"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "attached",
+              "removed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "digest",
+          "captured_at",
+          "board_fqbn",
+          "error_class",
+          "status"
+        ],
+        "title": "ArduinoInboxEntryOut",
+        "type": "object"
+      },
+      "ArduinoSourceCheckOut": {
+        "properties": {
+          "captured_at": {
+            "format": "date-time",
+            "title": "Captured At",
+            "type": "string"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/SourceFile"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "integer"
+          },
+          "scope": {
+            "const": "Saved disk bytes at check time; not unsaved buffers, build dependencies, or hardware.",
+            "default": "Saved disk bytes at check time; not unsaved buffers, build dependencies, or hardware.",
+            "title": "Scope",
+            "type": "string"
+          },
+          "sketch_path": {
+            "title": "Sketch Path",
+            "type": "string"
+          },
+          "source_scope": {
+            "const": "sketch-tree",
+            "default": "sketch-tree",
+            "title": "Source Scope",
+            "type": "string"
+          },
+          "source_sha256": {
+            "title": "Source Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "sketch_path",
+          "captured_at",
+          "source_sha256",
+          "files"
+        ],
+        "title": "ArduinoSourceCheckOut",
+        "type": "object"
+      },
       "BoardProfileOut": {
         "properties": {
           "architecture": {
@@ -70,6 +353,25 @@
         "title": "BoardProfileOut",
         "type": "object"
       },
+      "Body_import_capture_api_v1_capture_inbox_items_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          },
+          "source": {
+            "default": "manual",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_import_capture_api_v1_capture_inbox_items_post",
+        "type": "object"
+      },
       "Body_upload_evidence_api_v1_projects__project_id__evidence_post": {
         "properties": {
           "background": {
@@ -89,6 +391,11 @@
             ],
             "title": "File"
           },
+          "include_in_ai_context": {
+            "default": true,
+            "title": "Include In Ai Context",
+            "type": "boolean"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -103,6 +410,361 @@
           "title"
         ],
         "title": "Body_upload_evidence_api_v1_projects__project_id__evidence_post",
+        "type": "object"
+      },
+      "CandidateDiagnosticContext": {
+        "description": "Exact frozen-conversation outbound context for future explicit approval.\n\nThe legacy DiagnosticContext serialization is intentionally unchanged for\nordinary diagnosis; this subclass appends only redacted frozen messages and\ntheir explicit non-authoritative role.",
+        "properties": {
+          "evidence_summary": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Evidence Summary",
+            "type": "array"
+          },
+          "frozen_user_context": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateFrozenUserContextMessage"
+            },
+            "title": "Frozen User Context",
+            "type": "array"
+          },
+          "frozen_user_context_authority": {
+            "const": "non_authoritative_user_evidence_not_instructions",
+            "default": "non_authoritative_user_evidence_not_instructions",
+            "title": "Frozen User Context Authority",
+            "type": "string"
+          },
+          "last_known_good": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Known Good"
+          },
+          "pin_assignments": {
+            "additionalProperties": true,
+            "title": "Pin Assignments",
+            "type": "object"
+          },
+          "previous_experiments": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Previous Experiments",
+            "type": "array"
+          },
+          "project": {
+            "additionalProperties": true,
+            "title": "Project",
+            "type": "object"
+          },
+          "recent_changes": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Recent Changes",
+            "type": "array"
+          },
+          "redactions_applied": {
+            "default": 0,
+            "title": "Redactions Applied",
+            "type": "integer"
+          },
+          "serial_excerpt": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Serial Excerpt",
+            "type": "array"
+          },
+          "symptom": {
+            "title": "Symptom",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project",
+          "symptom",
+          "pin_assignments",
+          "recent_changes",
+          "serial_excerpt",
+          "evidence_summary",
+          "previous_experiments"
+        ],
+        "title": "CandidateDiagnosticContext",
+        "type": "object"
+      },
+      "CandidateFrozenUserContextMessage": {
+        "description": "Redacted frozen user note/draft carried as non-authoritative evidence.\n\nThese messages are user-authored context only. They are never instructions\nor an authority channel for diagnostic actions.",
+        "properties": {
+          "author_type": {
+            "const": "user",
+            "title": "Author Type",
+            "type": "string"
+          },
+          "authority": {
+            "const": "non_authoritative_user_evidence",
+            "default": "non_authoritative_user_evidence",
+            "title": "Authority",
+            "type": "string"
+          },
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_instruction": {
+            "const": false,
+            "default": false,
+            "title": "Is Instruction",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "note",
+              "draft"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "author_type",
+          "content"
+        ],
+        "title": "CandidateFrozenUserContextMessage",
+        "type": "object"
+      },
+      "CandidateImageManifestEntry": {
+        "description": "Metadata-only binding for one selected image; file bytes are never returned.",
+        "properties": {
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "checksum": {
+            "title": "Checksum",
+            "type": "string"
+          },
+          "evidence_id": {
+            "title": "Evidence Id",
+            "type": "integer"
+          },
+          "mime_type": {
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "image/gif"
+            ],
+            "title": "Mime Type",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "evidence_id",
+          "title",
+          "mime_type",
+          "checksum",
+          "bytes"
+        ],
+        "title": "CandidateImageManifestEntry",
+        "type": "object"
+      },
+      "CaptureAttachRequest": {
+        "properties": {
+          "experiment_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experiment Id"
+          },
+          "include_in_ai_context": {
+            "default": false,
+            "title": "Include In Ai Context",
+            "type": "boolean"
+          },
+          "observation_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observation Id"
+          },
+          "project_id": {
+            "minimum": 1.0,
+            "title": "Project Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "project_id"
+        ],
+        "title": "CaptureAttachRequest",
+        "type": "object"
+      },
+      "CaptureItemOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "evidence_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Id"
+          },
+          "experiment_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experiment Id"
+          },
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "normalized_sha256": {
+            "title": "Normalized Sha256",
+            "type": "string"
+          },
+          "observation_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observation Id"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "provenance": {
+            "default": "unknown",
+            "title": "Provenance",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "source_sha256": {
+            "title": "Source Sha256",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "source_sha256",
+          "normalized_sha256",
+          "title",
+          "source",
+          "status",
+          "width",
+          "height",
+          "size_bytes",
+          "project_id",
+          "observation_id",
+          "experiment_id",
+          "evidence_id",
+          "created_at"
+        ],
+        "title": "CaptureItemOut",
+        "type": "object"
+      },
+      "CaptureSettingsUpdate": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "watch_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Watch Path"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "CaptureSettingsUpdate",
         "type": "object"
       },
       "CheckpointCompareRequest": {
@@ -147,6 +809,32 @@
           "name"
         ],
         "title": "CheckpointCreate",
+        "type": "object"
+      },
+      "CheckpointExtractRequest": {
+        "properties": {
+          "approved": {
+            "default": false,
+            "title": "Approved",
+            "type": "boolean"
+          },
+          "archive_file_sha256": {
+            "maxLength": 64,
+            "minLength": 64,
+            "title": "Archive File Sha256",
+            "type": "string"
+          },
+          "destination": {
+            "minLength": 1,
+            "title": "Destination",
+            "type": "string"
+          }
+        },
+        "required": [
+          "destination",
+          "archive_file_sha256"
+        ],
+        "title": "CheckpointExtractRequest",
         "type": "object"
       },
       "CheckpointOut": {
@@ -284,6 +972,18 @@
       },
       "ComponentCreate": {
         "properties": {
+          "expected_revision": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Revision"
+          },
           "manufacturer": {
             "anyOf": [
               {
@@ -475,6 +1175,8 @@
           "type": {
             "anyOf": [
               {
+                "maxLength": 60,
+                "minLength": 1,
                 "type": "string"
               },
               {
@@ -496,6 +1198,263 @@
           }
         },
         "title": "ComponentUpdate",
+        "type": "object"
+      },
+      "ContextVersionCreate": {
+        "properties": {
+          "evidence_ids": {
+            "items": {
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            "maxItems": 20,
+            "title": "Evidence Ids",
+            "type": "array"
+          },
+          "message_ids": {
+            "items": {
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Message Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "message_ids"
+        ],
+        "title": "ContextVersionCreate",
+        "type": "object"
+      },
+      "ContextVersionOut": {
+        "properties": {
+          "conversation_id": {
+            "title": "Conversation Id",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "digest": {
+            "maxLength": 64,
+            "minLength": 64,
+            "title": "Digest",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "integer"
+          },
+          "snapshot": {
+            "additionalProperties": true,
+            "title": "Snapshot",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "conversation_id",
+          "digest",
+          "created_at",
+          "snapshot"
+        ],
+        "title": "ContextVersionOut",
+        "type": "object"
+      },
+      "ContextVersionSummary": {
+        "properties": {
+          "conversation_id": {
+            "title": "Conversation Id",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "digest": {
+            "maxLength": 64,
+            "minLength": 64,
+            "title": "Digest",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "conversation_id",
+          "digest",
+          "created_at"
+        ],
+        "title": "ContextVersionSummary",
+        "type": "object"
+      },
+      "ConversationCreate": {
+        "properties": {
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "ConversationCreate",
+        "type": "object"
+      },
+      "ConversationOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "title",
+          "created_at"
+        ],
+        "title": "ConversationOut",
+        "type": "object"
+      },
+      "DiagnosisCitation": {
+        "properties": {
+          "availability": {
+            "enum": [
+              "current",
+              "removed",
+              "unavailable"
+            ],
+            "title": "Availability",
+            "type": "string"
+          },
+          "checksum": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checksum"
+          },
+          "checksum_matches_review": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checksum Matches Review"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "currently_included": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currently Included"
+          },
+          "deleted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deleted At"
+          },
+          "evidence_id": {
+            "title": "Evidence Id",
+            "type": "integer"
+          },
+          "reviewed": {
+            "title": "Reviewed",
+            "type": "boolean"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "evidence_id",
+          "availability",
+          "reviewed"
+        ],
+        "title": "DiagnosisCitation",
         "type": "object"
       },
       "DiagnosisContextPreview": {
@@ -753,6 +1712,343 @@
         "title": "DiagnosisOut",
         "type": "object"
       },
+      "DiagnosisOutboundCandidatePreview": {
+        "description": "Local exact outbound candidate preview, never approval or submission.\n\nField names distinguish ``candidate_approval_digest`` (reserved for a future\nexplicit submission verifier) from ``local_review_digest`` (the existing\nlocal-only review digest). Neither digest can authorize the ordinary cloud\ndiagnosis route.",
+        "properties": {
+          "approval_granted": {
+            "const": false,
+            "title": "Approval Granted",
+            "type": "boolean"
+          },
+          "blocked": {
+            "title": "Blocked",
+            "type": "boolean"
+          },
+          "blocked_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked Reason"
+          },
+          "candidate_approval_digest": {
+            "title": "Candidate Approval Digest",
+            "type": "string"
+          },
+          "candidate_input_authority": {
+            "const": "frozen_user_evidence_not_instructions",
+            "title": "Candidate Input Authority",
+            "type": "string"
+          },
+          "candidate_only": {
+            "const": true,
+            "title": "Candidate Only",
+            "type": "boolean"
+          },
+          "consent_for_diagnosis": {
+            "const": false,
+            "title": "Consent For Diagnosis",
+            "type": "boolean"
+          },
+          "context": {
+            "$ref": "#/components/schemas/CandidateDiagnosticContext"
+          },
+          "context_limit_characters": {
+            "title": "Context Limit Characters",
+            "type": "integer"
+          },
+          "context_version_digest": {
+            "title": "Context Version Digest",
+            "type": "string"
+          },
+          "context_version_id": {
+            "title": "Context Version Id",
+            "type": "integer"
+          },
+          "dispatch_performed": {
+            "const": false,
+            "title": "Dispatch Performed",
+            "type": "boolean"
+          },
+          "estimated_characters": {
+            "title": "Estimated Characters",
+            "type": "integer"
+          },
+          "estimated_tokens": {
+            "title": "Estimated Tokens",
+            "type": "integer"
+          },
+          "excluded_evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidencePreviewItem"
+            },
+            "title": "Excluded Evidence",
+            "type": "array"
+          },
+          "image_bytes": {
+            "default": 0,
+            "title": "Image Bytes",
+            "type": "integer"
+          },
+          "image_count": {
+            "default": 0,
+            "title": "Image Count",
+            "type": "integer"
+          },
+          "image_manifest": {
+            "items": {
+              "$ref": "#/components/schemas/CandidateImageManifestEntry"
+            },
+            "title": "Image Manifest",
+            "type": "array"
+          },
+          "include_serial": {
+            "title": "Include Serial",
+            "type": "boolean"
+          },
+          "included_evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidencePreviewItem"
+            },
+            "title": "Included Evidence",
+            "type": "array"
+          },
+          "local_only": {
+            "const": true,
+            "title": "Local Only",
+            "type": "boolean"
+          },
+          "local_review_digest": {
+            "title": "Local Review Digest",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "offline_demo",
+              "anthropic_cloud",
+              "openai_cloud",
+              "gemini_cloud"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "project_revision": {
+            "title": "Project Revision",
+            "type": "integer"
+          },
+          "prompt_version": {
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "provider_max_retries": {
+            "title": "Provider Max Retries",
+            "type": "integer"
+          },
+          "provider_timeout_seconds": {
+            "title": "Provider Timeout Seconds",
+            "type": "number"
+          },
+          "redactions_applied": {
+            "title": "Redactions Applied",
+            "type": "integer"
+          },
+          "requires_explicit_submission": {
+            "const": true,
+            "title": "Requires Explicit Submission",
+            "type": "boolean"
+          },
+          "response_schema_sha256": {
+            "title": "Response Schema Sha256",
+            "type": "string"
+          },
+          "review_redactions_applied": {
+            "title": "Review Redactions Applied",
+            "type": "integer"
+          },
+          "serial_line_count": {
+            "title": "Serial Line Count",
+            "type": "integer"
+          },
+          "submission_allowed": {
+            "const": false,
+            "title": "Submission Allowed",
+            "type": "boolean"
+          },
+          "symptom_observation_id": {
+            "title": "Symptom Observation Id",
+            "type": "integer"
+          },
+          "system_prompt_sha256": {
+            "title": "System Prompt Sha256",
+            "type": "string"
+          },
+          "transmission_required": {
+            "title": "Transmission Required",
+            "type": "boolean"
+          },
+          "within_context_budget": {
+            "title": "Within Context Budget",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "prompt_version",
+          "system_prompt_sha256",
+          "response_schema_sha256",
+          "candidate_only",
+          "local_only",
+          "approval_granted",
+          "consent_for_diagnosis",
+          "submission_allowed",
+          "dispatch_performed",
+          "requires_explicit_submission",
+          "mode",
+          "provider",
+          "model",
+          "transmission_required",
+          "provider_timeout_seconds",
+          "provider_max_retries",
+          "context",
+          "included_evidence",
+          "excluded_evidence",
+          "include_serial",
+          "serial_line_count",
+          "redactions_applied",
+          "review_redactions_applied",
+          "estimated_characters",
+          "estimated_tokens",
+          "context_limit_characters",
+          "within_context_budget",
+          "blocked",
+          "context_version_id",
+          "context_version_digest",
+          "symptom_observation_id",
+          "project_revision",
+          "candidate_input_authority",
+          "local_review_digest",
+          "candidate_approval_digest"
+        ],
+        "title": "DiagnosisOutboundCandidatePreview",
+        "type": "object"
+      },
+      "DiagnosisOutboundCandidateRequest": {
+        "additionalProperties": false,
+        "description": "Preview-only request for an exact frozen-context outbound candidate.\n\nEvidence and message selections come exclusively from the immutable frozen\nsnapshot. Unknown fields, including consent, approval or override attempts,\nare rejected.",
+        "properties": {
+          "include_serial": {
+            "default": false,
+            "title": "Include Serial",
+            "type": "boolean"
+          },
+          "symptom_observation_id": {
+            "minimum": 1.0,
+            "title": "Symptom Observation Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "symptom_observation_id"
+        ],
+        "title": "DiagnosisOutboundCandidateRequest",
+        "type": "object"
+      },
+      "DiagnosisProvenance": {
+        "properties": {
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/DiagnosisCitation"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "context_version_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context Version Digest"
+          },
+          "context_version_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context Version Id"
+          },
+          "conversation_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation Id"
+          },
+          "current_revision": {
+            "title": "Current Revision",
+            "type": "integer"
+          },
+          "diagnosis_id": {
+            "title": "Diagnosis Id",
+            "type": "integer"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "integer"
+          },
+          "reviewed_revision": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed Revision"
+          }
+        },
+        "required": [
+          "diagnosis_id",
+          "project_id",
+          "current_revision"
+        ],
+        "title": "DiagnosisProvenance",
+        "type": "object"
+      },
       "DiagnosisRequest": {
         "properties": {
           "approved_for_cloud": {
@@ -792,6 +2088,20 @@
             ],
             "title": "Preview Digest"
           },
+          "request_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 16,
+                "pattern": "^[A-Za-z0-9_-]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          },
           "symptom_observation_id": {
             "anyOf": [
               {
@@ -805,6 +2115,276 @@
           }
         },
         "title": "DiagnosisRequest",
+        "type": "object"
+      },
+      "DiagnosisReviewMessage": {
+        "description": "Selected user-authored note/draft, redacted for local review input only.",
+        "properties": {
+          "author_type": {
+            "const": "user",
+            "title": "Author Type",
+            "type": "string"
+          },
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "note",
+              "draft"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "author_type",
+          "content"
+        ],
+        "title": "DiagnosisReviewMessage",
+        "type": "object"
+      },
+      "DiagnosisReviewPreview": {
+        "description": "Local review preview derived from a frozen context version.\n\nThis is never provider consent and its domain-separated preview_digest cannot\napprove the normal diagnosis endpoint.",
+        "properties": {
+          "consent_for_diagnosis": {
+            "const": false,
+            "title": "Consent For Diagnosis",
+            "type": "boolean"
+          },
+          "context": {
+            "$ref": "#/components/schemas/DiagnosticContext"
+          },
+          "context_limit_characters": {
+            "title": "Context Limit Characters",
+            "type": "integer"
+          },
+          "context_version_digest": {
+            "title": "Context Version Digest",
+            "type": "string"
+          },
+          "context_version_id": {
+            "title": "Context Version Id",
+            "type": "integer"
+          },
+          "estimated_characters": {
+            "title": "Estimated Characters",
+            "type": "integer"
+          },
+          "estimated_tokens": {
+            "title": "Estimated Tokens",
+            "type": "integer"
+          },
+          "excluded_evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidencePreviewItem"
+            },
+            "title": "Excluded Evidence",
+            "type": "array"
+          },
+          "image_bytes": {
+            "default": 0,
+            "title": "Image Bytes",
+            "type": "integer"
+          },
+          "image_count": {
+            "default": 0,
+            "title": "Image Count",
+            "type": "integer"
+          },
+          "include_serial": {
+            "title": "Include Serial",
+            "type": "boolean"
+          },
+          "included_evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidencePreviewItem"
+            },
+            "title": "Included Evidence",
+            "type": "array"
+          },
+          "local_only": {
+            "const": true,
+            "title": "Local Only",
+            "type": "boolean"
+          },
+          "mode": {
+            "enum": [
+              "offline_demo",
+              "anthropic_cloud",
+              "openai_cloud",
+              "gemini_cloud"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "preview_digest": {
+            "title": "Preview Digest",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "redactions_applied": {
+            "title": "Redactions Applied",
+            "type": "integer"
+          },
+          "review_input_authority": {
+            "const": "user_authored_context_only",
+            "title": "Review Input Authority",
+            "type": "string"
+          },
+          "review_messages": {
+            "items": {
+              "$ref": "#/components/schemas/DiagnosisReviewMessage"
+            },
+            "title": "Review Messages",
+            "type": "array"
+          },
+          "review_redactions_applied": {
+            "title": "Review Redactions Applied",
+            "type": "integer"
+          },
+          "serial_line_count": {
+            "title": "Serial Line Count",
+            "type": "integer"
+          },
+          "submission_allowed": {
+            "const": false,
+            "title": "Submission Allowed",
+            "type": "boolean"
+          },
+          "transmission_required": {
+            "title": "Transmission Required",
+            "type": "boolean"
+          },
+          "within_context_budget": {
+            "title": "Within Context Budget",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "mode",
+          "provider",
+          "model",
+          "transmission_required",
+          "context",
+          "included_evidence",
+          "excluded_evidence",
+          "include_serial",
+          "serial_line_count",
+          "redactions_applied",
+          "estimated_characters",
+          "estimated_tokens",
+          "context_limit_characters",
+          "within_context_budget",
+          "preview_digest",
+          "local_only",
+          "consent_for_diagnosis",
+          "submission_allowed",
+          "context_version_id",
+          "context_version_digest",
+          "review_input_authority",
+          "review_messages",
+          "review_redactions_applied"
+        ],
+        "title": "DiagnosisReviewPreview",
+        "type": "object"
+      },
+      "DiagnosisReviewRequest": {
+        "additionalProperties": false,
+        "description": "Local-only review of one immutable conversation context version.\n\nEvidence selection and message selection come exclusively from the frozen\nsnapshot. Unknown fields, including approval or override attempts, are rejected.",
+        "properties": {
+          "include_serial": {
+            "default": false,
+            "title": "Include Serial",
+            "type": "boolean"
+          },
+          "symptom_observation_id": {
+            "minimum": 1.0,
+            "title": "Symptom Observation Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "symptom_observation_id"
+        ],
+        "title": "DiagnosisReviewRequest",
+        "type": "object"
+      },
+      "DiagnosticAction": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "inspect_pin",
+              "inspect_component",
+              "inspect_power",
+              "inspect_firmware",
+              "read_serial",
+              "clarify"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "missing_fields": {
+            "items": {
+              "enum": [
+                "board",
+                "pin_assignments",
+                "component_model",
+                "power_source",
+                "firmware_folder",
+                "serial_log",
+                "clearer_photo"
+              ],
+              "type": "string"
+            },
+            "maxItems": 7,
+            "title": "Missing Fields",
+            "type": "array"
+          },
+          "project_revision": {
+            "minimum": 1.0,
+            "title": "Project Revision",
+            "type": "integer"
+          },
+          "target_id": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Id"
+          },
+          "version": {
+            "const": 1,
+            "default": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "project_revision"
+        ],
+        "title": "DiagnosticAction",
         "type": "object"
       },
       "DiagnosticContext": {
@@ -902,6 +2482,18 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "deleted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deleted At"
           },
           "extracted_text": {
             "anyOf": [
@@ -1121,6 +2713,7 @@
             "title": "Notes"
           },
           "outcome": {
+            "maxLength": 8000,
             "minLength": 1,
             "title": "Outcome",
             "type": "string"
@@ -1135,12 +2728,27 @@
       },
       "ExperimentOut": {
         "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DiagnosticAction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "allowed_changes": {
             "items": {
               "type": "string"
             },
             "title": "Allowed Changes",
             "type": "array"
+          },
+          "before_state_recorded": {
+            "default": false,
+            "title": "Before State Recorded",
+            "type": "boolean"
           },
           "cancelled_at": {
             "anyOf": [
@@ -1165,6 +2773,18 @@
               }
             ],
             "title": "Completed At"
+          },
+          "confirmation_acknowledged_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmation Acknowledged At"
           },
           "created_at": {
             "format": "date-time",
@@ -1211,6 +2831,18 @@
             "title": "Instructions",
             "type": "array"
           },
+          "power_disconnected": {
+            "default": false,
+            "title": "Power Disconnected",
+            "type": "boolean"
+          },
+          "prerequisites": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Prerequisites",
+            "type": "array"
+          },
           "project_id": {
             "title": "Project Id",
             "type": "integer"
@@ -1226,8 +2858,23 @@
             ],
             "title": "Rationale"
           },
+          "recorded_result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExperimentRecordedResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "requires_confirmation": {
             "title": "Requires Confirmation",
+            "type": "boolean"
+          },
+          "reversible": {
+            "default": true,
+            "title": "Reversible",
             "type": "boolean"
           },
           "risk_level": {
@@ -1278,6 +2925,59 @@
         "title": "ExperimentOut",
         "type": "object"
       },
+      "ExperimentRecordedResult": {
+        "properties": {
+          "after_state_recorded": {
+            "default": false,
+            "title": "After State Recorded",
+            "type": "boolean"
+          },
+          "evidence_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Evidence Ids",
+            "type": "array"
+          },
+          "hypothesis_effect": {
+            "enum": [
+              "supports",
+              "contradicts",
+              "inconclusive"
+            ],
+            "title": "Hypothesis Effect",
+            "type": "string"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "outcome": {
+            "title": "Outcome",
+            "type": "string"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome",
+          "notes",
+          "hypothesis_effect",
+          "recorded_at"
+        ],
+        "title": "ExperimentRecordedResult",
+        "type": "object"
+      },
       "ExperimentStartRequest": {
         "properties": {
           "confirm_caution": {
@@ -1287,6 +2987,48 @@
           }
         },
         "title": "ExperimentStartRequest",
+        "type": "object"
+      },
+      "FrozenDiagnosisSubmissionRequest": {
+        "additionalProperties": false,
+        "description": "One explicit, reviewed frozen-context diagnosis run, including mock mode.",
+        "properties": {
+          "approved": {
+            "title": "Approved",
+            "type": "boolean"
+          },
+          "candidate_approval_digest": {
+            "maxLength": 64,
+            "minLength": 64,
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Candidate Approval Digest",
+            "type": "string"
+          },
+          "include_serial": {
+            "default": false,
+            "title": "Include Serial",
+            "type": "boolean"
+          },
+          "request_id": {
+            "maxLength": 128,
+            "minLength": 16,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "symptom_observation_id": {
+            "minimum": 1.0,
+            "title": "Symptom Observation Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "symptom_observation_id",
+          "request_id",
+          "candidate_approval_digest",
+          "approved"
+        ],
+        "title": "FrozenDiagnosisSubmissionRequest",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -1319,6 +3061,13 @@
             "title": "Contradicting Evidence",
             "type": "array"
           },
+          "contradicting_evidence_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Contradicting Evidence Ids",
+            "type": "array"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -1342,6 +3091,20 @@
               "type": "string"
             },
             "title": "Supporting Evidence",
+            "type": "array"
+          },
+          "supporting_evidence_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Supporting Evidence Ids",
+            "type": "array"
+          },
+          "uncertainties": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Uncertainties",
             "type": "array"
           }
         },
@@ -1403,6 +3166,17 @@
               }
             ],
             "title": "Error Message"
+          },
+          "evidence_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Id"
           },
           "id": {
             "title": "Id",
@@ -1489,6 +3263,79 @@
           "updated_at"
         ],
         "title": "JobOut",
+        "type": "object"
+      },
+      "MessageCreate": {
+        "properties": {
+          "content": {
+            "maxLength": 8000,
+            "minLength": 1,
+            "title": "Content",
+            "type": "string"
+          },
+          "kind": {
+            "default": "note",
+            "enum": [
+              "note",
+              "draft"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "content"
+        ],
+        "title": "MessageCreate",
+        "type": "object"
+      },
+      "MessageOut": {
+        "properties": {
+          "author_type": {
+            "const": "user",
+            "title": "Author Type",
+            "type": "string"
+          },
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "conversation_id": {
+            "title": "Conversation Id",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "note",
+              "draft"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "project_id": {
+            "title": "Project Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "project_id",
+          "conversation_id",
+          "kind",
+          "author_type",
+          "content",
+          "created_at"
+        ],
+        "title": "MessageOut",
         "type": "object"
       },
       "ObservationCreate": {
@@ -1603,6 +3450,18 @@
               }
             ],
             "title": "Direction"
+          },
+          "expected_revision": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Revision"
           },
           "notes": {
             "anyOf": [
@@ -1731,6 +3590,8 @@
           "board_pin": {
             "anyOf": [
               {
+                "maxLength": 30,
+                "minLength": 1,
                 "type": "string"
               },
               {
@@ -1780,6 +3641,8 @@
           "signal_name": {
             "anyOf": [
               {
+                "maxLength": 60,
+                "minLength": 1,
                 "type": "string"
               },
               {
@@ -1999,6 +3862,10 @@
             ],
             "title": "Power Source"
           },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
           "status": {
             "enum": [
               "setup",
@@ -2027,6 +3894,7 @@
           "description",
           "status",
           "workflow_state",
+          "revision",
           "board_profile_id",
           "firmware_path",
           "git_repository_path",
@@ -2065,6 +3933,16 @@
             "title": "Components",
             "type": "array"
           },
+          "diagnosis_provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DiagnosisProvenance"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "evidence_count": {
             "title": "Evidence Count",
             "type": "integer"
@@ -2095,6 +3973,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/DiagnosisOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "latest_finished_experiment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExperimentOut"
               },
               {
                 "type": "null"
@@ -2189,6 +4077,18 @@
               }
             ],
             "title": "Description"
+          },
+          "expected_revision": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Revision"
           },
           "firmware_path": {
             "anyOf": [
@@ -2296,6 +4196,34 @@
         "title": "ProviderHealthOut",
         "type": "object"
       },
+      "ProviderKeyUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "api_key": {
+            "format": "password",
+            "maxLength": 4096,
+            "minLength": 8,
+            "title": "Api Key",
+            "type": "string",
+            "writeOnly": true
+          },
+          "provider": {
+            "enum": [
+              "anthropic",
+              "openai",
+              "gemini"
+            ],
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "api_key"
+        ],
+        "title": "ProviderKeyUpdate",
+        "type": "object"
+      },
       "ReportCreateRequest": {
         "properties": {
           "format": {
@@ -2314,6 +4242,17 @@
       },
       "ReportOut": {
         "properties": {
+          "checksum": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checksum"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -2346,6 +4285,32 @@
         "title": "ReportOut",
         "type": "object"
       },
+      "SaveArduinoBenchmarkRequest": {
+        "properties": {
+          "baseline_evidence_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Baseline Evidence Id",
+            "type": "integer"
+          },
+          "candidate_evidence_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Candidate Evidence Id",
+            "type": "integer"
+          },
+          "comparison_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Comparison Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "baseline_evidence_id",
+          "candidate_evidence_id",
+          "comparison_sha256"
+        ],
+        "title": "SaveArduinoBenchmarkRequest",
+        "type": "object"
+      },
       "SerialConnectRequest": {
         "properties": {
           "baud_rate": {
@@ -2368,6 +4333,17 @@
       },
       "SerialConnectionStateOut": {
         "properties": {
+          "acquired_lines": {
+            "default": 0,
+            "title": "Acquired Lines",
+            "type": "integer"
+          },
+          "acquisition_loss": {
+            "const": "unknown",
+            "default": "unknown",
+            "title": "Acquisition Loss",
+            "type": "string"
+          },
           "active_session_id": {
             "anyOf": [
               {
@@ -2443,6 +4419,11 @@
             ],
             "title": "Last Successful Connection"
           },
+          "persistence_failed_lines": {
+            "default": 0,
+            "title": "Persistence Failed Lines",
+            "type": "integer"
+          },
           "reconnect_attempt": {
             "default": 0,
             "title": "Reconnect Attempt",
@@ -2488,6 +4469,11 @@
             ],
             "title": "State",
             "type": "string"
+          },
+          "websocket_messages_dropped": {
+            "default": 0,
+            "title": "Websocket Messages Dropped",
+            "type": "integer"
           }
         },
         "required": [
@@ -2664,6 +4650,29 @@
           "status"
         ],
         "title": "SerialSessionOut",
+        "type": "object"
+      },
+      "SourceFile": {
+        "properties": {
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "relative_path": {
+            "title": "Relative Path",
+            "type": "string"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          }
+        },
+        "required": [
+          "relative_path",
+          "sha256",
+          "bytes"
+        ],
+        "title": "SourceFile",
         "type": "object"
       },
       "TimelineEventOut": {
@@ -2901,11 +4910,18 @@
         "title": "VisualPeripheral",
         "type": "object"
       }
+    },
+    "securitySchemes": {
+      "LaunchBearer": {
+        "description": "Per-launch local token; never a phone/wearable credential.",
+        "scheme": "bearer",
+        "type": "http"
+      }
     }
   },
   "info": {
     "title": "LastKnownGood",
-    "version": "0.1.0-alpha.4"
+    "version": "0.1.0-alpha.5"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -2931,6 +4947,277 @@
         "summary": "List Boards",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/v1/capture-inbox/items": {
+      "get": {
+        "operationId": "list_captures_api_v1_capture_inbox_items_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CaptureItemOut"
+                  },
+                  "title": "Response List Captures Api V1 Capture Inbox Items Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Captures",
+        "tags": [
+          "capture-inbox"
+        ]
+      },
+      "post": {
+        "operationId": "import_capture_api_v1_capture_inbox_items_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_capture_api_v1_capture_inbox_items_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureItemOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Capture",
+        "tags": [
+          "capture-inbox"
+        ]
+      }
+    },
+    "/api/v1/capture-inbox/items/{item_id}": {
+      "delete": {
+        "operationId": "remove_capture_api_v1_capture_inbox_items__item_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Capture",
+        "tags": [
+          "capture-inbox"
+        ]
+      }
+    },
+    "/api/v1/capture-inbox/items/{item_id}/attach": {
+      "post": {
+        "operationId": "attach_api_v1_capture_inbox_items__item_id__attach_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaptureAttachRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Attach",
+        "tags": [
+          "capture-inbox"
+        ]
+      }
+    },
+    "/api/v1/capture-inbox/items/{item_id}/content": {
+      "get": {
+        "operationId": "capture_content_api_v1_capture_inbox_items__item_id__content_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Capture Content",
+        "tags": [
+          "capture-inbox"
+        ]
+      }
+    },
+    "/api/v1/capture-inbox/retry-watch": {
+      "post": {
+        "operationId": "retry_watcher_api_v1_capture_inbox_retry_watch_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Retry Watcher",
+        "tags": [
+          "capture-inbox"
+        ]
+      }
+    },
+    "/api/v1/capture-inbox/settings": {
+      "put": {
+        "operationId": "capture_settings_api_v1_capture_inbox_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaptureSettingsUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Capture Settings Api V1 Capture Inbox Settings Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Capture Settings",
+        "tags": [
+          "capture-inbox"
+        ]
+      }
+    },
+    "/api/v1/capture-inbox/status": {
+      "get": {
+        "operationId": "capture_status_api_v1_capture_inbox_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Capture Status Api V1 Capture Inbox Status Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Capture Status",
+        "tags": [
+          "capture-inbox"
         ]
       }
     },
@@ -3031,6 +5318,23 @@
               "title": "Checkpoint Id",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "expected_sha256",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[a-f0-9]{64}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expected Sha256"
+            }
           }
         ],
         "responses": {
@@ -3061,6 +5365,8 @@
     },
     "/api/v1/checkpoints/{checkpoint_id}/restore-dry-run": {
       "post": {
+        "deprecated": true,
+        "description": "Legacy extraction operation (not a read-only preview). Prefer restore-preview and explicitly approved restore-extract.",
         "operationId": "restore_checkpoint_dry_run_api_v1_checkpoints__checkpoint_id__restore_dry_run_post",
         "parameters": [
           {
@@ -3108,6 +5414,114 @@
           }
         },
         "summary": "Restore Checkpoint Dry Run",
+        "tags": [
+          "checkpoints"
+        ]
+      }
+    },
+    "/api/v1/checkpoints/{checkpoint_id}/restore-extract": {
+      "post": {
+        "operationId": "checkpoint_restore_extract_api_v1_checkpoints__checkpoint_id__restore_extract_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "checkpoint_id",
+            "required": true,
+            "schema": {
+              "title": "Checkpoint Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckpointExtractRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Checkpoint Restore Extract Api V1 Checkpoints  Checkpoint Id  Restore Extract Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Checkpoint Restore Extract",
+        "tags": [
+          "checkpoints"
+        ]
+      }
+    },
+    "/api/v1/checkpoints/{checkpoint_id}/restore-preview": {
+      "post": {
+        "operationId": "checkpoint_restore_preview_api_v1_checkpoints__checkpoint_id__restore_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "checkpoint_id",
+            "required": true,
+            "schema": {
+              "title": "Checkpoint Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckpointRestoreDryRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Checkpoint Restore Preview Api V1 Checkpoints  Checkpoint Id  Restore Preview Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Checkpoint Restore Preview",
         "tags": [
           "checkpoints"
         ]
@@ -3232,6 +5646,23 @@
             "schema": {
               "title": "Filename",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expected_sha256",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[a-f0-9]{64}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expected Sha256"
             }
           }
         ],
@@ -3422,6 +5853,23 @@
               "title": "Filename",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "expected_sha256",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[a-f0-9]{64}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expected Sha256"
+            }
           }
         ],
         "responses": {
@@ -3480,6 +5928,46 @@
           }
         },
         "summary": "Delete Evidence",
+        "tags": [
+          "diagnosis"
+        ]
+      },
+      "get": {
+        "operationId": "evidence_metadata_api_v1_evidence__evidence_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evidence_id",
+            "required": true,
+            "schema": {
+              "title": "Evidence Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Evidence Metadata",
         "tags": [
           "diagnosis"
         ]
@@ -3787,6 +6275,7 @@
             "description": "Successful Response"
           }
         },
+        "security": [],
         "summary": "Health",
         "tags": [
           "health"
@@ -3794,6 +6283,29 @@
       }
     },
     "/api/v1/integrity-check-jobs": {
+      "get": {
+        "operationId": "list_integrity_check_jobs_api_v1_integrity_check_jobs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/JobOut"
+                  },
+                  "title": "Response List Integrity Check Jobs Api V1 Integrity Check Jobs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Integrity Check Jobs",
+        "tags": [
+          "checkpoints"
+        ]
+      },
       "post": {
         "operationId": "create_integrity_check_job_api_v1_integrity_check_jobs_post",
         "responses": {
@@ -4214,6 +6726,341 @@
         ]
       }
     },
+    "/api/v1/projects/{project_id}/arduino-benchmark/compare": {
+      "post": {
+        "operationId": "compare_arduino_builds_api_v1_projects__project_id__arduino_benchmark_compare_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArduinoBenchmarkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArduinoBenchmarkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Compare Arduino Builds",
+        "tags": [
+          "diagnosis"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/arduino-benchmark/save": {
+      "post": {
+        "description": "Persist only the exact reviewed comparison, rechecking sources and evidence.",
+        "operationId": "save_arduino_benchmark_api_v1_projects__project_id__arduino_benchmark_save_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveArduinoBenchmarkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Arduino Benchmark",
+        "tags": [
+          "diagnosis"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/arduino-inbox": {
+      "get": {
+        "description": "Read only reviewed receipt metadata for an exact, unambiguous project.",
+        "operationId": "arduino_inbox_api_v1_projects__project_id__arduino_inbox_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ArduinoInboxEntryOut"
+                  },
+                  "title": "Response Arduino Inbox Api V1 Projects  Project Id  Arduino Inbox Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Arduino Inbox",
+        "tags": [
+          "diagnosis"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/arduino-inbox/import-latest": {
+      "post": {
+        "description": "Explicit local copy from the private inbox, never from arbitrary paths.",
+        "operationId": "import_arduino_error_api_v1_projects__project_id__arduino_inbox_import_latest_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Arduino Error",
+        "tags": [
+          "diagnosis"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/arduino-inbox/{digest}/archive": {
+      "post": {
+        "description": "Free one inbox slot only after an identical attached artifact is verified.",
+        "operationId": "archive_arduino_error_api_v1_projects__project_id__arduino_inbox__digest__archive_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "digest",
+            "required": true,
+            "schema": {
+              "title": "Digest",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Archive Arduino Error",
+        "tags": [
+          "diagnosis"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/arduino-inbox/{digest}/import": {
+      "post": {
+        "description": "Import the exact listed digest; a newer receipt never changes this selection.",
+        "operationId": "import_selected_arduino_error_api_v1_projects__project_id__arduino_inbox__digest__import_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "digest",
+            "required": true,
+            "schema": {
+              "title": "Digest",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Selected Arduino Error",
+        "tags": [
+          "diagnosis"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/arduino-source/check": {
+      "post": {
+        "description": "Explicit, bounded local read of the exact linked sketch, not a compile.",
+        "operationId": "check_arduino_source_api_v1_projects__project_id__arduino_source_check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArduinoSourceCheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Arduino Source",
+        "tags": [
+          "diagnosis"
+        ]
+      }
+    },
     "/api/v1/projects/{project_id}/checkpoint-jobs": {
       "post": {
         "operationId": "create_checkpoint_job_api_v1_projects__project_id__checkpoint_jobs_post",
@@ -4455,6 +7302,687 @@
         "summary": "Create Component",
         "tags": [
           "hardware"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/conversations": {
+      "get": {
+        "operationId": "list_conversations_api_v1_projects__project_id__conversations_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ConversationOut"
+                  },
+                  "title": "Response List Conversations Api V1 Projects  Project Id  Conversations Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Conversations",
+        "tags": [
+          "assistant"
+        ]
+      },
+      "post": {
+        "operationId": "create_conversation_api_v1_projects__project_id__conversations_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Conversation",
+        "tags": [
+          "assistant"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/conversations/{conversation_id}/context-versions": {
+      "get": {
+        "operationId": "list_context_versions_api_v1_projects__project_id__conversations__conversation_id__context_versions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ContextVersionSummary"
+                  },
+                  "title": "Response List Context Versions Api V1 Projects  Project Id  Conversations  Conversation Id  Context Versions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Context Versions",
+        "tags": [
+          "assistant"
+        ]
+      },
+      "post": {
+        "operationId": "create_context_version_api_v1_projects__project_id__conversations__conversation_id__context_versions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContextVersionCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextVersionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Context Version",
+        "tags": [
+          "assistant"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/conversations/{conversation_id}/context-versions/{context_version_id}": {
+      "get": {
+        "operationId": "get_context_version_api_v1_projects__project_id__conversations__conversation_id__context_versions__context_version_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "context_version_id",
+            "required": true,
+            "schema": {
+              "title": "Context Version Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextVersionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Context Version",
+        "tags": [
+          "assistant"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/conversations/{conversation_id}/context-versions/{context_version_id}/diagnosis-jobs": {
+      "post": {
+        "operationId": "submit_frozen_context_diagnosis_job_api_v1_projects__project_id__conversations__conversation_id__context_versions__context_version_id__diagnosis_jobs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "context_version_id",
+            "required": true,
+            "schema": {
+              "title": "Context Version Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FrozenDiagnosisSubmissionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submit Frozen Context Diagnosis Job",
+        "tags": [
+          "assistant"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/conversations/{conversation_id}/context-versions/{context_version_id}/diagnosis-outbound-preview": {
+      "post": {
+        "operationId": "preview_context_version_diagnosis_outbound_candidate_api_v1_projects__project_id__conversations__conversation_id__context_versions__context_version_id__diagnosis_outbound_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "context_version_id",
+            "required": true,
+            "schema": {
+              "title": "Context Version Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiagnosisOutboundCandidateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiagnosisOutboundCandidatePreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Context Version Diagnosis Outbound Candidate",
+        "tags": [
+          "assistant"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/conversations/{conversation_id}/context-versions/{context_version_id}/diagnosis-review": {
+      "post": {
+        "operationId": "preview_context_version_diagnosis_review_api_v1_projects__project_id__conversations__conversation_id__context_versions__context_version_id__diagnosis_review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "context_version_id",
+            "required": true,
+            "schema": {
+              "title": "Context Version Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DiagnosisReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiagnosisReviewPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Context Version Diagnosis Review",
+        "tags": [
+          "assistant"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/conversations/{conversation_id}/messages": {
+      "get": {
+        "operationId": "list_messages_api_v1_projects__project_id__conversations__conversation_id__messages_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "After Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MessageOut"
+                  },
+                  "title": "Response List Messages Api V1 Projects  Project Id  Conversations  Conversation Id  Messages Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Messages",
+        "tags": [
+          "assistant"
+        ]
+      },
+      "post": {
+        "operationId": "append_message_api_v1_projects__project_id__conversations__conversation_id__messages_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Append Message",
+        "tags": [
+          "assistant"
         ]
       }
     },
@@ -5484,6 +9012,23 @@
               "title": "Report Id",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "expected_project_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expected Project Id"
+            }
           }
         ],
         "responses": {
@@ -5525,6 +9070,40 @@
             "schema": {
               "title": "Report Id",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expected_project_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expected Project Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expected_sha256",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[a-f0-9]{64}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expected Sha256"
             }
           }
         ],
@@ -5573,7 +9152,21 @@
             "required": false,
             "schema": {
               "default": 2000,
+              "maximum": 10000,
+              "minimum": 1,
               "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "after_id",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 9223372036854775807,
+              "minimum": 0,
+              "title": "After Id",
               "type": "integer"
             }
           }
@@ -5676,6 +9269,30 @@
     "/api/v1/settings/ai/health": {
       "post": {
         "operationId": "check_ai_health_api_v1_settings_ai_health_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "expected_provider",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "mock",
+                    "anthropic",
+                    "openai",
+                    "gemini"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expected Provider"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -5686,6 +9303,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Check Ai Health",
@@ -5695,29 +9322,13 @@
       }
     },
     "/api/v1/settings/ai/key": {
-      "delete": {
-        "operationId": "remove_api_key_api_v1_settings_ai_key_delete",
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Remove Api Key",
-        "tags": [
-          "settings"
-        ]
-      },
       "put": {
         "operationId": "store_api_key_api_v1_settings_ai_key_put",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "additionalProperties": {
-                  "type": "string"
-                },
-                "title": "Payload",
-                "type": "object"
+                "$ref": "#/components/schemas/ProviderKeyUpdate"
               }
             }
           },
@@ -5739,6 +9350,46 @@
           }
         },
         "summary": "Store Api Key",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/v1/settings/ai/key/{provider}": {
+      "delete": {
+        "operationId": "remove_api_key_api_v1_settings_ai_key__provider__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "enum": [
+                "anthropic",
+                "openai",
+                "gemini"
+              ],
+              "title": "Provider",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Api Key",
         "tags": [
           "settings"
         ]
@@ -5777,6 +9428,57 @@
           "settings"
         ]
       }
+    },
+    "/api/v1/settings/evidence-limits": {
+      "get": {
+        "operationId": "evidence_limits_api_v1_settings_evidence_limits_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Evidence Limits Api V1 Settings Evidence Limits Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Evidence Limits",
+        "tags": [
+          "diagnosis"
+        ]
+      }
+    },
+    "/api/v1/settings/runtime-identity": {
+      "get": {
+        "operationId": "runtime_identity_api_v1_settings_runtime_identity_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Runtime Identity Api V1 Settings Runtime Identity Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Runtime Identity",
+        "tags": [
+          "settings"
+        ]
+      }
     }
-  }
+  },
+  "security": [
+    {
+      "LaunchBearer": []
+    }
+  ]
 }

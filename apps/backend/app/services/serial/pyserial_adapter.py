@@ -6,7 +6,6 @@ from __future__ import annotations
 import asyncio
 import errno
 import logging
-import time
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -16,15 +15,31 @@ logger = logging.getLogger(__name__)
 
 
 ERROR_DETAILS: dict[str, tuple[str, str]] = {
+    "SERIAL_SESSION_SAVE_FAILED": (
+        "The serial connection was closed because its session could not be saved.",
+        "Review disk space and storage permissions, then retry.",
+    ),
     "SERIAL_PERMISSION_DENIED": ("macOS denied access to this serial device.", "Check device permissions, then reconnect."),
     "SERIAL_PORT_BUSY": ("Another process is using this serial port.", "Close the other serial monitor, then reconnect."),
     "SERIAL_DEVICE_REMOVED": (
         "The serial device is no longer available.",
-        "Reconnect the cable; LastKnownGood will try the same device again.",
+        "Reconnect the cable; automatic recovery requires a unique saved device identity.",
     ),
     "SERIAL_INVALID_BAUD": ("The selected baud rate is not supported.", "Select a supported baud rate and retry."),
     "SERIAL_OPEN_FAILED": ("The serial port could not be opened.", "Verify the port and cable, then retry or select another port."),
     "SERIAL_READ_FAILED": ("Reading from the serial device failed.", "Reconnect the device or continue the experiment without serial."),
+    "SERIAL_AMBIGUOUS_DEVICE": (
+        "More than one device matches the saved serial identity.",
+        "Select the intended port manually; no replacement was opened.",
+    ),
+    "SERIAL_IDENTITY_UNVERIFIED": (
+        "The saved serial device cannot be uniquely identified.",
+        "Verify the device and explicitly select its port before connecting again.",
+    ),
+    "SERIAL_RECONNECT_IN_PROGRESS": (
+        "The session is already managing its connection.",
+        "Wait for the current reconnect attempt or disconnect to stop reading.",
+    ),
     "SERIAL_RECONNECT_FAILED": (
         "Automatic reconnect attempts were exhausted.",
         "Reconnect now, select another port, or preserve the session for later.",
@@ -105,23 +120,23 @@ class PySerialAdapter:
             handle.port = port
             handle.open()
 
-            # A monitor normally resets an ESP32 when it attaches. Pulse EN
-            # while keeping GPIO0 released so the application boots normally
-            # and its startup output is captured by the newly opened port.
-            # Adapters without modem-control lines can still be monitored.
-            try:
-                handle.reset_input_buffer()
-                handle.dtr = False
-                handle.rts = True
-                time.sleep(0.1)
-                handle.rts = False
-                time.sleep(0.05)
-            except (AttributeError, NotImplementedError, OSError):
-                logger.info("Serial adapter %s does not support ESP32 reset control lines", port)
+            # Monitoring must not pulse reset or discard the input buffer.
+            # Driver-specific line behavior still requires physical validation.
             return handle
 
+        opening = asyncio.create_task(asyncio.to_thread(_open))
         try:
-            self._serial = await asyncio.to_thread(_open)
+            self._serial = await asyncio.shield(opening)
+        except asyncio.CancelledError:
+            # A worker may still open the port after a disconnect request.
+            # Wait for it and close the handle instead of leaking a connection.
+            try:
+                handle = await opening
+            except (serial.SerialException, OSError, ValueError):
+                pass
+            else:
+                await asyncio.to_thread(handle.close)
+            raise
         except (serial.SerialException, OSError, ValueError) as error:  # busy, missing, permission, invalid baud
             raise classify_serial_error(error) from error
 
@@ -135,7 +150,7 @@ class PySerialAdapter:
 
         while self._serial is not None:
             try:
-                raw = await asyncio.to_thread(self._serial.readline)
+                raw = await asyncio.to_thread(self._serial.readline, 65536)
             except (serial.SerialException, OSError) as error:
                 raise classify_serial_error(error, reading=True) from error
             if raw:

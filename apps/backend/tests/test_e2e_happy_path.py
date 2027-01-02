@@ -54,10 +54,10 @@ def test_full_debugging_flow(client, tmp_path):
     experiment_id = body["proposed_experiment_id"]
     assert experiment_id is not None
     proposed = [x for x in client.get(f"/api/v1/projects/{pid}/experiments").json() if x["status"] == "proposed"]
-    assert len(proposed) == 1 and proposed[0]["risk_level"] == "low"
+    assert len(proposed) == 1 and proposed[0]["risk_level"] == "caution"
 
     # 6. Start test — before-state snapshot is captured
-    started = client.post(f"/api/v1/experiments/{experiment_id}/start", json={}).json()
+    started = client.post(f"/api/v1/experiments/{experiment_id}/start", json={"confirm_caution": True}).json()
     assert started["status"] == "running" and started["started_at"]
     state = client.get(f"/api/v1/projects/{pid}/state").json()
     assert state["project"]["workflow_state"] == "test_running"

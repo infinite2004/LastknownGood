@@ -1,13 +1,20 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import time
 from typing import Any
 
+import pytest
+
+from app.core.config import get_settings
+from app.db.models.entities import Job
+from app.db.session import get_session_factory
 from app.domain.mock_diagnosis import generate_mock_diagnosis
 from app.schemas.contracts import DiagnosisResponse, DiagnosticContext
 from app.services.diagnosis import service as diagnosis_service
 from app.services.diagnosis.provider import DiagnosisProviderError, ProviderHealth
+from app.services.jobs import JobManager, JobQueueError
 
 
 def _symptom(client: Any, project_id: int) -> None:
@@ -149,3 +156,166 @@ def test_checkpoint_and_report_jobs_run_off_request_worker(client: Any, project:
     assert report.status_code == 202
     report_job = _wait(client, report.json()["id"], {"completed"})
     assert len(report_job["result"]["report_ids"]) == 2
+
+
+def test_global_check_history_excludes_project_jobs_and_raw_failures(client: Any, project: Any) -> None:
+    factory = get_session_factory()
+    with factory() as db:
+        db.add_all(
+            [
+                Job(
+                    kind="integrity_check",
+                    project_id=None,
+                    status="failed",
+                    payload_json='{"private":"SYNTHETIC_PRIVATE"}',
+                    result_json='{"private":"SYNTHETIC_RAW"}',
+                    error_code="private-error",
+                    error_message="SYNTHETIC_PRIVATE_PATH",
+                    attempts=1,
+                    max_attempts=3,
+                ),
+                Job(
+                    kind="integrity_check",
+                    project_id=project["id"],
+                    status="completed",
+                    payload_json="{}",
+                    result_json='{"integrity":"ok"}',
+                    attempts=1,
+                    max_attempts=3,
+                ),
+                Job(kind="diagnosis", project_id=None, status="failed", payload_json="{}", attempts=1, max_attempts=3),
+            ]
+        )
+        db.commit()
+    response = client.get("/api/v1/integrity-check-jobs")
+    assert response.status_code == 200 and len(response.json()) == 1
+    result = response.json()[0]
+    assert result["project_id"] is None and result["kind"] == "integrity_check"
+    assert result["result"] is None and result["error_code"] == "integrity_check_failed"
+    assert "SYNTHETIC_PRIVATE" not in response.text and "SYNTHETIC_RAW" not in response.text
+    check = client.post("/api/v1/integrity-check-jobs")
+    assert check.status_code == 202
+    completed = _wait(client, check.json()["id"], {"completed"})
+    assert completed["result"] == {"integrity": "ok"}
+    history = client.get("/api/v1/integrity-check-jobs").json()
+    assert len(history) == 2 and history[0]["id"] == completed["id"]
+    assert all(job["project_id"] == project["id"] for job in client.get(f"/api/v1/projects/{project['id']}/jobs").json())
+
+
+def test_global_integrity_duplicate_is_rejected(client: Any) -> None:
+    factory = get_session_factory()
+    manager = JobManager(factory, get_settings())
+    with factory() as db:
+        first = manager.create(db, "integrity_check", None, {})
+        assert first.status == "queued"
+        with pytest.raises(JobQueueError, match="already active"):
+            manager.create(db, "integrity_check", None, {})
+
+
+def test_interrupted_global_check_and_legacy_diagnosis_require_explicit_new_request(client: Any, project: Any) -> None:
+    factory = get_session_factory()
+    ids = []
+    with factory() as db:
+        for kind, scope, payload, code in [
+            ("integrity_check", None, {}, "integrity_check_interrupted"),
+            ("diagnosis", project["id"], {}, "fresh_diagnosis_required"),
+            ("diagnosis", project["id"], {"approved_for_cloud": True}, "fresh_cloud_approval_required"),
+        ]:
+            for status in ("queued", "running"):
+                attempts = int(status == "running")
+                job = Job(kind=kind, project_id=scope, status=status, payload_json=json.dumps(payload), attempts=attempts, max_attempts=3)
+                db.add(job)
+                db.flush()
+                ids.append((job.id, attempts, code))
+        db.commit()
+
+    async def restart() -> None:
+        manager = JobManager(factory, get_settings())
+        await manager.start()
+        try:
+            assert manager.queue.empty()
+            assert not manager.active
+            with factory() as db:
+                for jid, attempts, code in ids:
+                    job = db.get(Job, jid)
+                    assert job and job.status == "failed" and job.error_code == code and job.attempts == attempts
+                    if job.kind == "diagnosis":
+                        with pytest.raises(JobQueueError, match="cannot be replayed"):
+                            manager.retry(db, job)
+        finally:
+            await manager.shutdown()
+
+    asyncio.run(restart())
+    assert all(
+        j["status"] == "failed" and j["error_code"] == "integrity_check_interrupted"
+        for j in client.get("/api/v1/integrity-check-jobs").json()
+    )
+
+
+def test_graceful_diagnosis_shutdown_never_requeues(client: Any, project: Any, monkeypatch: Any) -> None:
+    factory = get_session_factory()
+    with factory() as db:
+        job = Job(kind="diagnosis", project_id=project["id"], status="running", payload_json="{}", attempts=1, max_attempts=3)
+        db.add(job)
+        db.commit()
+        jid = job.id
+
+    async def exercise() -> None:
+        manager = JobManager(factory, get_settings())
+        entered = asyncio.Event()
+
+        async def waiting(*args: Any, **kwargs: Any) -> dict[str, Any]:
+            entered.set()
+            await asyncio.Future()
+            return {}
+
+        monkeypatch.setattr(manager, "_diagnosis", waiting)
+        task = asyncio.create_task(manager._execute(jid))
+        manager.active[jid] = task
+        await asyncio.wait_for(entered.wait(), timeout=2)
+        await manager.shutdown()
+
+    asyncio.run(exercise())
+    with factory() as db:
+        job = db.get(Job, jid)
+        assert job and job.status == "failed" and job.error_code == "fresh_diagnosis_required" and job.attempts == 1
+
+
+def test_evidence_job_target_cancel_retry_and_removed_guard(client: Any, project: Any) -> None:
+    from app.db.models.entities import Evidence
+    from app.services.jobs import serialize_job
+
+    project_id = project["id"]
+    upload = client.post(
+        f"/api/v1/projects/{project_id}/evidence",
+        data={"type": "notes", "title": "Synthetic local evidence"},
+        files={"file": ("test.txt", b"fixture only", "text/plain")},
+    )
+    assert upload.status_code == 201
+    evidence_id = upload.json()["id"]
+    factory = get_session_factory()
+    manager = JobManager(factory, get_settings())
+    with factory() as db:
+        evidence = db.get(Evidence, evidence_id)
+        assert evidence is not None
+        evidence.extraction_status = "pending"
+        job = Job(kind="evidence_extraction", project_id=project_id, status="queued", payload_json=json.dumps({"evidence_id": evidence_id}))
+        db.add(job)
+        db.commit()
+        job_id = job.id
+        assert serialize_job(job).evidence_id == evidence_id
+    assert client.delete(f"/api/v1/evidence/{evidence_id}").status_code == 409
+    with factory() as db:
+        job = db.get(Job, job_id)
+        assert job is not None
+        manager.cancel(db, job)
+        assert db.get(Evidence, evidence_id).extraction_status == "cancelled"
+        manager.retry(db, job)
+        assert db.get(Evidence, evidence_id).extraction_status == "pending"
+        manager.cancel(db, job)
+    assert client.delete(f"/api/v1/evidence/{evidence_id}").status_code == 204
+    with factory() as db:
+        job = db.get(Job, job_id)
+        assert job is not None
+        with pytest.raises(JobQueueError, match="removed"):
+            manager.retry(db, job)

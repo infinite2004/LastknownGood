@@ -22,6 +22,9 @@ def seed_reference_data() -> None:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     parser.add_argument("command", choices=("seed-reference", "reset-demo"))
+    parser.add_argument(
+        "--scenario", default="incorrect-gpio", choices=("incorrect-gpio", "wrong-baud", "missing-ground", "wrong-driver", "servo-power")
+    )
     args = parser.parse_args(argv)
 
     if args.command == "seed-reference":
@@ -30,7 +33,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         from app.core.config import get_settings
         from app.services.demo import reset_demo_scenario
 
-        project = reset_demo_scenario(get_settings())
+        project = reset_demo_scenario(get_settings(), args.scenario)
         print(json.dumps({"status": "ok", "project_id": project.id, "name": project.name}))  # noqa: T201 - CLI result
     return 0
 

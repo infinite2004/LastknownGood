@@ -11,7 +11,7 @@ from pathlib import Path
 from app.core.config import Settings, get_settings
 from app.core.instance_lock import InstanceLock
 from app.core.paths import ensure_data_dirs
-from app.db.migrations import restore_database_backup
+from app.db.migrations import database_restore_pending, restore_database_backup
 from app.services.full_recovery import export_full_data, import_full_data
 
 
@@ -41,6 +41,8 @@ def restore_latest(settings: Settings) -> dict[str, str]:
 def export_existing_data(settings: Settings) -> dict[str, str]:
     root = ensure_data_dirs(settings)
     with InstanceLock(root / "settings" / "application.lock"):
+        if database_restore_pending(settings):
+            raise RecoveryActionError("Retry startup to complete the previously approved database restore before exporting.")
         result = export_full_data(settings)
     return {"action": "export", "archive": str(result["archive"]), "sha256": str(result["sha256"])}
 
@@ -50,6 +52,8 @@ def import_existing_data(settings: Settings, archive: Path, confirmation: str) -
         raise RecoveryActionError("Full-data import requires the exact confirmation IMPORT.")
     root = ensure_data_dirs(settings)
     with InstanceLock(root / "settings" / "application.lock"):
+        if database_restore_pending(settings):
+            raise RecoveryActionError("Retry startup to complete the previously approved database restore before importing.")
         result = import_full_data(settings, archive)
     return {"action": "import", "archive": str(result["archive"]), "safety_backup": str(result["safety_backup"])}
 
@@ -76,6 +80,9 @@ def recovery_main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--archive", default="")
     args = parser.parse_args(argv)
     settings = get_settings()
+    from app.core.native_testing import validate_native_test
+
+    validate_native_test(settings)
     try:
         if args.recovery_action == "restore-latest":
             result = restore_latest(settings)

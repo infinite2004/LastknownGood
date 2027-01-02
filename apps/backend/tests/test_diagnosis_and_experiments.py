@@ -75,6 +75,13 @@ class VisualProvider:
         image = diagnostic_context.image_attachments[0]
         return DiagnosisResponse.model_validate(
             {
+                "action": {
+                    "version": 1,
+                    "kind": "read_serial",
+                    "project_revision": diagnostic_context.project["revision"],
+                    "target_id": None,
+                    "missing_fields": [],
+                },
                 "summary": "The image clearly shows an ESP32-S3 development board connected to an e-ink display.",
                 "visual_inspection": {
                     "image_evidence_ids": [image.evidence_id],
@@ -185,6 +192,35 @@ def test_one_active_test_and_result_required(client, project):
     assert completed.status_code == 200
     body = completed.json()
     assert body["status"] == "completed" and body["completed_at"]
+
+
+def test_user_observation_receipt_and_blank_result_guard(client, project):
+    pid = project["id"]
+    _record_symptom(client, pid)
+    eid = _diagnose(client, pid)["proposed_experiment_id"]
+    started = client.post(f"/api/v1/experiments/{eid}/start", json={})
+    assert started.status_code == 200 and started.json()["before_state_recorded"]
+    assert started.json()["recorded_result"] is None
+    blank = client.post(f"/api/v1/experiments/{eid}/complete", json={"outcome": "  ", "hypothesis_effect": "inconclusive"})
+    assert blank.status_code == 422
+    assert client.get(f"/api/v1/projects/{pid}/state").json()["active_experiment"]["id"] == eid
+    complete = client.post(
+        f"/api/v1/experiments/{eid}/complete",
+        json={"outcome": "  Label differs from record.  ", "notes": "No wiring changed.", "hypothesis_effect": "inconclusive"},
+    )
+    assert complete.status_code == 200, complete.text
+    assert complete.json()["recorded_result"]["outcome"] == "Label differs from record."
+    state = client.get(f"/api/v1/projects/{pid}/state").json()
+    assert state["active_experiment"] is None
+    result = state["latest_finished_experiment"]["recorded_result"]
+    assert result["notes"] == "No wiring changed." and result["hypothesis_effect"] == "inconclusive" and result["after_state_recorded"]
+    assert "after_state_json" not in result and "before_state_json" not in state["latest_finished_experiment"]
+    assert (
+        client.post(f"/api/v1/experiments/{eid}/complete", json={"outcome": "duplicate", "hypothesis_effect": "supports"}).status_code
+        == 409
+    )
+    other = client.post("/api/v1/projects", json={"name": "Other fixture"}).json()["id"]
+    assert client.get(f"/api/v1/projects/{other}/state").json()["latest_finished_experiment"] is None
 
 
 def test_completed_experiment_is_immutable(client, project):

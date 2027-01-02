@@ -54,19 +54,18 @@ def set_api_key(provider: str, value: str) -> bool:
         return False
 
 
-def delete_api_key(provider: str) -> None:
-    """Remove the stored key. A missing entry is success, not an error.
-
-    The exception is logged without its message: keyring backends have been
-    known to echo the secret value back in error text.
-    """
+def delete_api_key(provider: str) -> bool:
+    """Confirm absence of a stored key without reporting secret-bearing errors."""
     ring = _keyring()
     if ring is None:
-        return
+        return False
     try:
-        ring.delete_password(_SERVICE, provider)
+        if ring.get_password(_SERVICE, provider):
+            ring.delete_password(_SERVICE, provider)
+        return not bool(ring.get_password(_SERVICE, provider))
     except Exception as error:
-        logger.info("No stored %s key to delete (%s).", provider, type(error).__name__)
+        logger.info("Could not verify removal of %s key (%s).", provider, type(error).__name__)
+        return False
 
 
 def api_key_status(provider: str = "anthropic") -> dict[str, bool | str | None]:

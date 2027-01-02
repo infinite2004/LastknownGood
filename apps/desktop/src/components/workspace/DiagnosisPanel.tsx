@@ -1,15 +1,45 @@
-import { useEffect, useState } from "react";
+import { snapshotPath } from "../snapshotRoutes";
+import { Link } from "react-router-dom";
+import type { DiagnosisProvenance } from "@shared/generated/models";
+import { useDialogFocus } from "../useDialogFocus";
+import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { DiagnosisContextPreview, Experiment, Hypothesis, ProjectState } from "@shared/api";
 import { useCancelJob, useDiagnosisPreview, useJob, useRequestDiagnosis, useRetryJob } from "../../api/hooks";
 import { request } from "../../api/client";
 import { EmptyState, RiskBadge } from "../common";
-import { describeError } from "../format";
+import { describeError, formatTime } from "../format";
 import { useUiStore } from "../../stores/ui";
 import { CompleteTestDialog, StartTestDialog } from "./TestDialogs";
+import { canReviewObservation } from "./observation";
 
-function HypothesisCard({ hypothesis }: { hypothesis: Hypothesis }) {
-  const pct = Math.round(hypothesis.confidence * 100);
+function CitationLink({ id, label, provenance }: { id: number; label: string; provenance?: DiagnosisProvenance | null }) {
+  const projectScope = useUiStore((s) => s.projectScope);
+  const selectEvidence = useUiStore((s) => s.selectEvidence);
+  const item = provenance?.citations?.find((citation) => citation.evidence_id === id);
+  const canOpen = provenance?.project_id === projectScope && item?.reviewed &&
+    item.availability !== "unavailable" && item.checksum_matches_review !== false;
+  const name = `${label} #${id}`;
+  return (
+    <div className="small evidence-line">
+      {canOpen ? <button type="button" onClick={() => {
+        if (useUiStore.getState().projectScope === provenance?.project_id) selectEvidence(id);
+      }}>{name}</button> : <span>{name}</span>}
+      {" · "}{!item?.reviewed ? "Not verified in reviewed context" :
+        item.availability === "removed" ? "Removed · historical record only" :
+        item.availability === "unavailable" ? "Unavailable in this project" :
+        item.checksum_matches_review === false ? "Changed since review · unavailable for citation navigation" : "Local evidence record"}
+      {item?.availability === "current" && item.currently_included === false && " · now excluded from new diagnoses"}
+    </div>
+  );
+}
+
+function reviewedProvenance(state: ProjectState): DiagnosisProvenance | null {
+  const provenance = state.diagnosis_provenance;
+  return provenance?.project_id === state.project.id && provenance.diagnosis_id === state.latest_diagnosis?.id ? provenance : null;
+}
+
+export function HypothesisCard({ hypothesis, provenance }: { hypothesis: Hypothesis; provenance?: DiagnosisProvenance | null }) {
   return (
     <article className="hypothesis" aria-label={`Hypothesis ${hypothesis.rank}`}>
       <header>
@@ -19,10 +49,10 @@ function HypothesisCard({ hypothesis }: { hypothesis: Hypothesis }) {
           {hypothesis.status}
         </span>
       </header>
-      <div className="confidence-bar" role="meter" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Confidence">
-        <div style={{ width: `${pct}%` }} />
-      </div>
-      <p className="small dim mono">{pct}% confidence</p>
+      <p className="small dim">Ranked explanation · model scores are not calibrated probabilities.</p>
+      {(hypothesis.supporting_evidence_ids ?? []).map((id) => <CitationLink key={`support-${id}`} id={id} label="Supporting evidence" provenance={provenance} />)}
+      {(hypothesis.contradicting_evidence_ids ?? []).map((id) => <CitationLink key={`contra-${id}`} id={id} label="Contradicting evidence" provenance={provenance} />)}
+      {(hypothesis.uncertainties ?? []).map((line, i) => <p key={`unknown-${i}`} className="small">Unknown: {line}</p>)}
       {hypothesis.supporting_evidence.map((line, i) => (
         <p key={`s${i}`} className="evidence-line">
           {line}
@@ -47,10 +77,13 @@ function NextTestCard({ experiment, projectId }: { experiment: Experiment; proje
   return (
     <div className="next-test">
       <div className="row-between">
-        <h3>{isRunning ? "Test in progress" : "Next test"}</h3>
+        <h3>{isRunning ? "Observation awaiting result" : "Next test"}</h3>
         <RiskBadge risk={experiment.risk_level} />
       </div>
       <strong>{experiment.title}</strong>
+      {isRunning && <div className="callout info"><strong>Saved active observation</strong><p className="small">{experiment.started_at ? `Started ${formatTime(experiment.started_at)}. ` : ""}{experiment.before_state_recorded ? "Before-state recorded. " : ""}{experiment.confirmation_acknowledged_at ? "Caution acknowledged (not verified by hardware). " : ""}If resuming after an interruption, recheck prerequisites and report only what was actually observed. No physical action runs in the app.</p></div>}
+      {experiment.action && <p className="small dim">Action contract v{experiment.action.version} · {experiment.action.kind} · backend-defined observation</p>}
+      {experiment.power_disconnected && <p className="callout warning">Disconnect all board and peripheral power first. Inspection only; do not change connections.</p>}
       {experiment.rationale && <p className="small dim">{experiment.rationale}</p>}
 
       <ol>
@@ -60,7 +93,7 @@ function NextTestCard({ experiment, projectId }: { experiment: Experiment; proje
       </ol>
 
       {experiment.allowed_changes.length > 0 && (
-        <p className="small dim">Change only: {experiment.allowed_changes.join(", ")}</p>
+        <p className="small dim">Observation scope: {experiment.allowed_changes.join(", ")}</p>
       )}
 
       {experiment.expected_outcomes.length > 0 && (
@@ -77,8 +110,8 @@ function NextTestCard({ experiment, projectId }: { experiment: Experiment; proje
 
       <div className="test-actions">
         {isProposed && (
-          <button className="primary" onClick={() => setShowStart(true)}>
-            Start test
+          <button className="primary" onClick={() => setShowStart(true)} disabled={!canReviewObservation(experiment, projectId)}>
+            Review observation
           </button>
         )}
         {isRunning && (
@@ -88,6 +121,7 @@ function NextTestCard({ experiment, projectId }: { experiment: Experiment; proje
         )}
       </div>
 
+      {isProposed && !canReviewObservation(experiment, projectId) && <p className="small callout warning">Fresh typed authorization is required before this observation can start.</p>}
       {showStart && (
         <StartTestDialog experiment={experiment} projectId={projectId} onClose={() => setShowStart(false)} />
       )}
@@ -107,6 +141,8 @@ function ContextPreviewDialog({
   projectId: number;
   onClose: () => void;
 }) {
+  const requestId = useRef(crypto.randomUUID());
+  const dialogRef = useDialogFocus(onClose);
   const [preview, setPreview] = useState(initial);
   const [approved, setApproved] = useState(false);
   const previewRequest = useDiagnosisPreview(projectId);
@@ -146,6 +182,7 @@ function ContextPreviewDialog({
     try {
       const next = await previewRequest.mutateAsync({ included_evidence_ids: includedEvidenceIds, include_serial: includeSerial });
       setPreview(next);
+      requestId.current = crypto.randomUUID();
       setApproved(false);
     } catch (error) {
       pushToast("error", describeError(error));
@@ -155,6 +192,7 @@ function ContextPreviewDialog({
   const run = async () => {
     try {
       const queued = await diagnosisRequest.mutateAsync({
+        request_id: requestId.current,
         included_evidence_ids: selectedIds,
         include_serial: preview.include_serial,
         preview_digest: preview.preview_digest,
@@ -179,7 +217,7 @@ function ContextPreviewDialog({
   };
 
   return (
-    <div className="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="context-preview-title">
+    <div ref={dialogRef} tabIndex={-1} className="dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="context-preview-title">
       <div className="dialog context-preview-dialog">
         <h2 id="context-preview-title">Review exact diagnosis context</h2>
         <div className={`callout ${preview.transmission_required ? "" : "info"}`}>
@@ -284,7 +322,9 @@ function ContextPreviewDialog({
 export function DiagnosisPanel({ state }: { state: ProjectState }) {
   const projectId = state.project.id;
   const diagnosis = state.latest_diagnosis;
+  const provenance = reviewedProvenance(state);
   const experiment = state.active_experiment;
+  const finished = state.latest_finished_experiment?.project_id === projectId ? state.latest_finished_experiment : null;
   const previewRequest = useDiagnosisPreview(projectId);
   const [preview, setPreview] = useState<DiagnosisContextPreview | null>(null);
   const pushToast = useUiStore((s) => s.pushToast);
@@ -302,8 +342,8 @@ export function DiagnosisPanel({ state }: { state: ProjectState }) {
   const needsNewSymptom = state.project.workflow_state === "checkpoint_saved" && !canDiagnose;
 
   return (
-    <section className="panel panel-diagnosis" aria-label="Diagnosis">
-      <div className="row-between">
+    <section className="panel panel-diagnosis" aria-label="Diagnosis" tabIndex={0}>
+      <div className="diagnosis-heading">
         <h2>Diagnosis</h2>
         <button
           onClick={() => void reviewDiagnosis()}
@@ -345,6 +385,28 @@ export function DiagnosisPanel({ state }: { state: ProjectState }) {
             <p className="kv-inline">
               {diagnosis.model_provider} · {diagnosis.model_name} · prompt {diagnosis.prompt_version}
             </p>
+            <p className="small dim">Diagnosis #{diagnosis.id} · {formatTime(diagnosis.created_at)}</p>
+            {provenance && (
+              <div className="section-gap" aria-label="Diagnosis provenance">
+                {provenance.reviewed_revision != null && <p className="small">
+                  Reviewed project revision {provenance.reviewed_revision} · current revision {provenance.current_revision}
+                  {provenance.reviewed_revision !== provenance.current_revision && <strong> · Historical context; project has changed</strong>}
+                </p>}
+                {provenance.context_version_id != null && provenance.conversation_id != null && (
+                  <p className="small">Frozen conversation #{provenance.conversation_id} · context version #{provenance.context_version_id}
+                    {" · "}<Link to={snapshotPath(projectId, provenance.conversation_id, provenance.context_version_id, provenance.context_version_digest)}>Open exact saved context</Link>
+                    {provenance.context_version_digest && <span className="mono"> · SHA-256 {provenance.context_version_digest.slice(0, 12)}…</span>}
+                    {provenance.job_id != null && <> · <Link to={`/projects/${projectId}/jobs`}>Job #{provenance.job_id} in Jobs &amp; Recovery</Link></>}
+                  </p>
+                )}
+                {provenance.citations?.some((item) => item.reviewed) && (
+                  <details><summary>Evidence included in this diagnosis review</summary>
+                    {provenance.citations?.filter((item) => item.reviewed).map((item) =>
+                      <CitationLink key={item.evidence_id} id={item.evidence_id} label="Reviewed evidence" provenance={provenance} />)}
+                  </details>
+                )}
+              </div>
+            )}
             {diagnosis.model_provider === "mock" && (
               <div className="callout info"><strong>Simulated offline diagnosis.</strong> No context was sent to a cloud model.</div>
             )}
@@ -363,11 +425,13 @@ export function DiagnosisPanel({ state }: { state: ProjectState }) {
               ) : diagnosis.visual_inspection.board_detected ? (
                 <p className="small">
                   <strong>Board:</strong> {diagnosis.visual_inspection.board_name ?? "Development board (exact model unclear)"}
-                  {` · ${Math.round(diagnosis.visual_inspection.board_confidence * 100)}% visual confidence`}
+                  {" · visual estimate; confirm the model label"}
                 </p>
               ) : (
                 <div className="callout warning"><strong>No development board was reliably recognized.</strong></div>
               )}
+              {diagnosis.visual_inspection.image_evidence_ids.map((id) =>
+                <CitationLink key={id} id={id} label="Image reference" provenance={provenance} />)}
               {diagnosis.visual_inspection.peripherals.length > 0 && (
                 <div>
                   <strong className="small">Visible peripherals</strong>
@@ -376,7 +440,7 @@ export function DiagnosisPanel({ state }: { state: ProjectState }) {
                       <li key={`${peripheral.name}-${index}`} className="small">
                         {peripheral.name}{peripheral.model_candidate ? ` (${peripheral.model_candidate})` : ""}
                         {peripheral.connection ? ` — ${peripheral.connection}` : ""}
-                        {` · ${Math.round(peripheral.confidence * 100)}%`}
+                        {" · model estimate"}
                       </li>
                     ))}
                   </ul>
@@ -406,12 +470,12 @@ export function DiagnosisPanel({ state }: { state: ProjectState }) {
           <div className="panel-section">
             <h3>Hypotheses</h3>
             {diagnosis.hypotheses.map((h) => (
-              <HypothesisCard key={h.id} hypothesis={h} />
+              <HypothesisCard key={h.id} hypothesis={h} provenance={provenance} />
             ))}
           </div>
 
           {experiment && experiment.status !== "completed" && experiment.status !== "cancelled" && (
-            <NextTestCard experiment={experiment} projectId={projectId} />
+            <NextTestCard key={experiment.id} experiment={experiment} projectId={projectId} />
           )}
 
           {diagnosis.missing_information.length > 0 && (
@@ -434,6 +498,11 @@ export function DiagnosisPanel({ state }: { state: ProjectState }) {
           ))}
         </>
       )}
+      {finished && <section className="panel-section" aria-label="Last recorded observation">
+        <h3>Last recorded observation</h3>
+        <strong>{finished.title}</strong> <span className="badge">{finished.status}</span>
+        {finished.recorded_result ? <><p className="small dim">User-reported result · {formatTime(finished.recorded_result.recorded_at)} · {finished.recorded_result.hypothesis_effect}</p><p className="assistant-message-content">{finished.recorded_result.outcome}</p>{finished.recorded_result.notes && <p className="small dim assistant-message-content">Notes: {finished.recorded_result.notes}</p>}<p className="small dim">{finished.recorded_result.after_state_recorded ? "Local after-state recorded. " : ""}This is a recorded observation, not a verified electrical measurement.</p></> : <p className="small dim">No result recorded. Cancellation does not undo physical work.</p>}
+      </section>}
       {preview && <ContextPreviewDialog initial={preview} projectId={projectId} onClose={() => setPreview(null)} />}
     </section>
   );

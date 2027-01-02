@@ -21,7 +21,7 @@ async def test_fake_adapter_emits_boot_script():
 
 
 @pytest.mark.asyncio
-async def test_real_adapter_releases_control_lines_and_resets_esp32(monkeypatch):
+async def test_real_adapter_releases_control_lines_without_resetting_or_discarding_input(monkeypatch):
     events: list[tuple[str, object]] = []
 
     class Handle:
@@ -52,12 +52,7 @@ async def test_real_adapter_releases_control_lines_and_resets_esp32(monkeypatch)
     open_index = events.index(("open", "/dev/cu.esp32"))
     assert ("dtr", False) in events[:open_index]
     assert ("rts", False) in events[:open_index]
-    assert events[open_index + 1 :] == [
-        ("reset_input_buffer", True),
-        ("dtr", False),
-        ("rts", True),
-        ("rts", False),
-    ]
+    assert events[open_index + 1 :] == []
     await adapter.disconnect()
 
 
@@ -111,3 +106,18 @@ def test_websocket_replays_current_connected_status(client, project):
     assert status["type"] == "serial_status"
     assert status["state"] == "connected"
     assert status["connected"] is True
+
+
+def test_serial_export_retains_full_closed_session(client, project):
+    pid = project["id"]
+    session = client.post(f"/api/v1/projects/{pid}/serial/connect", json={"port": FAKE_PORT, "baud_rate": 115200})
+    assert session.status_code == 200
+    sid = session.json()["id"]
+    time.sleep(0.5)
+    assert client.post(f"/api/v1/projects/{pid}/serial/disconnect").status_code == 204
+    rows = client.get(f"/api/v1/serial/sessions/{sid}").json()
+    exported = client.get(f"/api/v1/serial/sessions/{sid}/export")
+    assert exported.status_code == 200, exported.text
+    assert "Boot OK" in exported.text
+    assert len(exported.text.splitlines()) == len(rows)
+    assert f"serial-session-{sid}.txt" in exported.headers["Content-Disposition"]

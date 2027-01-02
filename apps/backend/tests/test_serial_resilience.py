@@ -212,3 +212,99 @@ def test_serial_disconnect_does_not_change_active_experiment(client, project):
     client.post(f"/api/v1/projects/{pid}/serial/disconnect")
     after = client.get(f"/api/v1/experiments/{experiment['id']}").json()
     assert after["status"] == "running"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("ambiguous", [False, True])
+async def test_reconnect_refuses_unverified_or_duplicate_identity(client, project, monkeypatch, ambiguous):
+    attempted = []
+
+    def factory(port):
+        attempted.append(port)
+        return InterruptingAdapter()
+
+    identity = "shared" if ambiguous else None
+    old = SerialPortInfo(device="OLD", serial_number=identity, vid=1, pid=2)
+    replacements = [SerialPortInfo(device="NEW", serial_number=identity, vid=1, pid=2)]
+    if ambiguous:
+        replacements.append(SerialPortInfo(device="OTHER", serial_number=identity, vid=1, pid=2))
+    manager = SerialManager(get_session_factory(), WebSocketHub(), adapter_factory=factory, sleep=no_delay)
+    listed = iter([[old], replacements])
+    monkeypatch.setattr(manager, "list_ports", lambda: next(listed, replacements))
+    sid = await manager.connect(project["id"], "OLD", 115200)
+    for _ in range(100):
+        if manager.status(project["id"]).active_session_id is None:
+            break
+        await asyncio.sleep(0.005)
+    state = manager.status(project["id"])
+    assert state.state == "error"
+    assert state.last_error_code == ("SERIAL_AMBIGUOUS_DEVICE" if ambiguous else "SERIAL_IDENTITY_UNVERIFIED")
+    assert "reconnect_now" not in state.available_actions
+    assert state.active_session_id is None
+    with pytest.raises(SerialConnectionError) as rejected:
+        await manager.reconnect(project["id"])
+    assert rejected.value.code == state.last_error_code
+    assert attempted == ["OLD"]
+    with get_session_factory()() as db:
+        assert db.get(SerialSession, sid).status == "error"
+        assert db.query(SerialEntry).filter(SerialEntry.session_id == sid).count() == 1
+
+
+@pytest.mark.asyncio
+async def test_busy_recovery_cannot_open_replacement_at_same_path(client, project, monkeypatch):
+    attempted = []
+
+    class Busy(StableAdapter):
+        async def connect(self, port, baud_rate):
+            raise SerialConnectionError("SERIAL_PORT_BUSY")
+
+    def factory(port):
+        attempted.append(port)
+        return Busy() if len(attempted) == 1 else StableAdapter()
+
+    manager = SerialManager(get_session_factory(), WebSocketHub(), adapter_factory=factory)
+    devices = [SerialPortInfo(device="PORT", serial_number="expected", vid=1, pid=2)]
+    monkeypatch.setattr(manager, "list_ports", lambda: devices)
+    with pytest.raises(SerialConnectionError) as busy:
+        await manager.connect(project["id"], "PORT", 115200)
+    assert busy.value.code == "SERIAL_PORT_BUSY"
+    assert manager.status(project["id"]).state == "port_busy"
+    devices[:] = [SerialPortInfo(device="PORT", serial_number="wrong", vid=1, pid=2)]
+    with pytest.raises(SerialConnectionError):
+        await manager.reconnect(project["id"])
+    assert attempted == ["PORT"]
+    devices.append(SerialPortInfo(device="RETURNED", serial_number="expected", vid=1, pid=2))
+    sid = await manager.reconnect(project["id"])
+    assert attempted == ["PORT", "RETURNED"]
+    assert manager.status(project["id"]).selected_port == "RETURNED"
+    assert manager.status(project["id"]).active_session_id == sid
+    await manager.disconnect(project["id"])
+    with pytest.raises(SerialConnectionError):
+        await manager.reconnect(project["id"])
+    assert attempted == ["PORT", "RETURNED"]
+
+
+@pytest.mark.asyncio
+async def test_explicit_reconnect_does_not_race_automatic_recovery(client, project, monkeypatch):
+    waiting = asyncio.Event()
+
+    async def blocked_delay(_):
+        waiting.set()
+        await asyncio.Event().wait()
+
+    manager = SerialManager(get_session_factory(), WebSocketHub(), adapter_factory=lambda _: InterruptingAdapter(), sleep=blocked_delay)
+    monkeypatch.setattr(manager, "list_ports", lambda: [SerialPortInfo(device="P", serial_number="s")])
+    sid = await manager.connect(project["id"], "P", 115200)
+    await asyncio.wait_for(waiting.wait(), timeout=1)
+    for _ in range(100):
+        if manager.status(project["id"]).state == "reconnecting":
+            break
+        await asyncio.sleep(0.005)
+    assert manager.status(project["id"]).state == "reconnecting"
+    with pytest.raises(SerialConnectionError) as rejected:
+        await manager.reconnect(project["id"])
+    assert rejected.value.code == "SERIAL_RECONNECT_IN_PROGRESS"
+    await manager.disconnect(project["id"])
+    assert manager.status(project["id"]).state == "disconnected"
+    with get_session_factory()() as db:
+        assert db.get(SerialSession, sid).status == "closed"

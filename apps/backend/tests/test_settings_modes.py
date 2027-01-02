@@ -92,3 +92,39 @@ def test_provider_keys_use_separate_environment_variables(monkeypatch: Any) -> N
     assert secrets.get_api_key("openai") == "openai-key"
     assert secrets.get_api_key("gemini") == "gemini-key"
     assert secrets.api_key_status("openai")["source"] == "env"
+
+
+def test_provider_requests_are_bound_to_reviewed_provider(client: Any, monkeypatch: Any) -> None:
+    from app.api.routes import settings
+
+    calls: list[str] = []
+    monkeypatch.setattr(settings, "delete_api_key", lambda provider: calls.append(provider) or True)
+    monkeypatch.setattr(settings, "set_api_key", lambda provider, value: calls.append(provider) or True)
+    monkeypatch.setattr(settings, "api_key_status", lambda provider: {"source": "keychain"})
+    client.put("/api/v1/settings/ai/mode", json={"mode": "openai_cloud"})
+    assert client.delete("/api/v1/settings/ai/key").status_code == 405
+    assert client.delete("/api/v1/settings/ai/key/anthropic").status_code == 409
+    assert client.put("/api/v1/settings/ai/key", json={"api_key": "synthetic-only"}).status_code == 422
+    assert client.put("/api/v1/settings/ai/key", json={"provider": "gemini", "api_key": "synthetic-only"}).status_code == 409
+    assert client.post("/api/v1/settings/ai/health?expected_provider=gemini").status_code == 409
+    assert not calls
+    assert client.delete("/api/v1/settings/ai/key/openai").status_code == 204
+    assert calls == ["openai"]
+    monkeypatch.setattr(settings, "api_key_status", lambda provider: {"source": "env"})
+    assert client.delete("/api/v1/settings/ai/key/openai").status_code == 409
+    monkeypatch.setattr(settings, "api_key_status", lambda provider: {"source": "keychain"})
+    monkeypatch.setattr(settings, "delete_api_key", lambda provider: False)
+    assert client.delete("/api/v1/settings/ai/key/openai").status_code == 503
+
+
+def test_keychain_removal_requires_verified_absence(monkeypatch: Any) -> None:
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(secrets, "_keyring", lambda: None)
+    assert not secrets.delete_api_key("openai")
+    persistent = SimpleNamespace(get_password=lambda *_: "fake", delete_password=lambda *_: None)
+    monkeypatch.setattr(secrets, "_keyring", lambda: persistent)
+    assert not secrets.delete_api_key("openai")
+    missing = SimpleNamespace(get_password=lambda *_: None, delete_password=lambda *_: None)
+    monkeypatch.setattr(secrets, "_keyring", lambda: missing)
+    assert secrets.delete_api_key("openai")

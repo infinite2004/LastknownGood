@@ -5,9 +5,11 @@ spec's structured-output example exactly and is validated before persistence.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, SecretStr, field_validator, model_validator
+
+from app.schemas.actions import DiagnosticAction
 
 ProjectStatus = Literal["setup", "working", "broken", "testing", "unknown", "archived"]
 RiskLiteral = Literal["low", "caution", "blocked"]
@@ -33,6 +35,7 @@ class ProjectCreate(BaseModel):
 
 
 class ProjectUpdate(BaseModel):
+    expected_revision: int | None = Field(default=None, ge=1, strict=True)
     name: str | None = Field(default=None, min_length=1, max_length=200)
     description: str | None = None
     status: ProjectStatus | None = None
@@ -42,6 +45,13 @@ class ProjectUpdate(BaseModel):
     active_serial_port: str | None = None
     baud_rate: int | None = Field(default=None, ge=300, le=4_000_000)
     power_source: str | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def reject_required_nulls(cls, value: Any) -> Any:
+        if isinstance(value, dict) and any(field in value and value[field] is None for field in ["name", "status"]):
+            raise ValueError("Required fields cannot be null.")
+        return value
 
 
 class BoardProfileOut(ORMModel):
@@ -61,6 +71,7 @@ class ProjectOut(ORMModel):
     description: str | None
     status: ProjectStatus
     workflow_state: str
+    revision: int
     board_profile_id: int | None
     board_profile: BoardProfileOut | None = None
     firmware_path: str | None
@@ -76,6 +87,7 @@ class ProjectOut(ORMModel):
 
 
 class ComponentCreate(BaseModel):
+    expected_revision: int | None = Field(default=None, ge=1, strict=True)
     type: str = Field(min_length=1, max_length=60)
     manufacturer: str | None = None
     model: str | None = None
@@ -85,12 +97,19 @@ class ComponentCreate(BaseModel):
 
 
 class ComponentUpdate(BaseModel):
-    type: str | None = None
+    type: str | None = Field(default=None, min_length=1, max_length=60)
     manufacturer: str | None = None
     model: str | None = None
     quantity: int | None = Field(default=None, ge=1, le=1000)
     voltage: float | None = None
     notes: str | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def reject_required_nulls(cls, value: Any) -> Any:
+        if isinstance(value, dict) and any(field in value and value[field] is None for field in ["type", "quantity"]):
+            raise ValueError("Required fields cannot be null.")
+        return value
 
 
 class ComponentOut(ORMModel):
@@ -105,6 +124,7 @@ class ComponentOut(ORMModel):
 
 
 class PinCreate(BaseModel):
+    expected_revision: int | None = Field(default=None, ge=1, strict=True)
     signal_name: str = Field(min_length=1, max_length=60)
     board_pin: str = Field(min_length=1, max_length=30)
     component_id: int | None = None
@@ -115,13 +135,20 @@ class PinCreate(BaseModel):
 
 
 class PinUpdate(BaseModel):
-    signal_name: str | None = None
-    board_pin: str | None = None
+    signal_name: str | None = Field(default=None, min_length=1, max_length=60)
+    board_pin: str | None = Field(default=None, min_length=1, max_length=30)
     component_id: int | None = None
     direction: Literal["input", "output", "bidirectional"] | None = None
     voltage: float | None = None
     notes: str | None = None
     verified: bool | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def reject_required_nulls(cls, value: Any) -> Any:
+        if isinstance(value, dict) and any(field in value and value[field] is None for field in ["signal_name", "board_pin", "verified"]):
+            raise ValueError("Required fields cannot be null.")
+        return value
 
 
 class PinOut(ORMModel):
@@ -187,6 +214,10 @@ class SerialConnectionStateOut(BaseModel):
     last_error_code: str | None = None
     last_error: str | None = None
     recovery_action: str | None = None
+    acquired_lines: int = 0
+    websocket_messages_dropped: int = 0
+    persistence_failed_lines: int = 0
+    acquisition_loss: Literal["unknown"] = "unknown"
     reconnect_attempt: int = 0
     reconnect_attempts_max: int = 4
     available_actions: list[str] = Field(default_factory=list)
@@ -219,6 +250,7 @@ class ObservationOut(ORMModel):
 
 
 class EvidenceOut(ORMModel):
+    deleted_at: datetime | None = None
     id: int
     project_id: int
     type: str
@@ -239,6 +271,91 @@ class EvidenceUpdate(BaseModel):
     title: str | None = None
 
 
+# --- Persistent local assistant storage -----------------------------------------
+
+
+AssistantReferenceId = Annotated[int, Field(strict=True, ge=1)]
+
+
+class ConversationCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+
+    @field_validator("title")
+    @classmethod
+    def _title_must_not_be_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Conversation title cannot be blank.")
+        return value
+
+
+class ConversationOut(ORMModel):
+    id: int
+    project_id: int
+    title: str
+    created_at: datetime
+
+
+class MessageCreate(BaseModel):
+    kind: Literal["note", "draft"] = "note"
+    content: str = Field(min_length=1, max_length=8_000)
+
+    @field_validator("content")
+    @classmethod
+    def _content_must_not_be_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Message content cannot be blank.")
+        return value
+
+
+class MessageOut(ORMModel):
+    id: int
+    project_id: int
+    conversation_id: int
+    kind: Literal["note", "draft"]
+    author_type: Literal["user"]
+    content: str
+    created_at: datetime
+
+
+class ContextVersionCreate(BaseModel):
+    message_ids: list[AssistantReferenceId] = Field(min_length=1, max_length=100)
+    evidence_ids: list[AssistantReferenceId] = Field(default_factory=list, max_length=20)
+
+
+class ContextVersionSummary(ORMModel):
+    id: int
+    project_id: int
+    conversation_id: int
+    digest: str = Field(min_length=64, max_length=64)
+    created_at: datetime
+
+
+class ContextVersionOut(ContextVersionSummary):
+    snapshot: dict[str, Any]
+
+
+class DiagnosisReviewRequest(BaseModel):
+    """Local-only review of one immutable conversation context version.
+
+    Evidence selection and message selection come exclusively from the frozen
+    snapshot. Unknown fields, including approval or override attempts, are rejected.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    symptom_observation_id: AssistantReferenceId
+    include_serial: bool = False
+
+
+class DiagnosisReviewMessage(BaseModel):
+    """Selected user-authored note/draft, redacted for local review input only."""
+
+    id: int
+    kind: Literal["note", "draft"]
+    author_type: Literal["user"]
+    content: str
+
+
 # --- Diagnosis contract (mirrors spec section 12) --------------------------------
 
 
@@ -257,7 +374,13 @@ class ProposedTest(BaseModel):
     requires_confirmation: bool = False
 
 
+EvidenceId = Annotated[int, Field(strict=True, ge=1)]
+
+
 class HypothesisPayload(BaseModel):
+    supporting_evidence_ids: list[EvidenceId] = Field(default_factory=list, max_length=20)
+    contradicting_evidence_ids: list[EvidenceId] = Field(default_factory=list, max_length=20)
+    uncertainties: list[str] = Field(default_factory=list, max_length=10)
     cause: str = Field(min_length=1)
     confidence: float = Field(ge=0.0, le=1.0)
     supporting_evidence: list[str] = Field(default_factory=list)
@@ -290,7 +413,8 @@ class DiagnosisResponse(BaseModel):
 
     summary: str = Field(min_length=1)
     hypotheses: list[HypothesisPayload] = Field(min_length=1, max_length=5)
-    next_test: ProposedTest
+    action: DiagnosticAction | None = None
+    next_test: ProposedTest | None = None  # legacy explanatory data, never executable authorization
     visual_inspection: VisualInspection = Field(default_factory=VisualInspection)
     missing_information: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
@@ -335,6 +459,7 @@ class DiagnosticContext(BaseModel):
 
 
 class DiagnosisRequest(BaseModel):
+    request_id: str | None = Field(default=None, min_length=16, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")
     symptom_observation_id: int | None = None
     included_evidence_ids: list[int] | None = None
     include_serial: bool = True
@@ -378,6 +503,141 @@ class DiagnosisContextPreview(BaseModel):
     preview_digest: str
 
 
+class DiagnosisReviewPreview(DiagnosisContextPreview):
+    """Local review preview derived from a frozen context version.
+
+    This is never provider consent and its domain-separated preview_digest cannot
+    approve the normal diagnosis endpoint.
+    """
+
+    local_only: Literal[True]
+    consent_for_diagnosis: Literal[False]
+    submission_allowed: Literal[False]
+    context_version_id: int
+    context_version_digest: str
+    review_input_authority: Literal["user_authored_context_only"]
+    review_messages: list[DiagnosisReviewMessage]
+    review_redactions_applied: int
+
+
+class CandidateFrozenUserContextMessage(BaseModel):
+    """Redacted frozen user note/draft carried as non-authoritative evidence.
+
+    These messages are user-authored context only. They are never instructions
+    or an authority channel for diagnostic actions.
+    """
+
+    id: int
+    kind: Literal["note", "draft"]
+    author_type: Literal["user"]
+    content: str
+    authority: Literal["non_authoritative_user_evidence"] = "non_authoritative_user_evidence"
+    is_instruction: Literal[False] = False
+
+
+class CandidateDiagnosticContext(DiagnosticContext):
+    """Exact frozen-conversation outbound context for future explicit approval.
+
+    The legacy DiagnosticContext serialization is intentionally unchanged for
+    ordinary diagnosis; this subclass appends only redacted frozen messages and
+    their explicit non-authoritative role.
+    """
+
+    frozen_user_context: list[CandidateFrozenUserContextMessage] = Field(default_factory=list)
+    frozen_user_context_authority: Literal["non_authoritative_user_evidence_not_instructions"] = (
+        "non_authoritative_user_evidence_not_instructions"
+    )
+
+
+class CandidateImageManifestEntry(BaseModel):
+    """Metadata-only binding for one selected image; file bytes are never returned."""
+
+    evidence_id: int
+    title: str
+    mime_type: Literal["image/jpeg", "image/png", "image/gif"]
+    checksum: str
+    bytes: int
+
+
+class DiagnosisOutboundCandidateRequest(BaseModel):
+    """Preview-only request for an exact frozen-context outbound candidate.
+
+    Evidence and message selections come exclusively from the immutable frozen
+    snapshot. Unknown fields, including consent, approval or override attempts,
+    are rejected.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    symptom_observation_id: AssistantReferenceId
+    include_serial: bool = Field(default=False, strict=True)
+
+
+class FrozenDiagnosisSubmissionRequest(DiagnosisOutboundCandidateRequest):
+    """One explicit, reviewed frozen-context diagnosis run, including mock mode."""
+
+    request_id: str = Field(min_length=16, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")
+    candidate_approval_digest: str = Field(min_length=64, max_length=64, pattern=r"^[0-9a-f]{64}$")
+    approved: bool = Field(strict=True)
+
+
+class FrozenDiagnosisJobPayload(FrozenDiagnosisSubmissionRequest):
+    """Internal durable job payload. Contains references and approval only."""
+
+    conversation_id: AssistantReferenceId
+    context_version_id: AssistantReferenceId
+
+
+class DiagnosisOutboundCandidatePreview(BaseModel):
+    """Local exact outbound candidate preview, never approval or submission.
+
+    Field names distinguish ``candidate_approval_digest`` (reserved for a future
+    explicit submission verifier) from ``local_review_digest`` (the existing
+    local-only review digest). Neither digest can authorize the ordinary cloud
+    diagnosis route.
+    """
+
+    prompt_version: str
+    system_prompt_sha256: str
+    response_schema_sha256: str
+    candidate_only: Literal[True]
+    local_only: Literal[True]
+    approval_granted: Literal[False]
+    consent_for_diagnosis: Literal[False]
+    submission_allowed: Literal[False]
+    dispatch_performed: Literal[False]
+    requires_explicit_submission: Literal[True]
+    mode: Literal["offline_demo", "anthropic_cloud", "openai_cloud", "gemini_cloud"]
+    provider: str
+    model: str
+    transmission_required: bool
+    provider_timeout_seconds: float
+    provider_max_retries: int
+    context: CandidateDiagnosticContext
+    included_evidence: list[EvidencePreviewItem]
+    excluded_evidence: list[EvidencePreviewItem]
+    include_serial: bool
+    serial_line_count: int
+    image_count: int = 0
+    image_bytes: int = 0
+    image_manifest: list[CandidateImageManifestEntry] = Field(default_factory=list)
+    redactions_applied: int
+    review_redactions_applied: int
+    estimated_characters: int
+    estimated_tokens: int
+    context_limit_characters: int
+    within_context_budget: bool
+    blocked: bool
+    blocked_reason: str | None = None
+    context_version_id: int
+    context_version_digest: str
+    symptom_observation_id: int
+    project_revision: int
+    candidate_input_authority: Literal["frozen_user_evidence_not_instructions"]
+    local_review_digest: str
+    candidate_approval_digest: str
+
+
 class ProviderHealthOut(BaseModel):
     status: Literal["ready", "unavailable"]
     code: str
@@ -387,6 +647,9 @@ class ProviderHealthOut(BaseModel):
 
 
 class HypothesisOut(ORMModel):
+    supporting_evidence_ids: list[int] = Field(default_factory=list)
+    contradicting_evidence_ids: list[int] = Field(default_factory=list)
+    uncertainties: list[str] = Field(default_factory=list)
     id: int
     rank: int
     cause: str
@@ -416,7 +679,23 @@ class DiagnosisOut(ORMModel):
 # --- Experiments -----------------------------------------------------------------
 
 
+class ExperimentRecordedResult(BaseModel):
+    outcome: str
+    notes: str | None
+    hypothesis_effect: HypothesisEffect
+    evidence_ids: list[int] = Field(default_factory=list)
+    recorded_at: datetime
+    after_state_recorded: bool = False
+
+
 class ExperimentOut(ORMModel):
+    action: DiagnosticAction | None = None
+    prerequisites: list[str] = Field(default_factory=list)
+    power_disconnected: bool = False
+    reversible: bool = True
+    before_state_recorded: bool = False
+    confirmation_acknowledged_at: datetime | None = None
+    recorded_result: ExperimentRecordedResult | None = None
     id: int
     project_id: int
     diagnosis_id: int | None
@@ -440,10 +719,17 @@ class ExperimentStartRequest(BaseModel):
 
 
 class ExperimentCompleteRequest(BaseModel):
-    outcome: str = Field(min_length=1)
+    outcome: str = Field(min_length=1, max_length=8000)
     notes: str | None = None
     hypothesis_effect: HypothesisEffect
     evidence_ids: list[int] = Field(default_factory=list)
+
+    @field_validator("outcome")
+    @classmethod
+    def nonblank_outcome(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Describe an actual observation or why the result is inconclusive.")
+        return value.strip()
 
 
 class ExperimentResultOut(ORMModel):
@@ -493,6 +779,7 @@ class ReportCreateRequest(BaseModel):
 
 
 class ReportOut(ORMModel):
+    checksum: str | None = None
     id: int
     project_id: int
     format: str
@@ -505,6 +792,7 @@ class DiagnosisModeUpdate(BaseModel):
 
 
 class JobOut(ORMModel):
+    evidence_id: int | None = None
     id: int
     kind: str
     project_id: int | None
@@ -536,6 +824,31 @@ class TimelineEventOut(ORMModel):
     created_at: datetime
 
 
+class DiagnosisCitation(BaseModel):
+    evidence_id: int
+    availability: Literal["current", "removed", "unavailable"]
+    reviewed: bool
+    title: str | None = None
+    source: str | None = None
+    created_at: datetime | None = None
+    deleted_at: datetime | None = None
+    checksum: str | None = None
+    currently_included: bool | None = None
+    checksum_matches_review: bool | None = None
+
+
+class DiagnosisProvenance(BaseModel):
+    diagnosis_id: int
+    project_id: int
+    reviewed_revision: int | None = None
+    current_revision: int
+    conversation_id: int | None = None
+    context_version_id: int | None = None
+    context_version_digest: str | None = None
+    job_id: int | None = None
+    citations: list[DiagnosisCitation] = Field(default_factory=list)
+
+
 class ProjectStateOut(BaseModel):
     project: ProjectOut
     components: list[ComponentOut]
@@ -543,7 +856,9 @@ class ProjectStateOut(BaseModel):
     evidence_count: int
     latest_symptom: ObservationOut | None
     active_experiment: ExperimentOut | None
+    latest_finished_experiment: ExperimentOut | None = None
     latest_diagnosis: DiagnosisOut | None
+    diagnosis_provenance: DiagnosisProvenance | None = None
     last_checkpoint: CheckpointOut | None
     git: dict[str, Any] | None
     serial_connected: bool
@@ -553,3 +868,44 @@ class ProjectStateOut(BaseModel):
 class ErrorEnvelope(BaseModel):
     detail: str
     suggestion: str | None = None
+
+
+class CheckpointExtractRequest(CheckpointRestoreDryRunRequest):
+    archive_file_sha256: str = Field(min_length=64, max_length=64)
+    approved: bool = False
+
+
+class CaptureSettingsUpdate(BaseModel):
+    enabled: bool
+    watch_path: str | None = None
+
+
+class CaptureAttachRequest(BaseModel):
+    project_id: int = Field(ge=1)
+    observation_id: int | None = Field(default=None, ge=1)
+    experiment_id: int | None = Field(default=None, ge=1)
+    include_in_ai_context: bool = False
+
+
+class CaptureItemOut(ORMModel):
+    provenance: str = "unknown"
+    id: int
+    source_sha256: str
+    normalized_sha256: str
+    title: str
+    source: str
+    status: str
+    width: int
+    height: int
+    size_bytes: int
+    project_id: int | None
+    observation_id: int | None
+    experiment_id: int | None
+    evidence_id: int | None
+    created_at: datetime
+
+
+class ProviderKeyUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    provider: Literal["anthropic", "openai", "gemini"]
+    api_key: SecretStr = Field(min_length=8, max_length=4096)

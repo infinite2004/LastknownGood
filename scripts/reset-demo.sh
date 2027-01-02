@@ -9,5 +9,5 @@ export LKG_DATA_DIR="${LKG_DATA_DIR:-$LKG_ROOT/.research-data}"
 export LKG_SEED_DEMO_PROJECT=false
 
 step "Resetting the Frozen E-Ink Display scenario in $LKG_DATA_DIR"
-PYTHONPATH="$LKG_BACKEND" "$LKG_VENV/bin/python" -m app.cli reset-demo
+PYTHONPATH="$LKG_BACKEND" "$LKG_VENV/bin/python" -m app.cli reset-demo --scenario "${1:-incorrect-gpio}"
 ok "Demo scenario is back at its documented initial state."

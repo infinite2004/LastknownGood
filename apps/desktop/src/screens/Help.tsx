@@ -10,8 +10,8 @@ export function Help() {
         <ol>
           <li>Report a symptom — what the device is doing wrong, in your own words.</li>
           <li>Collect evidence — connect the serial monitor, upload photos of wiring, logs, or schematics.</li>
-          <li>Run diagnosis — you get ranked hypotheses with confidence and the evidence behind each one.</li>
-          <li>Run one test — a single reversible change with step-by-step instructions and expected outcomes.</li>
+          <li>Review the exact context and explicitly request a diagnosis. Hypotheses and confidence are not verified measurements.</li>
+          <li>Review one manual observation, its prerequisites and expected outcomes. The app does not perform physical work.</li>
           <li>Record the result — the diagnosis updates based on what actually happened.</li>
           <li>Repeat until it works, then mark the project as working and save a known-good checkpoint.</li>
         </ol>
@@ -21,24 +21,22 @@ export function Help() {
         <h3>Why one test at a time?</h3>
         <p className="small">
           Changing several things at once is how debugging sessions turn into mystery states nobody can reproduce.
-          LastKnownGood enforces one change per test and snapshots the state before you start, so every step is
-          reversible and every result actually tells you something.
+          LastKnownGood records context before an observation. That snapshot does not prove a physical change was made or reverse it automatically. Mark uncertain results inconclusive.
         </p>
       </section>
 
       <section className="panel-section section-gap">
         <h3>Risk levels</h3>
         <p className="small">
-          <span className="badge risk-low">Low risk</span> — safe to do right away, like checking a wire or reading a
+          <span className="badge risk-low">Low risk</span> — review prerequisites first, like checking a wire or reading a
           datasheet value.
         </p>
         <p className="small">
-          <span className="badge risk-caution">Caution</span> — requires your explicit confirmation, and the first step
-          is always powering the device off.
+          <span className="badge risk-caution">Caution</span> — requires explicit confirmation of the stated precautions. The app cannot verify that power is disconnected.
         </p>
         <p className="small">
           <span className="badge risk-blocked">Blocked</span> — anything involving mains voltage, bypassing fuses or
-          interlocks, or other dangerous work. These are never suggested and never allowed, full stop. That's a job for
+          interlocks, or other dangerous work. The app blocks these actions. That's a job for
           a qualified person, not an app.
         </p>
       </section>
@@ -47,7 +45,7 @@ export function Help() {
         <h3>No hardware handy?</h3>
         <p className="small">
           Pick the <span className="mono">FAKE-ESP32</span> port in the serial monitor to stream a simulated boot log —
-          useful for trying the workflow or the bundled "Frozen E-Ink Display" demo project.
+          simulated output does not verify your hardware. Useful for trying the workflow or the bundled "Frozen E-Ink Display" demo project.
         </p>
       </section>
     </main>

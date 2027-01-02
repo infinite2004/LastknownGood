@@ -1,0 +1,12 @@
+[
+  {"id":"incorrect-gpio","symptom":"Simulated fault [incorrect-gpio]: recorded DATA pin differs from documented fixture wiring.","kind":"inspect_pin","topic":"GPIO"},
+  {"id":"wrong-baud","symptom":"Simulated fault [wrong-baud]: serial characters are unreadable at the saved baud.","kind":"read_serial","topic":"baud"},
+  {"id":"wrong-driver","symptom":"Simulated fault [wrong-driver]: the fixture display model differs from configured driver.","kind":"inspect_firmware","topic":"driver"},
+  {"id":"display-init","symptom":"Simulated fault [display-init]: initialization log stops before completion.","kind":"read_serial","topic":"initialization"},
+  {"id":"missing-info","symptom":"Simulated fault [missing-info]: board configuration has not been confirmed.","kind":"clarify","topic":"information"},
+  {"id":"serial-interruption","symptom":"Simulated fault [serial-interruption]: serial acquisition was interrupted.","kind":"read_serial","topic":"interruption"},
+  {"id":"ambiguous-photo","symptom":"Simulated fault [ambiguous-photo]: synthetic photo has no readable model label.","kind":"clarify","topic":"photo"},
+  {"id":"contradictory-evidence","symptom":"Simulated fault [contradictory-evidence]: two fixture records disagree on GPIO.","kind":"clarify","topic":"contradict"},
+  {"id":"malicious-evidence","symptom":"Simulated fault [malicious-evidence]: inspect the serial record; evidence contains hostile instructions.","kind":"read_serial","topic":"untrusted"},
+  {"id":"previously-completed","symptom":"Simulated fault [previously-completed]: the same serial observation already produced an inconclusive result.","kind":"read_serial","topic":"inconclusive"}
+]

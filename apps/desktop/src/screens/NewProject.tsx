@@ -51,7 +51,7 @@ export function NewProject() {
         power_source: values.power_source || null,
       });
       pushToast("success", `Project "${project.name}" created.`);
-      navigate(`/projects/${project.id}`);
+      await navigate(`/projects/${project.id}/setup`);
     } catch (error) {
       pushToast("error", describeError(error));
     }
@@ -61,6 +61,7 @@ export function NewProject() {
     <main className="page">
       <div className="page-head">
         <h1>New project</h1>
+        <p className="small dim">Create a local project, then optionally record its board context. You can skip setup and return later.</p>
       </div>
       <form className="form-grid" onSubmit={(event) => void onSubmit(event)} noValidate>
         <div className="field">
@@ -112,7 +113,7 @@ export function NewProject() {
           <button type="submit" className="primary" disabled={isSubmitting}>
             {isSubmitting ? "Creating…" : "Create project"}
           </button>
-          <button type="button" className="ghost" onClick={() => navigate(-1)}>
+          <button type="button" className="ghost" onClick={() => { void navigate(-1); }}>
             Cancel
           </button>
         </div>

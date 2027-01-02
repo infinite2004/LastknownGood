@@ -1,0 +1,73 @@
+{
+  "name": "lastknowngood-arduino",
+  "displayName": "LastKnownGood Bench",
+  "description": "Local, read-only Arduino IDE bench context and evidence handoff.",
+  "version": "0.3.0",
+  "publisher": "lastknowngood",
+  "engines": {
+    "vscode": "^1.78.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onStartupFinished",
+    "onCommand:lastknowngood.openBench",
+    "onView:lkgBench"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "lastknowngood.openBench",
+        "title": "LastKnownGood: Open Bench"
+      },
+      {
+        "command": "lastknowngood.exportContext",
+        "title": "LastKnownGood: Save Bench Context"
+      },
+      {
+        "command": "lastknowngood.diagnoseOutput",
+        "title": "LastKnownGood: Diagnose Copied Arduino Output"
+      },
+      {
+        "command": "lastknowngood.saveDiagnostic",
+        "title": "LastKnownGood: Save Reviewed Arduino Error"
+      },
+      {
+        "command": "lastknowngood.reviewOutput",
+        "title": "LastKnownGood: Review and Save Copied Arduino Error"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "lkgBenchContainer",
+          "title": "LastKnownGood",
+          "icon": "bench.svg"
+        }
+      ]
+    },
+    "views": {
+      "lkgBenchContainer": [
+        {
+          "id": "lkgBench",
+          "name": "Bench Context"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "lastknowngood.exportContext",
+          "when": "view == lkgBench",
+          "group": "navigation"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "license": "MIT"
+}

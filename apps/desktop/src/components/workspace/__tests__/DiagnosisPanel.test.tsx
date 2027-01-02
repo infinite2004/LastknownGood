@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactElement } from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Diagnosis, Experiment, ProjectState } from "@shared/api";
 import { DiagnosisPanel } from "../DiagnosisPanel";
@@ -10,7 +11,7 @@ const { previewMock, diagnosisMock } = vi.hoisted(() => ({ previewMock: vi.fn(),
 
 function wrap(ui: ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+  return render(<QueryClientProvider client={client}><MemoryRouter>{ui}</MemoryRouter></QueryClientProvider>);
 }
 
 const baseProject = {
@@ -72,6 +73,7 @@ const experiment: Experiment = {
   project_id: 1,
   diagnosis_id: 10,
   hypothesis_id: 1,
+  action: { version: 1, kind: "inspect_pin", project_revision: 1, target_id: 1, missing_fields: [] },
   title: "Verify which GPIO the BUSY wire is physically connected to",
   rationale: "The firmware expects BUSY on GPIO 25.",
   instructions: ["Power off the board", "Follow the BUSY wire", "Note the GPIO number"],
@@ -128,6 +130,16 @@ describe("DiagnosisPanel", () => {
     previewMock.mockReset();
     diagnosisMock.mockReset();
   });
+  it("opens only the matching frozen historical diagnosis context with its expected digest", () => {
+    const digest = "a".repeat(64);
+    const provenance = { project_id: 1, diagnosis_id: 10, conversation_id: 99, context_version_id: 52, context_version_digest: digest, job_id: 3, reviewed_revision: 2, current_revision: 3, citations: [] };
+    const view = wrap(<DiagnosisPanel state={makeState({ latest_diagnosis: diagnosis, diagnosis_provenance: provenance })}/>);
+    expect(screen.getByRole("link", { name: "Open exact saved context" })).toHaveAttribute("href", `/projects/1/assistant/conversations/99/context-versions/52?digest=${digest}`);
+    view.unmount();
+    wrap(<DiagnosisPanel state={makeState({ latest_diagnosis: diagnosis, diagnosis_provenance: { ...provenance, project_id: 2 } })}/>);
+    expect(screen.queryByRole("link", { name: "Open exact saved context" })).not.toBeInTheDocument();
+  });
+
   it("shows an empty state before any diagnosis exists", () => {
     wrap(<DiagnosisPanel state={makeState()} />);
     expect(screen.getByText(/No diagnosis yet/i)).toBeInTheDocument();
@@ -148,10 +160,11 @@ describe("DiagnosisPanel", () => {
     expect(screen.getByRole("button", { name: /Review context & diagnose/i })).toBeDisabled();
   });
 
-  it("renders ranked hypotheses with confidence and evidence", () => {
+  it("renders ranked explanations with uncertainty and evidence", () => {
     wrap(<DiagnosisPanel state={makeState({ latest_diagnosis: diagnosis })} />);
     expect(screen.getByText(/BUSY pin mismatch/i)).toBeInTheDocument();
-    expect(screen.getByText(/78% confidence/i)).toBeInTheDocument();
+    expect(screen.getByText(/not calibrated probabilities/i)).toBeInTheDocument();
+    expect(screen.queryByText(/78% confidence/i)).not.toBeInTheDocument();
     expect(screen.getByText(/GPIO 26 to GPIO 25/i)).toBeInTheDocument();
   });
 
@@ -165,7 +178,15 @@ describe("DiagnosisPanel", () => {
     expect(screen.getByText(/Verify which GPIO/i)).toBeInTheDocument();
     expect(screen.getByText("Low risk")).toBeInTheDocument();
     expect(screen.getByText("Power off the board")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Start test" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Review observation" })).toBeInTheDocument();
+  });
+
+  it("renders the latest finished user-reported result without implying a verified measurement", () => {
+    const finished = { ...experiment, status: "completed" as const, recorded_result: { outcome:"Visible label differs", notes:"No wiring changed", hypothesis_effect:"inconclusive" as const, evidence_ids:[], recorded_at:"2026-01-01T00:00:00", after_state_recorded:true } };
+    wrap(<DiagnosisPanel state={makeState({ latest_diagnosis: diagnosis, latest_finished_experiment: finished })}/>);
+    expect(screen.getByText("Visible label differs")).toBeVisible();
+    expect(screen.getByText("Notes: No wiring changed")).toBeVisible();
+    expect(screen.getByText(/not a verified electrical measurement/)).toBeVisible();
   });
 
   it("shows Record result when a test is running", () => {

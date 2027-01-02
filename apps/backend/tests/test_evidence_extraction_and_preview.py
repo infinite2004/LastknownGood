@@ -48,7 +48,7 @@ def test_pending_0001_database_is_backed_up_and_migrated_to_extraction_schema(tm
     result = prepare_database(settings)
 
     assert result.previous_revision == "0001"
-    assert result.current_revision == "0004"
+    assert result.current_revision == "0010"
     assert result.backup_path is not None and result.backup_path.parent.name == "pre-migration"
     with sqlite3.connect(path) as connection:
         columns = {str(row[1]) for row in connection.execute("PRAGMA table_info(evidence)")}
@@ -59,6 +59,9 @@ def test_pending_0001_database_is_backed_up_and_migrated_to_extraction_schema(tm
     ("name", "content", "detected"),
     [
         ("notes.txt", b"Boot OK\nBUSY = HIGH\n", "text/plain"),
+        ("main.cpp", b"void setup() { f(1,2); }\nvoid loop() { f(3,4); }\n", "text/plain"),
+        ("Sketch.ino", b"void setup() {}\nvoid loop() {}\n", "text/plain"),
+        ("platformio.ini", b"[env:uno]\nboard = uno\n", "text/plain"),
         ("state.json", b'{"busy": true, "pin": 25}', "application/json"),
         ("readings.csv", b"time,value\n0,high\n1,high\n", "text/csv"),
         ("notes.md", b"# Observation\n\nBUSY remains high.\n", "text/markdown"),
@@ -302,3 +305,30 @@ def test_cloud_mode_requires_unchanged_explicit_approval(client: Any, project: A
     finally:
         settings.ai_provider = previous_provider
         set_provider_for_tests(None)
+
+
+def test_evidence_upload_limits_and_explicit_local_eligibility(client: Any, project: Any) -> None:
+    project_id = project["id"]
+    limits = client.get("/api/v1/settings/evidence-limits").json()
+    assert limits["max_bytes"] == get_settings().max_evidence_bytes
+    assert ".png" in limits["extensions"] and ".tiff" not in limits["extensions"]
+    uploaded = client.post(
+        f"/api/v1/projects/{project_id}/evidence",
+        data={"type": "notes", "title": "Private synthetic evidence", "include_in_ai_context": "false"},
+        files={"file": ("private.txt", b"synthetic private text", "text/plain")},
+    )
+    assert uploaded.status_code == 201
+    item = uploaded.json()
+    assert item["include_in_ai_context"] is False
+    _symptom(client, project_id)
+    preview = client.post(f"/api/v1/projects/{project_id}/diagnosis-context-preview", json={}).json()
+    assert item["id"] not in {row["id"] for row in preview["included_evidence"]}
+    assert client.patch(f"/api/v1/evidence/{item['id']}", json={"include_in_ai_context": True}).status_code == 200
+    preview = client.post(f"/api/v1/projects/{project_id}/diagnosis-context-preview", json={}).json()
+    assert item["id"] in {row["id"] for row in preview["included_evidence"]}
+    assert client.delete(f"/api/v1/evidence/{item['id']}").status_code == 204
+    tombstone = client.get(f"/api/v1/evidence/{item['id']}").json()
+    assert tombstone["deleted_at"] and tombstone["file_path"] is None and tombstone["checksum"] == item["checksum"]
+    assert client.get(f"/api/v1/evidence/{item['id']}/content").status_code == 410
+    events = client.get(f"/api/v1/projects/{project_id}/timeline").json()
+    assert any(event["event_type"] == "evidence_removed" and event["related_entity_id"] == item["id"] for event in events)

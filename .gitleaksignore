@@ -1,0 +1,3 @@
+# Exact synthetic secret-redaction fixtures in repository history; no real credentials.
+090f35c8276354ed15b389e017fe7f9f9e914b36:apps/backend/tests/test_domain_redaction.py:aws-access-token:6
+090f35c8276354ed15b389e017fe7f9f9e914b36:apps/backend/tests/test_domain_redaction.py:generic-api-key:26

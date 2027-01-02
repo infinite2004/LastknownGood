@@ -8,7 +8,10 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
-use tauri::{AppHandle, Manager, RunEvent, State, WebviewUrl, WebviewWindowBuilder};
+use tauri::{
+    AppHandle, LogicalSize, Manager, PhysicalPosition, PhysicalSize, RunEvent, State, WebviewUrl,
+    WebviewWindow, WebviewWindowBuilder,
+};
 use tauri_plugin_shell::process::{CommandChild, CommandEvent};
 use tauri_plugin_shell::ShellExt;
 
@@ -18,6 +21,299 @@ struct BackendRuntime {
 }
 
 struct BackendProcess(Mutex<BackendRuntime>);
+
+#[derive(Clone, Copy)]
+struct BenchGeometry {
+    size: PhysicalSize<u32>,
+    position: PhysicalPosition<i32>,
+    maximized: bool,
+}
+
+struct BenchOverlayState(Mutex<Option<BenchGeometry>>);
+
+struct LocalSpeechJob {
+    id: String,
+    child: std::process::Child,
+    started: Instant,
+}
+
+impl Drop for LocalSpeechJob {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+struct LocalSpeechState(Mutex<Option<LocalSpeechJob>>);
+
+fn validate_readback(id: &str, text: Option<&str>) -> Result<(), String> {
+    if id.len() != 36 || !id.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-') {
+        return Err("Invalid playback identifier.".into());
+    }
+    if let Some(text) = text {
+        if text.trim().is_empty()
+            || text.len() > 1000
+            || text.chars().any(char::is_control)
+            || text.contains('[')
+            || text.contains(']')
+        {
+            return Err(
+                "Readback requires bounded plain text; use the visible result instead.".into(),
+            );
+        }
+    }
+    Ok(())
+}
+
+/// Fixed macOS local speech operation. No shell, paths, options, credentials,
+/// network, recording, or physical actions may be supplied by the caller.
+#[tauri::command]
+fn local_benchmark_readback(
+    window: WebviewWindow,
+    state: State<'_, LocalSpeechState>,
+    action: String,
+    id: String,
+    text: Option<String>,
+) -> Result<String, String> {
+    if window.label() != "main" || !cfg!(target_os = "macos") {
+        return Err("Local readback is available in the main macOS application only.".into());
+    }
+    validate_readback(&id, text.as_deref())?;
+    let mut active = state
+        .0
+        .lock()
+        .map_err(|_| "Local playback unavailable.".to_string())?;
+    if let Some(job) = active.as_mut() {
+        if job.started.elapsed() >= Duration::from_secs(90) {
+            let matches = job.id == id;
+            *active = None;
+            if matches && action == "status" {
+                return Err("Local playback timed out.".into());
+            }
+        } else if let Some(status) = job
+            .child
+            .try_wait()
+            .map_err(|_| "Playback status unavailable.".to_string())?
+        {
+            let matches = job.id == id;
+            *active = None;
+            if matches && action == "status" && !status.success() {
+                return Err("Local playback did not complete.".into());
+            }
+        }
+    }
+    match action.as_str() {
+        "status" if text.is_none() => Ok(if active.as_ref().is_some_and(|job| job.id == id) {
+            "playing"
+        } else {
+            "finished"
+        }
+        .into()),
+        "stop" if text.is_none() => {
+            if active.as_ref().is_some_and(|job| job.id == id) {
+                *active = None;
+            }
+            Ok("stopped".into())
+        }
+        "start" => {
+            let text = text.ok_or_else(|| "Missing readback text.".to_string())?;
+            if active.is_some() {
+                return Err("Another local readback is active.".into());
+            }
+            // Samantha is an installed macOS voice. Do not select network voices or download one.
+            use std::process::{Command, Stdio};
+            let child = Command::new("/usr/bin/say")
+                .args(["-v", "Samantha", "-r", "185", "-f", "-"])
+                .stdin(Stdio::piped())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .map_err(|_| "Local macOS voice unavailable.".to_string())?;
+            let mut job = LocalSpeechJob {
+                id,
+                child,
+                started: Instant::now(),
+            };
+            job.child
+                .stdin
+                .take()
+                .ok_or_else(|| "Local playback unavailable.".to_string())?
+                .write_all(text.as_bytes())
+                .map_err(|_| "Local playback did not start.".to_string())?;
+            *active = Some(job);
+            Ok("playing".into())
+        }
+        _ => Err("Unsupported local playback operation.".into()),
+    }
+}
+
+fn restore_bench_window(window: &WebviewWindow, geometry: BenchGeometry) -> Result<(), String> {
+    // Unpin first, even if a later window-geometry operation fails.
+    window.set_always_on_top(false).map_err(|e| e.to_string())?;
+    window
+        .set_min_size(Some(LogicalSize::new(340.0, 320.0)))
+        .map_err(|e| e.to_string())?;
+    window
+        .set_position(geometry.position)
+        .map_err(|e| e.to_string())?;
+    window.set_size(geometry.size).map_err(|e| e.to_string())?;
+    window
+        .set_min_size(Some(LogicalSize::new(1080.0, 700.0)))
+        .map_err(|e| e.to_string())?;
+    if geometry.maximized {
+        window.maximize().map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn set_bench_overlay(
+    window: WebviewWindow,
+    state: State<'_, BenchOverlayState>,
+    enabled: bool,
+) -> Result<(), String> {
+    if window.label() != "main" {
+        return Err("Bench mode is available only in the main LastKnownGood window.".into());
+    }
+    let mut saved = state
+        .0
+        .lock()
+        .map_err(|_| "Bench window state is unavailable.".to_string())?;
+    if !enabled {
+        if let Some(geometry) = *saved {
+            restore_bench_window(&window, geometry)?;
+            *saved = None;
+        }
+        return Ok(());
+    }
+    if let Some(geometry) = *saved {
+        if window.is_always_on_top().map_err(|e| e.to_string())? {
+            return Ok(());
+        }
+        restore_bench_window(&window, geometry)?;
+        *saved = None;
+    }
+    if window.is_fullscreen().map_err(|e| e.to_string())? {
+        return Err("Exit full screen before pinning Bench Companion.".into());
+    }
+    let geometry = BenchGeometry {
+        size: window.inner_size().map_err(|e| e.to_string())?,
+        position: window.outer_position().map_err(|e| e.to_string())?,
+        maximized: window.is_maximized().map_err(|e| e.to_string())?,
+    };
+    *saved = Some(geometry);
+    let result = (|| -> Result<(), String> {
+        if geometry.maximized {
+            window.unmaximize().map_err(|e| e.to_string())?;
+        }
+        window
+            .set_min_size(Some(LogicalSize::new(340.0, 320.0)))
+            .map_err(|e| e.to_string())?;
+        window
+            .set_size(LogicalSize::new(420.0, 560.0))
+            .map_err(|e| e.to_string())?;
+        if let Some(monitor) = window.current_monitor().map_err(|e| e.to_string())? {
+            let scale = monitor.scale_factor();
+            let position = monitor.position();
+            let width = (420.0 * scale).round() as i32;
+            let inset = (24.0 * scale).round() as i32;
+            let x = position.x + (monitor.size().width as i32 - width - inset).max(0);
+            let y = position.y + (52.0 * scale).round() as i32;
+            window
+                .set_position(PhysicalPosition::new(x, y))
+                .map_err(|e| e.to_string())?;
+        }
+        window.set_always_on_top(true).map_err(|e| e.to_string())?;
+        Ok(())
+    })();
+    if let Err(error) = result {
+        if restore_bench_window(&window, geometry).is_ok() {
+            *saved = None;
+        }
+        return Err(error);
+    }
+    Ok(())
+}
+
+fn resolve_data_dir(
+    home: &Path,
+    override_path: Option<std::ffi::OsString>,
+) -> std::io::Result<PathBuf> {
+    match override_path {
+        Some(value) => {
+            let path = PathBuf::from(value);
+            if !path.is_absolute() {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    "LKG_DATA_DIR must be an absolute directory path; refusing default-data fallback",
+                ));
+            }
+            Ok(path)
+        }
+        None => Ok(home.join("Library/Application Support/LastKnownGood")),
+    }
+}
+
+fn validate_native_test_root(data: &Path, home: &Path) -> std::io::Result<()> {
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+    let temporary = std::env::temp_dir().canonicalize()?;
+    let default = home.join("Library/Application Support/LastKnownGood");
+    let canonical = data.canonicalize()?;
+    let marker = data.join(".native-test-owner");
+    if !data.is_absolute()
+        || canonical != data
+        || !data.starts_with(&temporary)
+        || data == temporary
+        || data.starts_with(&default)
+        || default.starts_with(data)
+        || !data.is_dir()
+        || fs::symlink_metadata(&marker)?.file_type().is_symlink()
+        || !marker.is_file()
+        || fs::metadata(data)?.uid() != fs::metadata(&marker)?.uid()
+        || fs::metadata(data)?.permissions().mode() & 0o077 != 0
+        || fs::metadata(marker)?.permissions().mode() & 0o077 != 0
+    {
+        return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput,
+            "Unsafe native test root; refusing ordinary application data, aliases or non-private directories"));
+    }
+    Ok(())
+}
+
+fn native_test_mode() -> bool {
+    std::env::var("LKG_NATIVE_TEST_MODE").is_ok_and(|value| value == "1")
+}
+
+#[tauri::command]
+fn quit_application(app: AppHandle) {
+    app.exit(0);
+}
+
+fn install_native_test_control(app: &AppHandle, root: PathBuf) {
+    if !native_test_mode() {
+        return;
+    }
+    let handle = app.clone();
+    let expected = std::env::var("LKG_NATIVE_TEST_TOKEN").unwrap_or_default();
+    std::thread::spawn(move || {
+        let deadline = Instant::now() + Duration::from_secs(120);
+        while Instant::now() < deadline {
+            let command = root.join(".native-test-control.json");
+            if let Ok(contents) = fs::read_to_string(&command) {
+                if let Ok(value) = serde_json::from_str::<Value>(&contents) {
+                    if value["token"].as_str() == Some(expected.as_str())
+                        && value["action"] == "ui_quit"
+                    {
+                        if let Some(window) = handle.get_webview_window("main") {
+                            let _ = window.eval("window.__TAURI__.core.invoke('quit_application')");
+                        }
+                        break;
+                    }
+                }
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    });
+}
 
 fn free_port() -> u16 {
     TcpListener::bind("127.0.0.1:0")
@@ -92,12 +388,47 @@ fn wait_for_backend(
 }
 
 fn stop_backend(state: &BackendProcess) {
-    let child = state
-        .0
-        .lock()
-        .ok()
-        .and_then(|mut runtime| runtime.child.take());
+    let (child, root) = match state.0.lock() {
+        Ok(mut runtime) => (runtime.child.take(), runtime.data_dir.clone()),
+        Err(_) => return,
+    };
     if let Some(child) = child {
+        let bootloader = child.pid();
+        let process_file = root.join("settings/backend-process.json");
+        let target = fs::read_to_string(process_file)
+            .ok()
+            .and_then(|value| serde_json::from_str::<Value>(&value).ok())
+            .filter(|value| value["desktop_pid"].as_u64() == Some(u64::from(std::process::id())))
+            .and_then(|value| value["pid"].as_u64())
+            .and_then(|pid| u32::try_from(pid).ok())
+            .filter(|pid| *pid > 1)
+            .filter(|pid| {
+                std::process::Command::new("/bin/ps")
+                    .args(["-p", &pid.to_string(), "-o", "ppid="])
+                    .output()
+                    .is_ok_and(|output| {
+                        String::from_utf8_lossy(&output.stdout).trim() == bootloader.to_string()
+                    })
+            })
+            .unwrap_or(bootloader);
+        let _ = std::process::Command::new("/bin/kill")
+            .args(["-TERM", &target.to_string()])
+            .status();
+        let deadline = Instant::now() + Duration::from_secs(20);
+        while Instant::now() < deadline {
+            if read_startup_state(&root).is_some_and(|status| status["phase"] == "stopped") {
+                break;
+            }
+            let alive = std::process::Command::new("/bin/kill")
+                .args(["-0", &target.to_string()])
+                .stderr(std::process::Stdio::null())
+                .status()
+                .is_ok_and(|status| status.success());
+            if !alive {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
         let _ = child.kill();
     }
 }
@@ -111,6 +442,7 @@ fn show_main_window(app: &AppHandle, port: u16, token: &str) -> Result<(), Strin
             .title("LastKnownGood")
             .inner_size(1360.0, 860.0)
             .min_inner_size(1080.0, 700.0)
+            .disable_drag_drop_handler()
             .initialization_script(&init_script)
             .build()
             .map_err(|error| error.to_string())?;
@@ -124,7 +456,12 @@ fn show_main_window(app: &AppHandle, port: u16, token: &str) -> Result<(), Strin
 fn start_backend(app: &AppHandle, state: &BackendProcess) -> Result<(), String> {
     stop_backend(state);
     let port = free_port();
-    let mut token = launch_token();
+    let mut token = if native_test_mode() {
+        std::env::var("LKG_NATIVE_TEST_TOKEN")
+            .map_err(|_| "Native-test authentication token is missing".to_string())?
+    } else {
+        launch_token()
+    };
     let data_dir = state
         .0
         .lock()
@@ -254,6 +591,7 @@ fn select_directory(kind: String) -> Result<Option<String>, String> {
     let prompt = match kind.as_str() {
         "firmware" => "Choose the firmware folder LastKnownGood may read",
         "git" => "Choose the Git repository folder LastKnownGood may read",
+        "capture" => "Choose a dedicated photo transfer folder (optional, experimental)",
         _ => return Err("Unsupported directory-selection purpose.".to_string()),
     };
     let script = format!("POSIX path of (choose folder with prompt \"{prompt}\")");
@@ -404,13 +742,35 @@ fn main() {
             open_data_folder,
             select_directory,
             select_data_import,
-            run_recovery_action
+            run_recovery_action,
+            set_bench_overlay,
+            local_benchmark_readback,
+            quit_application
         ])
         .setup(|app| {
-            let data_dir = app
-                .path()
-                .home_dir()?
-                .join("Library/Application Support/LastKnownGood");
+            let data_dir =
+                resolve_data_dir(&app.path().home_dir()?, std::env::var_os("LKG_DATA_DIR"))?;
+            if native_test_mode() {
+                validate_native_test_root(&data_dir, &app.path().home_dir()?)?;
+                let expected_db = format!(
+                    "sqlite:///{}",
+                    data_dir.join("database/last-known-good.db").display()
+                );
+                if std::env::var("LKG_DATABASE_URL").ok().as_deref() != Some(expected_db.as_str())
+                    || std::env::var("LKG_AI_PROVIDER").ok().as_deref() != Some("mock")
+                    || std::env::var("LKG_SEED_DEMO_PROJECT").ok().as_deref() != Some("false")
+                    || std::env::var("LKG_NATIVE_TEST_TOKEN").map_or(true, |token| token.len() < 32)
+                {
+                    return Err(std::io::Error::new(
+                        std::io::ErrorKind::InvalidInput,
+                        "Incomplete native-test isolation settings",
+                    )
+                    .into());
+                }
+            }
+            let test_root = data_dir.clone();
+            app.manage(BenchOverlayState(Mutex::new(None)));
+            app.manage(LocalSpeechState(Mutex::new(None)));
             app.manage(BackendProcess(Mutex::new(BackendRuntime {
                 child: None,
                 data_dir,
@@ -425,12 +785,18 @@ fn main() {
             if let Err(error) = start_backend(&handle, &app.state::<BackendProcess>()) {
                 eprintln!("[shell] {error}");
             }
+            install_native_test_control(&handle, test_root);
             Ok(())
         })
         .build(tauri::generate_context!())
         .expect("error while building the LastKnownGood application")
         .run(|app_handle, event| {
             if let RunEvent::Exit = event {
+                if let Some(speech) = app_handle.try_state::<LocalSpeechState>() {
+                    if let Ok(mut active) = speech.0.lock() {
+                        *active = None;
+                    }
+                }
                 stop_backend(&app_handle.state::<BackendProcess>());
             }
         });
@@ -439,6 +805,54 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::launch_token;
+
+    #[test]
+    fn native_test_roots_reject_aliases_and_ordinary_data() {
+        use std::fs;
+        use std::os::unix::fs::{symlink, PermissionsExt};
+        let root = std::env::temp_dir()
+            .canonicalize()
+            .unwrap()
+            .join(format!("lkg-native-unit-{}", super::launch_token()));
+        fs::create_dir(&root).unwrap();
+        fs::set_permissions(&root, fs::Permissions::from_mode(0o700)).unwrap();
+        let marker = root.join(".native-test-owner");
+        fs::write(&marker, "synthetic owner").unwrap();
+        fs::set_permissions(&marker, fs::Permissions::from_mode(0o600)).unwrap();
+        let home = root.parent().unwrap().join("synthetic-home-outside-root");
+        assert!(super::validate_native_test_root(&root, &home).is_ok());
+        let alias = root.with_extension("alias");
+        symlink(&root, &alias).unwrap();
+        assert!(super::validate_native_test_root(&alias, &home).is_err());
+        assert!(super::validate_native_test_root(&root, &root).is_err());
+        fs::remove_file(alias).unwrap();
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn explicit_data_directory_never_falls_back_to_real_user_data() {
+        let home = std::path::Path::new("/synthetic/home");
+        assert_eq!(
+            super::resolve_data_dir(home, Some("/tmp/lkg-isolated-data".into())).unwrap(),
+            std::path::PathBuf::from("/tmp/lkg-isolated-data")
+        );
+        assert!(super::resolve_data_dir(home, Some("relative-data".into())).is_err());
+        assert!(super::resolve_data_dir(home, Some("".into())).is_err());
+        assert_eq!(
+            super::resolve_data_dir(home, None).unwrap(),
+            home.join("Library/Application Support/LastKnownGood")
+        );
+    }
+
+    #[test]
+    fn readback_text_is_bounded_and_plain() {
+        let id = "12345678-1234-1234-1234-123456789abc";
+        assert!(super::validate_readback(id, Some("Review saved source.")).is_ok());
+        assert!(super::validate_readback(id, Some("[[rate 999]]")).is_err());
+        assert!(super::validate_readback(id, Some("line\nline")).is_err());
+        assert!(super::validate_readback(id, Some(&"a".repeat(1001))).is_err());
+        assert!(super::validate_readback("invalid", None).is_err());
+    }
 
     #[test]
     fn launch_tokens_are_random_and_256_bits() {
